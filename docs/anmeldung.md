@@ -202,6 +202,9 @@ Ohne diese Variable:
 - Login, Einrichtung und Passwortänderung: höchstens 5 Fehlversuche je Adresse und 50 insgesamt
   in 15 Minuten. Danach antwortet AudioARR mit 429 und `Retry-After`, auch bei richtigem
   Passwort. Die Zählung liegt im Speicher, ein Neustart setzt sie zurück.
+- Die Grenze für alle zusammen gilt nicht für das Heimnetz (private Adressen): Wer aus dem
+  Internet rät, sperrt den Zugang von zu Hause nicht. Hinter einem Reverse-Proxy braucht es
+  dafür `FORWARDED_ALLOW_IPS`, sonst zählt alles unter der Adresse des Proxys.
 - Passwörter werden mit scrypt gehasht (N = 2¹⁵, r = 8, p = 1, etwa 32 MiB und 100 ms je
   Prüfung). Prüfungen laufen nacheinander, damit viele gleichzeitige Versuche weder den Speicher
   füllen noch die Zählung umgehen.
