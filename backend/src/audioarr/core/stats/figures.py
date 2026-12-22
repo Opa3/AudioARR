@@ -444,9 +444,7 @@ async def download_figures(session: AsyncSession, now: datetime) -> DownloadFigu
         )
     )
     failed = sum(
-        1
-        for row in rows
-        if row.stage is DownloadStage.ERROR or row.error or row.id in reported
+        1 for row in rows if row.stage is DownloadStage.ERROR or row.error or row.id in reported
     )
     done = [row for row in rows if row.completed_at is not None]
     ratios = [row.ratio for row in done if row.ratio is not None]
