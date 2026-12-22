@@ -868,3 +868,22 @@ async def test_a_sure_counterpart_in_the_library_is_answered_as_that_question_to
         assert (question.state, question.answer) == (QuestionState.ANSWERED, QuestionAnswer.NO)
         wish = await session.get_one(Wish, request_id)
         assert wish.fallback_state is FallbackState.READY
+
+
+async def test_asking_for_someone_elses_request_does_not_make_it_the_agents(
+    tools: HermesTools, session_factory: Sessions
+) -> None:
+    foreign = await _wish_in_ui(session_factory)
+    asked = await tools.call("request_audiobook", {"asin": RAD_2.asin})
+    assert asked["result"] == "already_requested"
+
+    with pytest.raises(ToolError, match="not made through the agent"):
+        await tools.call("cancel_request", {"request_id": foreign})
+    await _suggest(session_factory, foreign)
+    with pytest.raises(ToolError, match="someone else's"):
+        await tools.call("answer_language_question", {"request_id": foreign, "accept": False})
+
+    async with session_factory() as session:
+        wish = await session.get_one(Wish, foreign)
+        assert wish.status is not WishStatus.CANCELLED
+        assert wish.fallback_state is FallbackState.SUGGESTED

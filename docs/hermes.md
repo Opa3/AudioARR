@@ -60,9 +60,9 @@ Hermes zeigt die Werkzeuge danach als `mcp_audioarr_<name>`:
 | `request_audiobook` | Ein Hörbuch (`asin`) oder alle fehlenden Bände einer Serie (`series_asin`) anfragen. `only_this_edition`: genau diese Ausgabe (dieser Sprecher, dieses Hörspiel). Was schon da ist, schaltet das für die Person frei, solange jede Person nur ihre Bücher sieht ([bibliothek.md](bibliothek.md#jede-person-sieht-nur-ihre-bücher)) | ja |
 | `list_requests` | Anfragen mit ihrem Stand: `open`, `problems` oder `all`, auf Wunsch nach Titel, Autor oder Serie gefiltert | nein |
 | `get_request` | Eine Anfrage genau: Stufe, Fortschritt des Downloads, Problem, offene Rückfrage, Link in Audiobookshelf, bei einer Serie jeder Band | nein |
-| `answer_language_question` | Die Rückfrage zur anderen Sprache beantworten (`accept`: ja oder nein) | ja |
+| `answer_language_question` | Die Rückfrage zur anderen Sprache beantworten (`accept`: ja oder nein). Ohne Eingriffe über den Agenten nur bei eigenen Anfragen | ja |
 | `answer_question` | Eine andere Frage zu einer Anfrage unter dem Login des Agenten beantworten (`answer`: `yes` oder `no`, bei einer Frage in eigenen Worten `text` zu „yes“). „no“ kann die Anfrage beenden | ja |
-| `cancel_request` | Eine offene Anfrage abbrechen, die über den Agenten kam. Mit Eingriffen über den Agenten jede offene Anfrage, auch einen einzelnen Band einer Serie | ja |
+| `cancel_request` | Eine offene Anfrage abbrechen, die über den Agenten kam (nach einer schon bestehenden Anfrage nur zu fragen, reicht nicht). Mit Eingriffen über den Agenten jede offene Anfrage, auch einen einzelnen Band einer Serie | ja |
 
 Mit „Eingriffe über den Agenten erlauben“ kommen neun Werkzeuge dazu
 ([Eingriffe über den Agenten](#eingriffe-über-den-agenten)). Mehr kann das Token nicht: kein
