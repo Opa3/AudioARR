@@ -392,7 +392,7 @@
 	{/snippet}
 </PageHeader>
 
-<div class="flex max-w-5xl flex-col gap-4">
+<div class="flex max-w-5xl flex-col gap-4 uw:max-w-none">
 	<p class="text-fg-muted">{t('review.help')}</p>
 
 	{#if summary && summary.misplaced + summary.review > 0}
@@ -652,7 +652,7 @@
 		</p>
 	{:else}
 		<p class="text-sm text-fg-muted">{t('review.count', { count: total })}</p>
-		<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+		<ul class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised">
 			{#each items as item (item.library_item_id)}
 				<li class="grid gap-2 px-4 py-3 text-sm">
 					<div class="flex flex-wrap items-center gap-x-3 gap-y-1">

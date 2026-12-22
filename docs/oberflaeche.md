@@ -60,6 +60,18 @@ Vorgabe war Newsreader für Buchtitel und große Überschriften auch im Admin-Be
 - Die Seitentitel sind kleiner als in der Request-App (40 statt 64 px auf breiten
   Bildschirmen), weil die Seiten des Admin-Bereichs dicht sind.
 
+## Breite Bildschirme
+
+Ab 2000 px Breite (Variante `uw` in `routes/layout.css`) nutzen Admin-Bereich und Request-App den
+Platz auf Ultrawide-Monitoren. Darunter sieht alles aus wie bisher.
+
+- Der Inhalt steht mittig und ist höchstens 2048 px breit, ab 2800 px Fensterbreite 2560 px
+  (`--frame`, angewandt mit `uw:frame-x` auf `main` und die Kopfleiste).
+- Listen stehen in mehreren Spalten (`uw-rows`). Die Karten der Einstellungen, der Systemseite und
+  der Statistik fließen in Spalten (`uw-cards`).
+- Seiten, die sich gestreckt schlecht lesen, bleiben schmal: `data-page="narrow"` (928 px) oder
+  `data-page="detail"` (1280 px) auf einem direkten Kind von `main`.
+
 ## Übersicht (`/`, nur Admins)
 
 Die Startseite des Admin-Bereichs. Sie fragt `GET /api/v1/overview` (eine Antwort für die ganze

@@ -6,6 +6,6 @@
 
 <PageHeader title={t('users.title')} />
 
-<div class="max-w-3xl">
+<div class="max-w-3xl uw:max-w-none">
 	<UserList />
 </div>

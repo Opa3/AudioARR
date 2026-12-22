@@ -219,7 +219,7 @@
 	{/snippet}
 </PageHeader>
 
-<div class="flex max-w-5xl flex-col gap-4">
+<div class="flex max-w-5xl flex-col gap-4 uw:max-w-none">
 	<div class="grid gap-1.5">
 		<p class="max-w-3xl text-fg-muted">{t('chapterMarks.help')}</p>
 		{#if overview}

@@ -163,7 +163,7 @@
 	{/snippet}
 </PageHeader>
 
-<div class="grid max-w-5xl grid-cols-1 gap-4">
+<div class="grid max-w-5xl grid-cols-1 gap-4 uw:max-w-none">
 	<p class="text-fg-muted">{t('moves.help')}</p>
 
 	{#if notice}
@@ -181,7 +181,7 @@
 			{t('moves.runs.empty')}
 		</p>
 	{:else}
-		<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+		<ul class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised">
 			{#each runs as run (run.run_id)}
 				<li class="grid gap-2 px-4 py-3 text-sm">
 					<div class="flex flex-wrap items-center gap-x-3 gap-y-1">

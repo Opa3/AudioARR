@@ -9,7 +9,7 @@
 
 <PageHeader title={t('gaps.title')} />
 
-<section class="grid max-w-4xl gap-3.5" aria-labelledby="gaps-description">
+<section class="grid max-w-4xl gap-3.5 uw:max-w-none" aria-labelledby="gaps-description">
 	<h2 id="gaps-description" class="text-sm text-fg-muted">{t('gaps.description')}</h2>
 	<GapsBoard area="app" />
 </section>

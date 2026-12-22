@@ -176,7 +176,7 @@
 					<div class={sectionHead}>
 						<h2 id="mine-ready" class="title-section">{t('portal.mine.ready')}</h2>
 					</div>
-					<div class="grid gap-2.5">
+					<div class="grid gap-2.5 uw:grid-cols-2">
 						{#each groups.ready as { wish } (wish.id)}
 							<ReadyCard {wish} {now} />
 						{/each}

@@ -138,7 +138,7 @@
 
 <PageHeader title={t('library.title')} />
 
-<div class="grid max-w-4xl gap-4">
+<div class="grid max-w-4xl gap-4 uw:max-w-none">
 	<InventoryStatus onfinish={() => version++} />
 
 	<div class="flex flex-wrap items-center gap-2" data-tour="library-views">
@@ -229,7 +229,7 @@
 		{:else if authors.length === 0}
 			<p class="text-fg-muted">{t('library.noAuthors')}</p>
 		{:else}
-			<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+			<ul class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised">
 				{#each authors as author (author.id)}
 					<li class="grid gap-1.5 px-4 py-3 sm:grid-cols-[1fr_16rem] sm:items-center sm:gap-6">
 						<div>
@@ -260,7 +260,7 @@
 	{:else if books.length === 0}
 		<p class="text-fg-muted">{t('library.noBooks')}</p>
 	{:else}
-		<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+		<ul class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised">
 			{#each books as book (book.id)}
 				<BookRow {book} />
 			{/each}

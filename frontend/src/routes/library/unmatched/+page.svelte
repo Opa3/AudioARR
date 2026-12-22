@@ -162,7 +162,7 @@
 
 <PageHeader title={t('unmatched.title')} />
 
-<div class="flex max-w-4xl flex-col gap-4">
+<div class="flex max-w-4xl flex-col gap-4 uw:max-w-none">
 	<p class="text-fg-muted">{t('unmatched.help')}</p>
 
 	{#if lookup && (lookup.running || toLookUp > 0 || lookup.last)}
@@ -237,7 +237,7 @@
 			{otherOnly ? t('unmatched.emptyOther') : t('unmatched.empty')}
 		</p>
 	{:else}
-		<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+		<ul class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised">
 			{#each items as item (item.id)}
 				<UnmatchedRow {item} ontrashed={() => trashed(item)} />
 			{/each}

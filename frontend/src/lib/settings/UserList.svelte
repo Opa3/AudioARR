@@ -237,7 +237,7 @@
 	{:else if users.length === 0}
 		<p class="px-4 py-6 text-fg-muted">{t('users.empty')}</p>
 	{:else}
-		<ul class="divide-y divide-border">
+		<ul class="uw-rows divide-y divide-border">
 			{#each users as user (user.id)}
 				{@const draft = drafts[user.id]}
 				<li class="grid gap-3 px-4 py-3">
