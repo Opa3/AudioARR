@@ -80,3 +80,17 @@ export function formatPercent(fraction: number, locale: string): string {
 		Math.min(1, Math.max(0, fraction))
 	);
 }
+
+/**
+ * A share of a disk, with one decimal below 10 %: audiobooks on a large disk are "0,8 %", not
+ * "1 %". Anything above nothing that would round to zero is "< 0,1 %".
+ */
+export function formatShare(fraction: number, locale: string): string {
+	const share = Math.min(1, Math.max(0, fraction));
+	const percent = (value: number, digits: number) =>
+		new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: digits }).format(
+			value
+		);
+	if (share > 0 && share < 0.0005) return `< ${percent(0.001, 1)}`;
+	return percent(share, share < 0.0995 ? 1 : 0);
+}

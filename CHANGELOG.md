@@ -11,6 +11,11 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
   optional, für ein privates Repository), und das Image lässt sich ohne `docker login` laden.
 - CI: nur noch Runner von GitHub; Pull Requests aus Forks werden geprüft, veröffentlicht wird
   nur aus `main` und Versions-Tags ([docs/ci.md](docs/ci.md)).
+### Neu
+
+- **Wie groß die Hörbücher sind.** Die Karte „Speicher“ der Übersicht zeigt neben dem belegten
+  Platz, wie viele GB die Hörbücher haben und wie viel Prozent der Festplatte das sind. Dasselbe
+  steht auf der Seite „Statistik“ bei „Größe der Hörbücher“.
 
 ## 0.14.0 – 2026-12-16
 

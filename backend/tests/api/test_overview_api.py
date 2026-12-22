@@ -179,6 +179,7 @@ async def test_space_and_the_books_that_came_last(
                     path=f"Ordner {book_id}",
                     created_at=now - timedelta(hours=age),
                     is_missing=book_id == ids[4],
+                    size_bytes=age * 1000,
                 )
                 for book_id, age in zip(ids, ages, strict=True)
             ]
@@ -198,6 +199,8 @@ async def test_space_and_the_books_that_came_last(
         body["storage"]["used_bytes"] + body["storage"]["free_bytes"]
         <= body["storage"]["total_bytes"]
     )
+    # The missing folder does not count, nor one that was never measured.
+    assert body["storage"]["audiobook_bytes"] == 100_000
     assert [(book["title"], book["cover_url"]) for book in body["added"]] == [
         ("Neuer", "https://c/n"),
         ("Neu", None),
