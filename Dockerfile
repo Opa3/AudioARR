@@ -55,6 +55,8 @@ RUN --mount=type=cache,id=audioarr-uv,target=/root/.cache/uv \
     --mount=type=bind,source=backend/uv.lock,target=uv.lock \
     uv sync --locked --no-install-project
 COPY backend/ ./
+# tests/test_history_labels.py: every history event the backend writes has a name in the web UI.
+COPY frontend/src/lib/wishes/labels.ts /app/frontend/src/lib/wishes/labels.ts
 RUN --mount=type=cache,id=audioarr-uv,target=/root/.cache/uv \
     uv sync --locked
 RUN uv run --no-sync ruff format --check . \
