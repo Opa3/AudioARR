@@ -2,6 +2,7 @@ import pytest
 
 from audioarr.core.auth import AuthMethod, Principal, Role, TokenCodec
 from audioarr.core.auth.tokens import (
+    EXTERNAL_LOGIN_MAX_SECONDS,
     OIDC_FLOW_LIFETIME_SECONDS,
     SESSION_LIFETIME_SECONDS,
     SESSION_RENEW_AFTER_SECONDS,
@@ -39,7 +40,8 @@ def test_session_round_trip(codec: TokenCodec) -> None:
 
 
 def test_session_expires_after_its_lifetime(codec: TokenCodec, clock: Clock) -> None:
-    token = codec.encode_session(codec.issue_session(ALEX))
+    admin = Principal(name="admin", method=AuthMethod.LOCAL, role=Role.ADMIN)
+    token = codec.encode_session(codec.issue_session(admin))
 
     clock.now += SESSION_LIFETIME_SECONDS - 1
     assert codec.decode_session(token) is not None
@@ -52,6 +54,32 @@ def test_renewal_is_due_after_a_day(codec: TokenCodec, clock: Clock) -> None:
 
     assert not session.needs_renewal(clock.now + SESSION_RENEW_AFTER_SECONDS - 1)
     assert session.needs_renewal(clock.now + SESSION_RENEW_AFTER_SECONDS)
+
+
+@pytest.mark.parametrize("method", [AuthMethod.OIDC, AuthMethod.AUDIOBOOKSHELF])
+def test_an_external_login_ends_a_week_after_it_however_often_it_is_renewed(
+    codec: TokenCodec, clock: Clock, method: AuthMethod
+) -> None:
+    principal = Principal(name="alex", method=method, role=Role.USER, groups=("family",))
+    first = codec.issue_session(principal)
+    clock.now += EXTERNAL_LOGIN_MAX_SECONDS - 10
+    renewed = codec.issue_session(
+        principal, csrf_token=first.csrf_token, logged_in_at=first.logged_in_at
+    )
+    token = codec.encode_session(renewed)
+
+    assert codec.decode_session(token) == renewed
+    clock.now += 10
+    assert codec.decode_session(token) is None
+
+
+def test_the_local_admin_login_has_no_such_end(codec: TokenCodec, clock: Clock) -> None:
+    principal = Principal(name="admin", method=AuthMethod.LOCAL, role=Role.ADMIN)
+    session = codec.issue_session(
+        principal, logged_in_at=int(clock.now) - 3 * EXTERNAL_LOGIN_MAX_SECONDS
+    )
+
+    assert codec.decode_session(codec.encode_session(session)) == session
 
 
 def test_another_key_or_tampering_is_refused(codec: TokenCodec, clock: Clock) -> None:
