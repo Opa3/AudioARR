@@ -12,6 +12,23 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 - CI: nur noch Runner von GitHub; Pull Requests aus Forks werden geprüft, veröffentlicht wird
   nur aus `main` und Versions-Tags ([docs/ci.md](docs/ci.md)).
 
+### Behoben
+
+- **Suche.** Ein Treffer mit Wörtern, die weder Buch noch Reihe, Autor, Sprecher oder die
+  üblichen Zusätze erklären (Fortsetzung, Parodie), gilt nicht mehr als sicher; ein Mensch
+  entscheidet.
+- **Import.** Ein Neustart mitten im Import lässt ihn nicht mehr für immer hängen. Ein falscher
+  Pfad oder fehlende Rechte sperren das Release nicht mehr, sondern halten den Import an.
+- **Downloads.** Ein fertiger Download ohne Import hält seinen Wunsch nicht mehr fest. Ein
+  Download, der in eine andere Kategorie verschoben wurde, wird weiter verfolgt statt nach zehn
+  Minuten gesperrt. Ein wartender oder pausierter Download sagt, worauf er wartet.
+- **Oberfläche.** „Jetzt suchen“ wirkt auf der offenen Wunschseite. Alle Einträge im Verlauf
+  haben Namen. Die Verwaltungsseiten passen auf ein Telefon, Rückmeldungen stehen neben dem
+  Knopf. Meldungen der Dienste und Verbindungstests sind deutsch. Das Löschen von API-Schlüssel
+  und Hermes-Token fragt nach.
+- **Einrichtung prüfen** erkennt zwei Einhängepunkte derselben Platte, über die keine Hardlinks
+  gehen.
+
 ## 0.14.0 – 2026-12-16
 
 Ein Release nach 0.13.0 (PRs #161 bis #168): Einstellungen, Suche und Vorschläge verbinden AudioARR
