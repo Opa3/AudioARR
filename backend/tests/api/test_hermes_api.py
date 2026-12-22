@@ -165,7 +165,7 @@ async def test_the_connection_test_posts_a_signed_message_with_the_form_values(
 
     assert result == {
         "ok": True,
-        "message": "Hermes: test message sent",
+        "message": "Hermes: Testnachricht gesendet",
         "version": None,
         "missing": [],
     }
