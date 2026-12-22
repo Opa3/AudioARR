@@ -3,7 +3,7 @@
 	import { sameWish, wishOf } from '#lib/book/known.svelte.ts';
 	import { isLocked } from '#lib/book/unlocking.svelte.ts';
 	import LanguageBadge from '#lib/components/LanguageBadge.svelte';
-	import { formatDate } from '#lib/format.ts';
+	import { formatDate, isUndated } from '#lib/format.ts';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import { portalState, wishAsks } from '#lib/portal/state.ts';
 	import StateWord from '#lib/portal/StateWord.svelte';
@@ -57,7 +57,9 @@
 	// The release day, unless the word under the title says it already ("Erscheint am").
 	const releaseOn = $derived(
 		fraction === null && upcoming && hit.release_date && standing?.state !== 'release'
-			? t('discover.releaseOn', { date: formatDate(hit.release_date, i18n.locale) })
+			? isUndated(hit.release_date)
+				? t('discover.releaseOpen')
+				: t('discover.releaseOn', { date: formatDate(hit.release_date, i18n.locale) })
 			: null
 	);
 </script>

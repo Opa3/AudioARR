@@ -46,6 +46,7 @@ from audioarr.integrations.metadata.base import (
     SeriesMetadata,
     SeriesRef,
     Similarity,
+    without_replaced,
 )
 from audioarr.integrations.metadata.cache import TTLCache
 from audioarr.integrations.metadata.ratelimit import RateLimiter
@@ -556,6 +557,7 @@ class AudnexusProvider:
                 provider_id=asin,
             )
             volumes.append(edition.model_copy(update={"series": [ref, *others]}))
+        volumes = without_replaced(volumes)
         return SeriesMetadata(
             provider=PROVIDER_NAME,
             provider_id=asin,

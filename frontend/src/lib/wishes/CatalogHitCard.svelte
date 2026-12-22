@@ -3,7 +3,7 @@
 	import type { CatalogHit } from '#lib/api/catalog.ts';
 	import LanguageBadge from '#lib/components/LanguageBadge.svelte';
 	import LibraryLink from '#lib/components/LibraryLink.svelte';
-	import { durationParts } from '#lib/format.ts';
+	import { durationParts, releaseYear } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { Check, Plus } from '@lucide/svelte';
 	import Cover from './Cover.svelte';
@@ -35,7 +35,7 @@
 					.join(' ')
 			: null
 	);
-	const year = $derived(hit.release_date ? hit.release_date.slice(0, 4) : null);
+	const year = $derived(releaseYear(hit.release_date));
 	const facts = $derived(
 		[
 			hit.kind ? t(kindLabel[hit.kind]) : null,

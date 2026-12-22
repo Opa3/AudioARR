@@ -3,7 +3,7 @@
 	import { problemOf } from '#lib/api/problems.ts';
 	import { sameWish, wishOf } from '#lib/book/known.svelte.ts';
 	import { isLocked, libraryUrlOf } from '#lib/book/unlocking.svelte.ts';
-	import { formatDate } from '#lib/format.ts';
+	import { formatDate, isUndated } from '#lib/format.ts';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import { scrollBehavior } from '#lib/motion.ts';
 	import { portalState, wishAsks } from '#lib/portal/state.ts';
@@ -69,7 +69,12 @@
 		const number = volume ? t('discover.listening.volume', { position: volume }) : null;
 		const parts =
 			isUpcoming(next) && next.release_date && !dated
-				? [number, t('discover.releaseOn', { date: formatDate(next.release_date, i18n.locale) })]
+				? [
+						number,
+						isUndated(next.release_date)
+							? t('discover.releaseOpen')
+							: t('discover.releaseOn', { date: formatDate(next.release_date, i18n.locale) })
+					]
 				: [t('discover.listening.next'), number];
 		return parts.filter((part) => part !== null).join(' · ');
 	}

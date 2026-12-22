@@ -12,13 +12,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 
-from audioarr.core.types import EditionKind, Language
+from audioarr.core.types import EditionKind, Language, known_day
 from audioarr.integrations.base import IntegrationError
 from audioarr.integrations.metadata.base import (
     CatalogBrowser,
     EditionMetadata,
     MetadataProvider,
     Similarity,
+    without_replaced,
 )
 
 logger = logging.getLogger(__name__)
@@ -182,7 +183,8 @@ class SeriesGroup:
 
     @property
     def newest(self) -> date:
-        return max((e.release_date for e in self.editions if e.release_date), default=date.min)
+        days = (known_day(e.release_date) for e in self.editions)
+        return max((day for day in days if day is not None), default=date.min)
 
 
 @dataclass
@@ -210,7 +212,9 @@ async def author_page(metadata: MetadataProvider, author: str, language: Languag
     """
     name = " ".join(author.split())
     catalog = await metadata.author_catalog(name, language=language, max_entries=AUTHOR_ENTRIES)
-    works = one_per_book(edition for edition in catalog.editions if writes(edition, name))
+    works = without_replaced(
+        one_per_book(edition for edition in catalog.editions if writes(edition, name))
+    )
     groups: dict[str, SeriesGroup] = {}
     standalone = []
     for edition in works:

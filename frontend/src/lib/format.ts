@@ -46,6 +46,19 @@ export function formatDateTime(iso: string, locale: string): string {
 	);
 }
 
+/**
+ * A release day from here on stands for "announced, no day yet": Audible lists planned volumes
+ * with 01.01.2200 (`UNKNOWN_DAY_FROM` in backend/src/audioarr/core/types.py). Never shown.
+ */
+export function isUndated(day: string | null | undefined): boolean {
+	return !!day && day >= '2100-01-01';
+}
+
+/** The year of a release day, or null without a day. */
+export function releaseYear(day: string | null | undefined): string | null {
+	return day && !isUndated(day) ? day.slice(0, 4) : null;
+}
+
 export function formatDate(iso: string, locale: string): string {
 	return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(iso));
 }

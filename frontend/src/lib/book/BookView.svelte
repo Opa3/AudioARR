@@ -12,7 +12,7 @@
 	import { authorHref, narratorHref, seriesHref } from '#lib/discover/links.ts';
 	import SampleButton from '#lib/discover/SampleButton.svelte';
 	import { coverTint } from '#lib/discover/tint.ts';
-	import { formatDate } from '#lib/format.ts';
+	import { formatDate, isUndated } from '#lib/format.ts';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import { reloadOnLive } from '#lib/live.ts';
 	import {
@@ -506,7 +506,9 @@
 			: null
 	);
 	const releaseDate = $derived(
-		book?.release_date && isUpcoming(book) ? formatDate(book.release_date, i18n.locale) : null
+		book?.release_date && isUpcoming(book) && !isUndated(book.release_date)
+			? formatDate(book.release_date, i18n.locale)
+			: null
 	);
 	const problem = $derived(
 		failure === null ? null : typeof failure === 'string' ? outcomeSentence(failure) : failure
@@ -520,6 +522,7 @@
 			unlocking: book?.book_id != null && unlocking.has(book.book_id),
 			unlocked: unlockedHere !== undefined && unlockedNow === book?.book_id,
 			releaseDate,
+			releaseOpen: isUndated(book?.release_date),
 			mayRequest,
 			withdrawable: own !== null && mayWithdraw(own),
 			busy: requesting.has(asin),

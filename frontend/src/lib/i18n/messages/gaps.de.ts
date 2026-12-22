@@ -29,6 +29,7 @@ export const gapsDe = {
 	'gaps.holesAt': 'Lücke bei Band',
 	'gaps.laterAt': 'Weiter mit Band',
 	'gaps.releaseOn': 'Erscheint am {date}',
+	'gaps.releaseOpen': 'Angekündigt, noch ohne Termin',
 	'gaps.showAll': 'Alle {count} zeigen',
 	'gaps.showLess': 'Weniger zeigen',
 	'gaps.requestedTitle': 'Schon angefragt',

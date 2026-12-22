@@ -9,7 +9,7 @@
 	import { authorHref, bookHref, narratorHref, seriesHref } from '#lib/discover/links.ts';
 	import SampleButton from '#lib/discover/SampleButton.svelte';
 	import SeriesRequestDialog from '#lib/discover/SeriesRequestDialog.svelte';
-	import { formatDate } from '#lib/format.ts';
+	import { formatDate, isUndated } from '#lib/format.ts';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import ReportProblem from '#lib/reports/ReportProblem.svelte';
 	import Cover from '#lib/wishes/Cover.svelte';
@@ -68,7 +68,13 @@
 	const others = $derived(data.editions.filter((edition) => edition.asin !== book.asin));
 	const samples = $derived(new Set(data.samples ?? []));
 	const upcoming = $derived(isUpcoming(book));
-	const released = $derived(book.release_date ? formatDate(book.release_date, i18n.locale) : null);
+	const released = $derived(
+		isUndated(book.release_date)
+			? t('discover.book.releaseOpen')
+			: book.release_date
+				? formatDate(book.release_date, i18n.locale)
+				: null
+	);
 	/** "Nachricht, wenn es bereit ist" belongs to an own request that is still on its way. */
 	const notify = $derived(
 		own !== null && own.parent_id === null && typeof own.notify_me === 'boolean'

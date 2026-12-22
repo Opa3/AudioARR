@@ -11,6 +11,13 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
   optional, für ein privates Repository), und das Image lässt sich ohne `docker login` laden.
 - CI: nur noch Runner von GitHub; Pull Requests aus Forks werden geprüft, veröffentlicht wird
   nur aus `main` und Versions-Tags ([docs/ci.md](docs/ci.md)).
+### Behoben
+
+- **„Erscheint am 01.01.2200“.** Bände, die ein Verlag erst plant, führt Audible als Platzhalter
+  ohne Cover mit diesem Datum. Sie stehen nicht mehr in „Neu in Serien der Bibliothek“,
+  „Demnächst“, „Mehr von …“ und „Weiter in der Serie“; überall sonst steht „Noch kein Termin“.
+  Erscheint der Band, übernimmt das Buch Tag und Titel der echten Ausgabe, und eine wartende
+  Anfrage wird dann gesucht. Bisher hätte sie bis 2200 gewartet.
 
 ## 0.14.0 – 2026-12-16
 
