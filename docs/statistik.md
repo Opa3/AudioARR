@@ -11,7 +11,7 @@ Oberfläche `frontend/src/routes/stats/` und `frontend/src/lib/stats/`.
 
 | Abschnitt | Inhalt | Quelle |
 | --- | --- | --- |
-| Kacheln | Bücher, Gesamtdauer, belegter Speicher (mit freiem Platz der Bibliothek), Hörzeit in Audiobookshelf, Anfragen, verfügbar gewordene Anfragen, fertige Downloads, durchschnittliche Ratio | alles unten |
+| Kacheln | Bücher, Gesamtdauer, Größe der Hörbücher (mit ihrem Anteil an der Festplatte der Bibliothek und dem freien Platz), Hörzeit in Audiobookshelf, Anfragen, verfügbar gewordene Anfragen, fertige Downloads, durchschnittliche Ratio | alles unten |
 | Speicher und Bibliothek (AP-220) | Belegung und freier Platz der Datenträger von Bibliothek und Download-Ordner; von AudioARR angelegt gegen vorhandenen Bestand; noch nicht zugeordnete Ordner; nach Format und Sprache; die zehn größten Bücher | `library_items`, Dateisystem |
 | Anfragen (AP-221) | Offen, wartet auf Freigabe, verfügbar, gescheitert, abgebrochen oder abgelehnt; Anfragen pro Person; neue Anfragen pro Monat; neu in der Bibliothek pro Monat; Stand der Importe | `wishes`, `users`, `import_jobs` |
 | Downloads (AP-221) | Geladene und (geschätzt) hochgeladene Datenmenge, Seed-Zeit, Downloads nach Indexer und pro Monat | `downloads`, `releases` |

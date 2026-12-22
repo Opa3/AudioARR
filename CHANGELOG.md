@@ -17,6 +17,13 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
   Der Aufruf `POST /api/v1/library/duplicates/resolve` nimmt dafür `keep_item_ids` (Liste) statt
   `keep_item_id` ([docs/bibliothek.md](docs/bibliothek.md#doppelte-hörbücher)).
 
+
+### Neu
+
+- **Wie groß die Hörbücher sind.** Die Karte „Speicher“ der Übersicht zeigt neben dem belegten
+  Platz, wie viele GB die Hörbücher haben und wie viel Prozent der Festplatte das sind. Dasselbe
+  steht auf der Seite „Statistik“ bei „Größe der Hörbücher“.
+
 ### Behoben
 
 - **„Erscheint am 01.01.2200“.** Bände, die ein Verlag erst plant, führt Audible als Platzhalter

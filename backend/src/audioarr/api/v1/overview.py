@@ -19,7 +19,7 @@ from audioarr.api.v1.views import book_summary, wish_load_options, wish_out
 from audioarr.core.discover.rows import book_options
 from audioarr.core.library import swipe
 from audioarr.core.progress import request_progress
-from audioarr.core.stats import disk_figures
+from audioarr.core.stats import disk_figures, library_size
 from audioarr.db.base import utcnow
 from audioarr.db.models import (
     LibraryItem,
@@ -87,6 +87,8 @@ class Storage(BaseModel):
     total_bytes: int
     used_bytes: int
     free_bytes: int
+    audiobook_bytes: int
+    """The audiobooks of the library, as the last scan measured them. Part of ``used_bytes``."""
 
 
 class AddedBook(BaseModel):
@@ -160,6 +162,7 @@ async def overview(session: SessionDep, store: SettingsStoreDep) -> Overview:
             total_bytes=library.total_bytes,
             used_bytes=library.used_bytes,
             free_bytes=library.free_bytes,
+            audiobook_bytes=await library_size(session),
         )
 
     return Overview(
