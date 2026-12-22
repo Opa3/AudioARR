@@ -126,7 +126,7 @@
 
 <PageHeader title={t('system.title')} />
 
-<div class="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
+<div class="uw-cards grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
 	{#if restored}
 		<section
 			class={[

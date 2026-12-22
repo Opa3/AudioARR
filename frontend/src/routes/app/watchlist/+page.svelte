@@ -11,6 +11,9 @@
 
 <PageHeader title={t('watchlist.title')} />
 
-<div class="max-w-2xl rounded-lg border border-border bg-surface-raised p-4">
+<div
+	class="max-w-2xl rounded-lg border border-border bg-surface-raised p-4 uw:max-w-none"
+	data-page="narrow"
+>
 	<Watchlist heading={false} />
 </div>

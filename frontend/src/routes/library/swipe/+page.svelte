@@ -434,7 +434,7 @@
 
 <!-- Clipped at the edge of the screen, so a card that flies out adds no sideways scrolling. -->
 <div class="-mx-4 overflow-x-clip px-4 md:-mx-8 md:px-8">
-	<div class="mx-auto flex max-w-xl flex-col gap-4">
+	<div class="mx-auto flex max-w-xl flex-col gap-4" data-page="narrow">
 		<p class="hidden text-sm text-fg-muted md:block">{t('swipe.help')}</p>
 
 		{#if status}

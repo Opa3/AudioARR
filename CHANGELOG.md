@@ -11,6 +11,9 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
   optional, für ein privates Repository), und das Image lässt sich ohne `docker login` laden.
 - CI: nur noch Runner von GitHub; Pull Requests aus Forks werden geprüft, veröffentlicht wird
   nur aus `main` und Versions-Tags ([docs/ci.md](docs/ci.md)).
+- **Ultrawide-Monitore.** Ab 2000 px Breite stehen Admin-Bereich und Request-App nicht mehr als
+  schmaler Streifen links. Der Inhalt steht mittig, Listen und Einstellungen verteilen sich auf
+  mehrere Spalten. Auf kleineren Bildschirmen ändert sich nichts.
 
 ## 0.14.0 – 2026-12-16
 

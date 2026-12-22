@@ -219,7 +219,7 @@
 
 <PageHeader title={t('m4bLibrary.title')} />
 
-<div class="grid max-w-4xl gap-4">
+<div class="grid max-w-4xl gap-4 uw:max-w-none">
 	<p class="text-fg-muted">{t('m4bLibrary.help', { max: maxGroup })}</p>
 
 	<div class="flex flex-wrap items-center gap-2">
@@ -267,7 +267,7 @@
 		</p>
 	{:else}
 		<p class="text-sm text-fg-muted">{t('m4bLibrary.count', { count: total })}</p>
-		<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+		<ul class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised">
 			{#each candidates as item (item.library_item_id)}
 				{@const checked = selected.includes(item.library_item_id)}
 				<li>
@@ -412,7 +412,7 @@
 			{#if toMerge.length === 0}
 				<p class="text-sm text-warn">{t('m4bLibrary.plan.none')}</p>
 			{/if}
-			<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+			<ul class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised">
 				{#each planned.entries as entry (entry.library_item_id)}
 					<li class="grid gap-1 px-4 py-3 text-sm">
 						<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -442,7 +442,7 @@
 		{:else if conversions.length === 0}
 			<p class="text-sm text-fg-muted">{t('m4bLibrary.conversionsEmpty')}</p>
 		{:else}
-			<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+			<ul class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised">
 				{#each conversions as conversion (conversion.id)}
 					<ConversionCard
 						{conversion}

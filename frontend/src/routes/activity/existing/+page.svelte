@@ -77,7 +77,7 @@
 
 <PageHeader title={t('existing.title')} />
 
-<div class="grid max-w-4xl gap-4">
+<div class="grid max-w-4xl gap-4 uw:max-w-none">
 	<p class="text-sm text-fg-muted">{t('existing.help')}</p>
 
 	{#if listing}
@@ -132,7 +132,7 @@
 		{#if shown.length === 0}
 			<EmptyState icon={FolderSearch} text={t('existing.empty')} />
 		{:else}
-			<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+			<ul class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised">
 				{#each shown as entry (entry.path)}
 					<ExistingRow {entry} onopen={open} />
 				{/each}

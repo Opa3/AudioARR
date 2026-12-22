@@ -73,14 +73,16 @@
 			{#if author?.library_url}<LibraryLink href={author.library_url} />{/if}
 		{/snippet}
 	</PageHeader>
-	<div class="grid max-w-4xl gap-6">
+	<div class="grid max-w-4xl gap-6 uw:max-w-none">
 		<div class="max-w-md"><CountsBar counts={author} /></div>
 		<MonitorPanel target="authors" id={author.id} bind:monitoring={author.monitoring} />
 
 		{#if author.series_list.length > 0}
 			<section class="grid gap-2" aria-labelledby="series-title">
 				<h2 id="series-title" class="text-lg font-semibold">{t('library.series')}</h2>
-				<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+				<ul
+					class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised"
+				>
 					{#each author.series_list as series (series.id)}
 						<li class="grid gap-2 px-4 py-3 sm:grid-cols-[1fr_16rem] sm:gap-6">
 							<div class="grid content-start gap-1">
@@ -134,7 +136,9 @@
 		{#if author.standalone.length > 0}
 			<section class="grid gap-2" aria-labelledby="standalone-title">
 				<h2 id="standalone-title" class="text-lg font-semibold">{t('library.standalone')}</h2>
-				<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+				<ul
+					class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised"
+				>
 					{#each author.standalone as book (book.id)}
 						<BookRow {book} authorLinks={false} />
 					{/each}

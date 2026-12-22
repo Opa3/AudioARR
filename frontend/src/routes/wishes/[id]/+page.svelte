@@ -230,7 +230,7 @@
 		title={wish.series ? t('wish.seriesTitle', { name: wishTitle(wish) }) : wishTitle(wish)}
 	/>
 
-	<div class="grid max-w-4xl gap-6">
+	<div class="grid max-w-4xl gap-6 uw:max-w-none" data-page="detail">
 		<section class="flex gap-4 rounded-lg border border-border bg-surface-raised px-4 py-4">
 			<Cover
 				url={book?.cover_url ?? null}

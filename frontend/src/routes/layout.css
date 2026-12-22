@@ -820,6 +820,67 @@
 	}
 }
 
+/*
+ * Wide monitors (ultrawide and the like, from 2000px; below nothing changes): the content gets a
+ * column of its own in the middle of the window (`uw:frame-x`), and pages use its width with
+ * more columns (`uw-rows`, `uw-cards`) instead of one narrow strip at the left.
+ */
+@custom-variant uw (@media (width >= 125rem));
+
+@layer base {
+	:root {
+		--frame: 128rem;
+	}
+
+	@media (width >= 175rem) {
+		:root {
+			--frame: 160rem;
+		}
+	}
+
+	/* Pages that read badly when stretched: one request, one title, a person's own settings. */
+	:has(> [data-page='narrow']) {
+		--frame: 58rem;
+	}
+
+	:has(> [data-page='detail']) {
+		--frame: 80rem;
+	}
+}
+
+/* Keeps the content inside `--frame`, centred; used as `uw:frame-x` on a frame's parts. */
+@utility frame-x {
+	padding-inline: max(2rem, calc((100% - var(--frame)) / 2));
+}
+
+/* A list of rows: several rows next to each other on a wide monitor, read left to right. */
+@utility uw-rows {
+	@variant uw {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 40rem), 1fr));
+		column-gap: 2rem;
+		align-content: start;
+	}
+}
+
+/*
+ * Cards of different height (settings, system): they flow into columns on a wide monitor. Plain
+ * CSS outside the layers, so that it wins over the grid and max width the list has below that.
+ */
+@media (width >= 125rem) {
+	.uw-cards.uw-cards {
+		display: block;
+		max-width: none;
+		columns: 36rem;
+		column-gap: 1.5rem;
+	}
+
+	.uw-cards.uw-cards > * {
+		break-inside: avoid;
+		margin-bottom: 1.5rem;
+	}
+}
+
 @layer base {
 	body {
 		background: var(--surface);

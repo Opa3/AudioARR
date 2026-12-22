@@ -97,7 +97,7 @@
 			{#if series?.library_url}<LibraryLink href={series.library_url} />{/if}
 		{/snippet}
 	</PageHeader>
-	<div class="grid max-w-4xl gap-4">
+	<div class="grid max-w-4xl gap-4 uw:max-w-none">
 		<section
 			class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-raised px-4 py-3"
 		>
@@ -136,7 +136,7 @@
 		/>
 		<HardcoverPanel seriesId={series.id} onchange={load} />
 		<MetadataAssistant seriesId={series.id} onapplied={load} />
-		<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+		<ul class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised">
 			{#each books as book, index (book.id)}
 				<BookRow
 					{book}
