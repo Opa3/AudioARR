@@ -85,16 +85,16 @@ class OllamaClient:
         if self.model and _find(self.model, models) is None:
             return ConnectionTestResult(
                 ok=False,
-                message=f"{self.name}: model {self.model} not found. "
+                message=f"{self.name}: Modell {self.model} nicht gefunden. "
                 f"{_suggestion(self.model, models)}",
                 version=version,
             )
         if self.model:
-            notes.append(f"model {self.model} is available")
+            notes.append(f"Modell {self.model} ist verfügbar")
         elif models:
-            notes.append(f"{len(models)} models available, none chosen yet")
+            notes.append(f"{len(models)} Modelle verfügbar, noch keins gewählt")
         else:
-            notes.append("no models available")
+            notes.append("keine Modelle verfügbar")
         return ConnectionTestResult(
             ok=True, message=f"{self.name}: {', '.join(notes)}", version=version
         )
@@ -119,7 +119,7 @@ class OllamaClient:
         max_output_tokens: int | None = None,
     ) -> ChatAnswer:
         if not self.model:
-            raise IntegrationResponseError(f"{self.name}: no model chosen")
+            raise IntegrationResponseError(f"{self.name}: kein Modell gewählt")
         body: dict[str, Any] = {
             "model": self.model,
             "messages": [message.model_dump() for message in messages],
@@ -135,7 +135,7 @@ class OllamaClient:
         message = payload.get("message") if isinstance(payload, dict) else None
         content = message.get("content") if isinstance(message, dict) else None
         if not isinstance(content, str):
-            raise IntegrationResponseError(f"{self.name}: answer without text")
+            raise IntegrationResponseError(f"{self.name}: Antwort ohne Text")
         return ChatAnswer(
             content=content,
             model=str(payload.get("model") or self.model),
@@ -158,7 +158,7 @@ class OllamaClient:
                 raise
             return await self._key_note_by_chat()
         if not isinstance(payload, dict):
-            raise IntegrationResponseError(f"{self.name}: unexpected balance")
+            raise IntegrationResponseError(f"{self.name}: unerwartete Angabe zum Guthaben")
         included = payload.get("included")
         purchased = payload.get("purchased")
         parts: list[str] = []
@@ -166,22 +166,22 @@ class OllamaClient:
             text = f"{_number(included.get('balance_usd')):.2f}"
             allowance = _number(included.get("allowance_usd"))
             if allowance is not None:
-                text += f" of {allowance:.2f}"
-            text += " USD left in the plan"
+                text += f" von {allowance:.2f}"
+            text += " USD übrig im Abo"
             until = _date(included.get("period"))
             if until:
-                text += f" until {until}"
+                text += f" bis {until}"
             parts.append(text)
         if isinstance(purchased, dict) and _number(purchased.get("balance_usd")):
-            parts.append(f"{_number(purchased.get('balance_usd')):.2f} USD bought credit")
-        return "key accepted" + (f" ({'; '.join(parts)})" if parts else "")
+            parts.append(f"{_number(purchased.get('balance_usd')):.2f} USD gekauftes Guthaben")
+        return "Schlüssel angenommen" + (f" ({'; '.join(parts)})" if parts else "")
 
     async def _key_note_by_chat(self) -> str:
         """Without the balance endpoint only a request that needs the key can check it."""
         if not self.model:
-            return "key not checked yet (choose a model and test again)"
+            return "Schlüssel noch ungeprüft (Modell wählen und erneut testen)"
         await self.chat([ChatMessage(role="user", content="OK")], max_output_tokens=1)
-        return "key accepted"
+        return "Schlüssel angenommen"
 
 
 def _find(model: str, models: list[str]) -> str | None:
@@ -195,8 +195,8 @@ def _find(model: str, models: list[str]) -> str | None:
 def _suggestion(model: str, models: list[str]) -> str:
     base = model.removesuffix("-cloud")
     if base != model and base in models:
-        return f"Ollama Cloud names it {base}."
-    return "Choose one from the list."
+        return f"Bei Ollama Cloud heißt es {base}."
+    return "Wähle eins aus der Liste."
 
 
 def _count(value: Any) -> int | None:

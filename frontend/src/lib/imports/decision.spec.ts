@@ -47,6 +47,21 @@ function review(values: Partial<ImportReview> = {}): ImportReview {
 }
 
 describe('detailText', () => {
+	it('words the fixed sentences of the importer, with the file they concern', () => {
+		i18n.locale = 'de';
+		expect(
+			detailText(problem({ code: 'unreadable_audio', detail: 'empty', rel_path: '01.mp3' }))
+		).toBe('01.mp3: leere Datei');
+		expect(
+			detailText(problem({ code: 'target_exists', detail: 'folder is not empty', rel_path: '' }))
+		).toBe('der Ordner ist nicht leer');
+		expect(
+			detailText(
+				problem({ code: 'chapters_not_used', detail: 'chapters end at 3600 s, audio is 1800 s' })
+			)
+		).toBe('Kapitel bis 1 Std, Ton 30 Min');
+	});
+
 	it('words the runtime of the planner in the UI language', () => {
 		i18n.locale = 'de';
 		expect(detailText(problem({}))).toBe('Katalog 24 Std 56 Min, Download 13 Std 24 Min');

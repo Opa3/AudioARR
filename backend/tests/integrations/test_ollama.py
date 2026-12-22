@@ -71,9 +71,9 @@ async def test_cloud_test_checks_the_key_and_names_the_credit() -> None:
         result = await client.test()
 
     assert result.ok, result
-    assert "72.50 of 100.00 USD" in result.message
+    assert "72.50 von 100.00 USD" in result.message
     assert "2026-12-01" in result.message
-    assert "gpt-oss:120b is available" in result.message
+    assert "gpt-oss:120b ist verfügbar" in result.message
     assert [request.url.path for request in seen] == ["/api/balance", "/api/tags"]
     assert all(request.headers["Authorization"] == f"Bearer {KEY}" for request in seen)
     assert all(request.url.host == "ollama.com" for request in seen)
@@ -96,7 +96,7 @@ async def test_a_local_model_name_gets_a_hint() -> None:
         result = await client.test()
 
     assert not result.ok
-    assert "Ollama Cloud names it gpt-oss:120b" in result.message
+    assert "Bei Ollama Cloud heißt es gpt-oss:120b" in result.message
 
 
 async def test_cloud_without_balance_endpoint_checks_the_key_by_a_tiny_chat() -> None:
@@ -110,7 +110,7 @@ async def test_cloud_without_balance_endpoint_checks_the_key_by_a_tiny_chat() ->
         result = await client.test()
 
     assert result.ok, result
-    assert "key accepted" in result.message
+    assert "Schlüssel angenommen" in result.message
     chat = next(request for request in seen if request.url.path == "/api/chat")
     assert json.loads(chat.content)["options"] == {"num_predict": 1}
 

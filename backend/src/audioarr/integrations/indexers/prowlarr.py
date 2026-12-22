@@ -134,7 +134,7 @@ class ProwlarrIndexer:
             # Lidarr and Readarr answer on the same path, so the name has to match as well.
             if not isinstance(status, dict) or status.get("appName") != "Prowlarr":
                 return ConnectionTestResult(
-                    ok=False, message=f"{SYSTEM}: the address answers, but it is not Prowlarr"
+                    ok=False, message=f"{SYSTEM}: die Adresse antwortet, aber es ist nicht Prowlarr"
                 )
             version = str(status["version"]) if status.get("version") else None
             indexers = await self.list_indexers()
@@ -160,13 +160,13 @@ class ProwlarrIndexer:
                 version=version,
             )
         if chosen is not None:
-            message = f'{SYSTEM}: searches MyAnonamouse through "{chosen.name}"'
+            message = f'{SYSTEM}: sucht bei MyAnonamouse über "{chosen.name}"'
         else:
-            message = f"{SYSTEM}: no MyAnonamouse indexer, searches Usenet only"
+            message = f"{SYSTEM}: kein MyAnonamouse-Indexer, sucht nur im Usenet"
         if self._usenet:
             names = ", ".join(f'"{indexer.name}"' for indexer in usenet)
             message += (
-                f", Usenet through {names}" if usenet else ", no Usenet indexer offers audiobooks"
+                f", Usenet über {names}" if usenet else ", kein Usenet-Indexer bietet Hörbücher"
             )
         return ConnectionTestResult(ok=True, message=message, version=version)
 
@@ -272,7 +272,7 @@ class ProwlarrIndexer:
             return search_plan(known.values(), self._indexer_id, usenet=self._usenet)
         missing = [indexer_id for indexer_id in indexer_ids if indexer_id not in known]
         if missing:
-            raise IntegrationResponseError(f"{SYSTEM}: unknown indexer id {', '.join(missing)}")
+            raise IntegrationResponseError(f"{SYSTEM}: unbekannte Indexer-ID {', '.join(missing)}")
         return [known[indexer_id] for indexer_id in dict.fromkeys(indexer_ids)]
 
     async def _search_indexer(
@@ -480,19 +480,19 @@ def choose_indexer(indexers: Iterable[IndexerInfo], chosen_id: str = "") -> Inde
             if indexer.id == chosen_id:
                 return indexer
         raise IntegrationResponseError(
-            f"{SYSTEM}: the chosen MyAnonamouse indexer {chosen_id} is gone, disabled "
-            "or offers no audiobooks"
+            f"{SYSTEM}: der gewählte MyAnonamouse-Indexer {chosen_id} ist weg, abgeschaltet "
+            "oder bietet keine Hörbücher"
         )
     if not candidates:
         raise IntegrationResponseError(
-            f"{SYSTEM}: no enabled MyAnonamouse indexer offers audiobooks"
+            f"{SYSTEM}: kein aktiver MyAnonamouse-Indexer bietet Hörbücher"
         )
     return candidates[0]
 
 
 def _parse_indexer(raw: Any) -> IndexerInfo:
     if not isinstance(raw, dict) or raw.get("id") is None:
-        raise IntegrationResponseError(f"{SYSTEM}: unexpected indexer entry")
+        raise IntegrationResponseError(f"{SYSTEM}: unerwarteter Indexer-Eintrag")
     indexer_id = str(raw["id"])
     definition = raw.get("definitionName")
     protocol = str(raw.get("protocol") or "torrent").lower()
@@ -565,16 +565,18 @@ def _parse_feed(text: str) -> ElementTree.Element:
     # Entities can only be declared in a DTD. Prowlarr never sends one, so refusing it rules
     # out entity expansion attacks without an extra dependency.
     if "<!DOCTYPE" in text or "<!ENTITY" in text:
-        raise IntegrationResponseError(f"{SYSTEM}: search result is not a valid feed")
+        raise IntegrationResponseError(f"{SYSTEM}: das Suchergebnis ist kein gültiger Feed")
     try:
         root = ElementTree.fromstring(text)  # noqa: S314 - documents with a DTD are refused above
     except ElementTree.ParseError as exc:
-        raise IntegrationResponseError(f"{SYSTEM}: search result is not a valid feed") from exc
+        raise IntegrationResponseError(
+            f"{SYSTEM}: das Suchergebnis ist kein gültiger Feed"
+        ) from exc
     if root.tag == "error":
         code = root.get("code") or "?"
-        raise IntegrationResponseError(f"{SYSTEM}: search failed (error {code})")
+        raise IntegrationResponseError(f"{SYSTEM}: die Suche ist fehlgeschlagen (Fehler {code})")
     if root.tag != "rss":
-        raise IntegrationResponseError(f"{SYSTEM}: search result is not a valid feed")
+        raise IntegrationResponseError(f"{SYSTEM}: das Suchergebnis ist kein gültiger Feed")
     return root
 
 

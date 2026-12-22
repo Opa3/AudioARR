@@ -171,10 +171,10 @@ def parse_adaptations(
     ignored.
     """
     if not isinstance(payload, Mapping) or not isinstance(payload.get("results"), Mapping):
-        raise IntegrationResponseError(f"{SYSTEM}: unexpected answer")
+        raise IntegrationResponseError(f"{SYSTEM}: unerwartete Antwort")
     rows = payload["results"].get("bindings")
     if not isinstance(rows, list):
-        raise IntegrationResponseError(f"{SYSTEM}: unexpected answer")
+        raise IntegrationResponseError(f"{SYSTEM}: unerwartete Antwort")
 
     works: dict[str, _Work] = {}
     for row in rows:
@@ -250,7 +250,7 @@ def _rows(payload: object) -> int:
 def parse_search(payload: object) -> list[str]:
     """The items a ``wbsearchentities`` answer lists, best first."""
     if not isinstance(payload, Mapping) or not isinstance(payload.get("search"), list):
-        raise IntegrationResponseError(f"{SYSTEM}: unexpected answer")
+        raise IntegrationResponseError(f"{SYSTEM}: unerwartete Antwort")
     ids = []
     for hit in payload["search"]:
         item = hit.get("id") if isinstance(hit, Mapping) else None

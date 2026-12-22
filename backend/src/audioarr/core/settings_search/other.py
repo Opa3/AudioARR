@@ -86,18 +86,18 @@ async def read_other(
             return _without_entries(state, message=str(error), url=url)
         except TimeoutError:
             return _without_entries(
-                "unreachable", message="Filmarr did not answer in time", url=url
+                "unreachable", message="Filmarr hat nicht rechtzeitig geantwortet", url=url
             )
         except ValidationError:
             return _without_entries(
-                "invalid", message="Filmarr: the answer is not an index", url=url
+                "invalid", message="Filmarr: die Antwort ist kein Index", url=url
             )
         except Exception:  # an answer that breaks the reading (encoding, nesting) is no index
             logger.warning(
                 "Filmarr's answer to the settings index could not be read", exc_info=True
             )
             return _without_entries(
-                "invalid", message="Filmarr: the answer could not be read", url=url
+                "invalid", message="Filmarr: die Antwort war nicht lesbar", url=url
             )
     if index.app != "filmarr":
         return _without_entries(

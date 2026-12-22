@@ -589,7 +589,7 @@ class AuthService:
         missing = [name for name in ("issuer_url", "client_id") if not getattr(oidc, name)]
         if missing:
             return ConnectionTestResult(
-                ok=False, message=f"{oidc.provider_name}: {', '.join(missing)} missing"
+                ok=False, message=f"{oidc.provider_name}: es fehlt {', '.join(missing)}"
             )
         async with self.provider_factory(oidc) as provider:
             return await provider.test()

@@ -349,7 +349,7 @@ def _parse[T: BaseModel](model: type[T], data: Any) -> T:
         # it rejected, and the authorize response contains a user token.
         fields = sorted({".".join(str(part) for part in error["loc"]) for error in exc.errors()})
         raise IntegrationResponseError(
-            f"{SYSTEM}: unexpected response format ({', '.join(fields[:5])})"
+            f"{SYSTEM}: unerwartetes Antwortformat ({', '.join(fields[:5])})"
         ) from None
 
 
@@ -623,19 +623,19 @@ class AudiobookshelfTarget:
         if not authorized.user.is_active:
             return ConnectionTestResult(
                 ok=False,
-                message=f"{SYSTEM}: the user this token belongs to is deactivated",
+                message=f"{SYSTEM}: der Nutzer zu diesem Token ist deaktiviert",
                 version=version,
             )
         if authorized.user.type not in _ADMIN_USER_TYPES:
             return ConnectionTestResult(
                 ok=False,
                 message=(
-                    f"{SYSTEM}: the token works, but belongs to a user without admin rights. "
-                    "Starting a scan needs an admin."
+                    f"{SYSTEM}: das Token funktioniert, aber sein Nutzer ist kein Admin. "
+                    "Ein Scan braucht einen Admin."
                 ),
                 version=version,
             )
-        return ConnectionTestResult(ok=True, message=f"{SYSTEM}: connected", version=version)
+        return ConnectionTestResult(ok=True, message=f"{SYSTEM}: verbunden", version=version)
 
     async def list_libraries(self) -> list[LibraryInfo]:
         data = await request_json(self._client, "GET", "/api/libraries", system=SYSTEM)
@@ -710,7 +710,7 @@ class AudiobookshelfTarget:
             # Some versions wrap the list.
             data = data.get("results", [])
         if not isinstance(data, list):
-            raise IntegrationResponseError(f"{SYSTEM}: unexpected response format (search)")
+            raise IntegrationResponseError(f"{SYSTEM}: unerwartetes Antwortformat (search)")
         hits: list[LibrarySearchHit] = []
         for entry in data:
             if not isinstance(entry, dict):
@@ -960,7 +960,7 @@ class AudiobookshelfTarget:
             seen += len(page.results)
             if not page.results or seen >= page.total:
                 return list(entries.values())
-        raise IntegrationResponseError(f"{SYSTEM}: item listing does not end")
+        raise IntegrationResponseError(f"{SYSTEM}: die Liste der Einträge endet nicht")
 
     async def _get_items(self, item_ids: Sequence[str]) -> list[LibraryItem]:
         """Fetch full items in the order of ``item_ids``. Unknown ids are skipped."""

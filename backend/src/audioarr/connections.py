@@ -87,7 +87,7 @@ class NotConfiguredError(Exception):
     def __init__(self, service: str, missing: Sequence[str]) -> None:
         self.service = service
         self.missing = tuple(missing)
-        super().__init__(f"{service} is not configured: {', '.join(self.missing)} missing")
+        super().__init__(f"{service} ist nicht eingerichtet, es fehlt: {', '.join(self.missing)}")
 
 
 def build_indexer(

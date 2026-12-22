@@ -432,7 +432,7 @@ async def test_prowlarr_indexers_need_the_connection(client: httpx.AsyncClient) 
 
     assert response.json() == {
         "ok": False,
-        "message": "Prowlarr is not configured: url, api_key missing",
+        "message": "Prowlarr ist nicht eingerichtet, es fehlt: url, api_key",
         "missing": ["url", "api_key"],
         "indexers": [],
     }
@@ -447,7 +447,7 @@ async def test_a_chosen_indexer_that_is_gone_fails_the_test(
     )
 
     assert response.json()["ok"] is False
-    assert "indexer 9 is gone" in response.json()["message"]
+    assert "Indexer 9 ist weg" in response.json()["message"]
 
 
 async def test_an_invalid_form_value_in_a_test_is_a_422(client: httpx.AsyncClient) -> None:
@@ -504,7 +504,7 @@ async def test_audiobookshelf_libraries_need_the_connection(client: httpx.AsyncC
 
     assert response.json() == {
         "ok": False,
-        "message": "Audiobookshelf is not configured: url, token missing",
+        "message": "Audiobookshelf ist nicht eingerichtet, es fehlt: url, token",
         "missing": ["url", "token"],
         "libraries": [],
     }
@@ -582,7 +582,7 @@ async def test_ai_test_checks_ollama_cloud_with_the_stored_key(
 
     body = response.json()
     assert body["ok"] is True, body
-    assert "9.50 of 20.00 USD" in body["message"]
+    assert "9.50 von 20.00 USD" in body["message"]
     assert {request.url.host for request in ollama.requests} == {"ollama.com"}
     assert ollama.requests[0].headers["Authorization"] == f"Bearer {OLLAMA_KEY}"
     assert OLLAMA_KEY not in response.text
@@ -623,7 +623,7 @@ async def test_searxng_test_searches_with_the_form_values(
 
     body = response.json()
     assert body["ok"] is True, body
-    assert "1 results" in body["message"]
+    assert "1 Treffer" in body["message"]
     assert remote.requests[0].url.host == "searxng.test"
     assert remote.requests[0].url.params["format"] == "json"
     assert _store(app).current.searxng.url == SEARXNG_DEFAULT_URL
@@ -821,7 +821,7 @@ async def test_hardcover_checks_the_token_without_storing_it(
     )
 
     assert response.json()["ok"] is True, response.json()
-    assert response.json()["message"] == "Hardcover: connected as alex"
+    assert response.json()["message"] == "Hardcover: verbunden als alex"
     assert seen[0].headers["Authorization"] == f"Bearer {HARDCOVER_TOKEN}"
     assert HARDCOVER_TOKEN not in response.text
     assert _store(app).current.hardcover.token is None
@@ -873,9 +873,9 @@ async def test_the_sabnzbd_test_fails_for_a_category_folder_in_the_library(
 
     assert library.json()["ok"] is False
     assert library.json()["message"] == (
-        "API key accepted, but the category folder /data/books is inside the library "
-        "(/data/books): downloads would show up in Audiobookshelf before AudioARR checks them. "
-        "Choose a folder outside the library, for example in the download folder"
+        "API-Key angenommen, aber der Kategorie-Ordner /data/books liegt in der Bibliothek "
+        "(/data/books): Downloads tauchen dann in Audiobookshelf auf, bevor AudioARR sie geprüft "
+        "hat. Wähle einen Ordner außerhalb der Bibliothek, zum Beispiel im Download-Ordner"
     )
     assert library.json()["version"] == "4.5.1"
     assert beside.json()["ok"] is True
@@ -909,6 +909,6 @@ async def test_the_prowlarr_test_says_when_usenet_waits_for_sabnzbd(
     body = response.json()
     assert body["ok"] is True, body
     assert body["message"] == (
-        'Prowlarr: searches MyAnonamouse through "MAM", Usenet through "Usenet audiobooks". '
-        "SABnzbd is not set up yet: Usenet is only searched once it is"
+        'Prowlarr: sucht bei MyAnonamouse über "MAM", Usenet über "Usenet audiobooks". '
+        "SABnzbd ist noch nicht eingerichtet, erst dann wird im Usenet gesucht"
     )

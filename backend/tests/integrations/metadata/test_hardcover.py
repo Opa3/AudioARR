@@ -157,7 +157,7 @@ async def test_the_connection_test_names_the_user() -> None:
     as_list = FakeGraphql(Me={"me": [{"username": "alex"}]})
     async with client(as_list) as hardcover:
         result = await hardcover.test()
-    assert result.ok and result.message == "Hardcover: connected as alex"
+    assert result.ok and result.message == "Hardcover: verbunden als alex"
 
     as_object = FakeGraphql(Me={"me": {"username": "alex"}})
     async with client(as_object) as hardcover:

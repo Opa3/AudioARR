@@ -100,8 +100,8 @@ _STATES: dict[str, DownloadState] = {
 }
 
 _STATE_ERRORS: dict[str, str] = {
-    "error": "qBittorrent reports an error for this torrent",
-    "missingFiles": "The files of this torrent are missing in the download folder",
+    "error": "Näheres zum Torrent steht in qBittorrent",
+    "missingFiles": "die Dateien des Torrents fehlen im Download-Ordner",
     "unknown": "qBittorrent cannot tell the state of this torrent",
 }
 
@@ -240,7 +240,7 @@ class QBittorrentClient:
         match = _VERSION.fullmatch(version_text)
         if match is None:
             return ConnectionTestResult(
-                ok=False, message=f"{SYSTEM}: the address does not answer like qBittorrent"
+                ok=False, message=f"{SYSTEM}: unter dieser Adresse antwortet kein qBittorrent"
             )
         return ConnectionTestResult(
             ok=True, message=f"WebAPI {api_version}", version=match.group(1)
@@ -323,7 +323,7 @@ class QBittorrentClient:
                 client_id = info_hash_from_magnet(source)
         except ValueError as exc:
             raise IntegrationResponseError(
-                f"{SOURCE_SYSTEM}: did not deliver a valid torrent"
+                f"{SOURCE_SYSTEM}: hat keinen gültigen Torrent geliefert"
             ) from exc
 
         if await self.get(client_id, category=download.category) is not None:
@@ -466,7 +466,9 @@ class QBittorrentClient:
         """Download a torrent file. Returns a magnet link if the URL redirects to one."""
         for _ in range(_MAX_SOURCE_REDIRECTS + 1):
             if not url.lower().startswith(("http://", "https://")):
-                raise IntegrationResponseError(f"{SOURCE_SYSTEM}: unsupported kind of link")
+                raise IntegrationResponseError(
+                    f"{SOURCE_SYSTEM}: diese Art Link wird nicht unterstützt"
+                )
             response = await request(self._sources, "GET", url, system=SOURCE_SYSTEM)
             if response.status_code not in _REDIRECT_STATUS:
                 return response.content
@@ -474,14 +476,14 @@ class QBittorrentClient:
             if is_magnet(location):
                 return location
             url = urljoin(url, location)
-        raise IntegrationResponseError(f"{SOURCE_SYSTEM}: too many redirects")
+        raise IntegrationResponseError(f"{SOURCE_SYSTEM}: zu viele Weiterleitungen")
 
     async def _json(self, method: str, endpoint: str, **kwargs: Any) -> Any:
         response = await self._api(method, endpoint, **kwargs)
         try:
             return response.json()
         except ValueError as exc:
-            raise IntegrationResponseError(f"{SYSTEM}: response is not valid JSON") from exc
+            raise IntegrationResponseError(f"{SYSTEM}: die Antwort ist kein gültiges JSON") from exc
 
     async def _api(self, method: str, endpoint: str, **kwargs: Any) -> httpx.Response:
         url = f"/api/v2/{endpoint}"
@@ -526,7 +528,7 @@ class QBittorrentClient:
             )
             # Before WebAPI 2.14 a wrong password is answered with 200 and this text.
             if response.text.strip() == "Fails.":
-                raise IntegrationAuthError(f"{SYSTEM}: username or password rejected")
+                raise IntegrationAuthError(f"{SYSTEM}: Benutzername oder Passwort abgelehnt")
         except IntegrationAuthError as exc:
             self._login_rejected = exc
             self._login_rejected_at = monotonic()
@@ -564,8 +566,8 @@ def _added_id(response: httpx.Response, *, fallback: str) -> str:
 
 def _rejected() -> IntegrationResponseError:
     return IntegrationResponseError(
-        f"{SYSTEM}: the torrent was not added. It is invalid or already exists outside of "
-        "the category."
+        f"{SYSTEM}: der Torrent wurde nicht angenommen. Er ist ungültig oder liegt schon außerhalb "
+        "der Kategorie."
     )
 
 

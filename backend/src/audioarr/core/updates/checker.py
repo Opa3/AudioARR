@@ -175,12 +175,12 @@ def classify(error: IntegrationError, *, has_token: bool) -> tuple[UpdateStatus,
         if has_token:
             return (
                 "token_rejected",
-                f"{error}. The token is wrong, expired or may not read this repository. "
-                "A public repository needs none",
+                f"{error}. Der Token ist falsch, abgelaufen oder darf dieses Repository nicht "
+                "lesen. Ein öffentliches Repository braucht keinen",
             )
         return (
             "rate_limited",
-            f"{error}. GitHub limits requests without a token; enter one to avoid that",
+            f"{error}. GitHub begrenzt Anfragen ohne Token; mit einem passiert das nicht",
         )
     if isinstance(error, IntegrationUnavailableError):
         return "unreachable", str(error)
@@ -188,13 +188,13 @@ def classify(error: IntegrationError, *, has_token: bool) -> tuple[UpdateStatus,
         if has_token:
             return (
                 "needs_token",
-                f"GitHub does not show {REPOSITORY} to this token. It needs the repository "
-                'permission "Contents: Read-only" for that repository',
+                f"GitHub zeigt {REPOSITORY} diesem Token nicht. Er braucht für das Repository "
+                'die Berechtigung "Contents: Read-only"',
             )
         return (
             "needs_token",
-            f"GitHub does not show {REPOSITORY} without a token. If the repository is private, "
-            'enter a token with the repository permission "Contents: Read-only"',
+            f"GitHub zeigt {REPOSITORY} nicht ohne Token. Ist das Repository privat, trage "
+            'einen Token mit der Berechtigung "Contents: Read-only" ein',
         )
     return "invalid", str(error)
 
@@ -279,7 +279,7 @@ class UpdateChecker:
                 releases = parse_releases(await source.list())
             status, message, keep = "ok", None, CACHE_FOR
         except TimeoutError:
-            status, message = "unreachable", "GitHub: request timed out"
+            status, message = "unreachable", "GitHub: keine Antwort (Zeitüberschreitung)"
         except IntegrationError as error:
             status, message = classify(error, has_token=source.has_token)
         finally:

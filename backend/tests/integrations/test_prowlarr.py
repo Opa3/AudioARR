@@ -151,7 +151,7 @@ async def test_connection_test_reports_version_and_audiobook_indexers() -> None:
 
     assert result.ok
     assert result.version == "2.3.0.5236"
-    assert result.message == 'Prowlarr: searches MyAnonamouse through "MAM"'
+    assert result.message == 'Prowlarr: sucht bei MyAnonamouse über "MAM"'
     assert "Movies only" not in result.message
     assert [request.url.path for request in seen] == [
         "/api/v1/system/status",
@@ -243,11 +243,11 @@ async def test_api_key_is_registered_for_log_redaction() -> None:
 @pytest.mark.parametrize(
     ("response", "expected"),
     [
-        (httpx.Response(401), "access denied"),
-        (httpx.Response(502), "server error"),
-        (httpx.Response(200, text="<html>login</html>"), "not valid JSON"),
-        (httpx.Response(200, json={"appName": "Readarr", "version": "0.4"}), "not Prowlarr"),
-        (httpx.Response(200, json=["unexpected"]), "not Prowlarr"),
+        (httpx.Response(401), "Zugriff verweigert"),
+        (httpx.Response(502), "Serverfehler"),
+        (httpx.Response(200, text="<html>login</html>"), "kein gültiges JSON"),
+        (httpx.Response(200, json={"appName": "Readarr", "version": "0.4"}), "nicht Prowlarr"),
+        (httpx.Response(200, json=["unexpected"]), "nicht Prowlarr"),
     ],
 )
 async def test_connection_test_reports_problems_instead_of_raising(
@@ -273,7 +273,7 @@ async def test_connection_test_survives_an_unreachable_host() -> None:
         result = await adapter.test()
 
     assert not result.ok
-    assert "not reachable" in result.message
+    assert "nicht erreichbar" in result.message
     assert "prowlarr.test" not in result.message
 
 
@@ -287,7 +287,7 @@ async def test_connection_test_fails_without_an_audiobook_indexer() -> None:
         result = await adapter.test()
 
     assert not result.ok
-    assert "no enabled MyAnonamouse indexer" in result.message
+    assert "kein aktiver MyAnonamouse-Indexer" in result.message
     assert result.version == "2.3.0.5236"
 
 
@@ -453,7 +453,7 @@ async def test_search_without_a_mam_indexer_asks_nobody() -> None:
     adapter, seen = prowlarr(routes)
 
     async with adapter:
-        with pytest.raises(IntegrationResponseError, match="no enabled MyAnonamouse indexer"):
+        with pytest.raises(IntegrationResponseError, match="kein aktiver MyAnonamouse-Indexer"):
             await adapter.search("x")
 
     assert [request.url.path for request in seen] == ["/api/v1/indexer"]
@@ -508,7 +508,7 @@ async def test_search_asks_the_chosen_mam_indexer() -> None:
     assert [request.url.path for request in seen if request.url.path.endswith("/newznab")] == [
         "/api/v1/indexer/11/newznab"
     ]
-    assert result.message == 'Prowlarr: searches MyAnonamouse through "MyAnonamouse -freeleech"'
+    assert result.message == 'Prowlarr: sucht bei MyAnonamouse über "MyAnonamouse -freeleech"'
 
 
 @pytest.mark.parametrize("chosen", ["7", "14", "99"])
@@ -518,7 +518,7 @@ async def test_a_chosen_indexer_that_is_no_usable_mam_is_an_error(chosen: str) -
     adapter, seen = prowlarr(routes, indexer_id=chosen)
 
     async with adapter:
-        with pytest.raises(IntegrationResponseError, match=f"indexer {chosen} is gone"):
+        with pytest.raises(IntegrationResponseError, match=f"Indexer {chosen} ist weg"):
             await adapter.search("x")
 
     assert not [request for request in seen if request.url.path.endswith("/newznab")]
@@ -555,7 +555,7 @@ async def test_search_on_unknown_indexer_is_an_error() -> None:
     adapter, _ = prowlarr(default_routes())
 
     async with adapter:
-        with pytest.raises(IntegrationResponseError, match="unknown indexer id 99"):
+        with pytest.raises(IntegrationResponseError, match="unbekannte Indexer-ID 99"):
             await adapter.search("x", indexer_ids=["99"])
 
 
@@ -926,8 +926,7 @@ async def test_usenet_alone_when_there_is_no_mam_indexer() -> None:
     assert [hit.protocol for hit in results] == [DownloadProtocol.USENET]
     assert result.ok
     assert result.message == (
-        "Prowlarr: no MyAnonamouse indexer, searches Usenet only, "
-        'Usenet through "Usenet audiobooks"'
+        'Prowlarr: kein MyAnonamouse-Indexer, sucht nur im Usenet, Usenet über "Usenet audiobooks"'
     )
 
 
@@ -947,12 +946,11 @@ async def test_the_connection_test_names_the_usenet_indexers() -> None:
         missing = await without.test()
 
     assert result.message == (
-        'Prowlarr: searches MyAnonamouse through "MAM", Usenet through "NZBgeek", '
-        '"Usenet audiobooks"'
+        'Prowlarr: sucht bei MyAnonamouse über "MAM", Usenet über "NZBgeek", "Usenet audiobooks"'
     )
     assert missing.ok
     assert missing.message == (
-        'Prowlarr: searches MyAnonamouse through "MAM", no Usenet indexer offers audiobooks'
+        'Prowlarr: sucht bei MyAnonamouse über "MAM", kein Usenet-Indexer bietet Hörbücher'
     )
 
 

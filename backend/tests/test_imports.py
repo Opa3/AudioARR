@@ -12,13 +12,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from audioarr.connections import Adapters
 from audioarr.core.catalog import add_edition
 from audioarr.core.crypto import SecretCipher
-from audioarr.core.importer import ProblemCode, analyze
+from audioarr.core.importer import ImportProblem, ProblemCode, analyze
 from audioarr.core.importer.executor import RECYCLE_FOLDER
 from audioarr.core.imports import (
     ImportDecisionError,
     choose_folder,
     folder_choices,
     load_import,
+    problem_text,
     restart_import,
 )
 from audioarr.core.search import SearchBudget
@@ -845,3 +846,11 @@ async def test_a_download_at_the_wrong_path_does_not_block_its_release(setup: Se
     async with setup.sessions() as session:
         release = await session.scalar(select(Release))
         assert release is not None and not release.attributes.get("blocked")
+
+
+def test_the_fixed_details_of_the_importer_are_worded_in_german() -> None:
+    empty = ImportProblem(code=ProblemCode.UNREADABLE_AUDIO, detail="empty", rel_path="01.mp3")
+    taken = ImportProblem(code=ProblemCode.TARGET_EXISTS, detail="folder is not empty")
+
+    assert problem_text(empty).endswith("(01.mp3: leere Datei)")
+    assert problem_text(taken).endswith("(der Ordner ist nicht leer)")

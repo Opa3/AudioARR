@@ -61,20 +61,22 @@ async def request(
     try:
         response = await client.request(method, url, **kwargs)
     except httpx.TimeoutException as exc:
-        raise IntegrationUnavailableError(f"{system}: request timed out") from exc
+        raise IntegrationUnavailableError(f"{system}: keine Antwort (Zeitüberschreitung)") from exc
     except httpx.TransportError as exc:
-        raise IntegrationUnavailableError(f"{system}: not reachable") from exc
+        raise IntegrationUnavailableError(f"{system}: nicht erreichbar") from exc
 
     status = response.status_code
     if status in (401, 403):
-        raise IntegrationAuthError(f"{system}: access denied (HTTP {status})", status_code=status)
+        raise IntegrationAuthError(
+            f"{system}: Zugriff verweigert (HTTP {status})", status_code=status
+        )
     if status == 429:
         retry_after = retry_after_header(response.headers.get("retry-after"))
         if rate_limit_message is not None:
             message = rate_limit_message(response, retry_after)
         else:
-            wait = f", retry in {_minutes(retry_after)} min" if retry_after else ""
-            message = f"{system}: too many requests or temporarily blocked (HTTP 429{wait})"
+            wait = f", neuer Versuch in {_minutes(retry_after)} min" if retry_after else ""
+            message = f"{system}: zu viele Anfragen oder vorübergehend gesperrt (HTTP 429{wait})"
         raise IntegrationRateLimitError(message, status_code=status, retry_after=retry_after)
     if status == 402:
         # Pay-as-you-go plans without credit (Ollama Cloud, Claude API): say what helps.
@@ -85,10 +87,12 @@ async def request(
         )
     if status >= 500:
         raise IntegrationUnavailableError(
-            f"{system}: server error (HTTP {status})", status_code=status
+            f"{system}: Serverfehler (HTTP {status})", status_code=status
         )
     if status >= 400:
-        raise IntegrationResponseError(f"{system}: unexpected HTTP {status}", status_code=status)
+        raise IntegrationResponseError(
+            f"{system}: unerwarteter Status HTTP {status}", status_code=status
+        )
     return response
 
 
@@ -104,7 +108,7 @@ async def request_json(
     try:
         return response.json()
     except ValueError as exc:
-        raise IntegrationResponseError(f"{system}: response is not valid JSON") from exc
+        raise IntegrationResponseError(f"{system}: die Antwort ist kein gültiges JSON") from exc
 
 
 def retry_after_header(value: str | None, *, now: datetime | None = None) -> timedelta | None:

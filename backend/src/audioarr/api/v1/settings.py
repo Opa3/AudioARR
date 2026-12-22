@@ -339,7 +339,7 @@ async def _test_prowlarr(
     finally:
         await indexer.aclose()
     if result.ok and settings.usenet and not store.current.sabnzbd.configured():
-        result.message += ". SABnzbd is not set up yet: Usenet is only searched once it is"
+        result.message += ". SABnzbd ist noch nicht eingerichtet, erst dann wird im Usenet gesucht"
     return ConnectionCheck(**result.model_dump())
 
 
@@ -356,10 +356,10 @@ def _check_category_folder(
         update={
             "ok": False,
             "message": (
-                f"{check.message}, but the category folder {settings.save_path} is inside the "
-                f"library ({root}): downloads would show up in Audiobookshelf before AudioARR "
-                "checks them. Choose a folder outside the library, for example in the "
-                "download folder"
+                f"{check.message}, aber der Kategorie-Ordner {settings.save_path} liegt in der "
+                f"Bibliothek ({root}): Downloads tauchen dann in Audiobookshelf auf, bevor "
+                "AudioARR sie geprüft hat. Wähle einen Ordner außerhalb der Bibliothek, zum "
+                "Beispiel im Download-Ordner"
             ),
         }
     )
@@ -418,7 +418,7 @@ async def _test_audiobookshelf(
     ):
         return ConnectionCheck(
             ok=False,
-            message="Audiobookshelf: the chosen book library does not exist (any more)",
+            message="Audiobookshelf: die gewählte Bücherbibliothek gibt es nicht (mehr)",
             version=result.version,
         )
     return ConnectionCheck(**result.model_dump())
@@ -511,18 +511,18 @@ async def _test_updates(
         async with asyncio.timeout(UPDATE_TIMEOUT):
             releases = parse_releases(await source.list())
     except TimeoutError:
-        return ConnectionCheck(ok=False, message="GitHub: request timed out")
+        return ConnectionCheck(ok=False, message="GitHub: keine Antwort (Zeitüberschreitung)")
     except IntegrationError as error:
         return ConnectionCheck(ok=False, message=classify(error, has_token=source.has_token)[1])
     finally:
         await source.aclose()
     if not releases:
         return ConnectionCheck(
-            ok=True, message=f"GitHub: {REPOSITORY} found, no release published yet"
+            ok=True, message=f"GitHub: {REPOSITORY} gefunden, noch keine Version veröffentlicht"
         )
     return ConnectionCheck(
         ok=True,
-        message=f"GitHub: {REPOSITORY} found, newest release {releases[0].version}",
+        message=f"GitHub: {REPOSITORY} gefunden, neueste Version {releases[0].version}",
         version=releases[0].version,
     )
 
@@ -599,7 +599,7 @@ async def _send_test(build: Callable[[], Notifier]) -> ConnectionCheck:
         return ConnectionCheck(ok=False, message=str(error))
     finally:
         await notifier.aclose()
-    return ConnectionCheck(ok=True, message=f"{notifier.name}: test message sent")
+    return ConnectionCheck(ok=True, message=f"{notifier.name}: Testnachricht gesendet")
 
 
 async def _test_ntfy(
@@ -640,7 +640,7 @@ async def _test_email(
         await mailer.send_mail(to, f"AudioARR: {TEST_MESSAGE.title}", TEST_MESSAGE.message)
     except IntegrationError as error:
         return ConnectionCheck(ok=False, message=str(error))
-    return ConnectionCheck(ok=True, message=f"E-mail: test mail sent to {', '.join(to)}")
+    return ConnectionCheck(ok=True, message=f"E-mail: Testmail an {', '.join(to)} gesendet")
 
 
 async def _test_hermes(
@@ -660,7 +660,7 @@ async def _test_hermes(
         return ConnectionCheck(ok=False, message=str(error))
     finally:
         await webhook.aclose()
-    return ConnectionCheck(ok=True, message=f"{webhook.name}: test message sent")
+    return ConnectionCheck(ok=True, message=f"{webhook.name}: Testnachricht gesendet")
 
 
 _add_test_route("ntfy", _test_ntfy, "Send a test message to the ntfy topic.")

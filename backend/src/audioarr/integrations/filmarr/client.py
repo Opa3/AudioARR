@@ -84,7 +84,7 @@ class FilmarrClient:
         version = status.get("version") if isinstance(status, dict) else None
         if not isinstance(version, str):
             return ConnectionTestResult(
-                ok=False, message=f"{SYSTEM}: the address answers, but not like Filmarr"
+                ok=False, message=f"{SYSTEM}: die Adresse antwortet, aber nicht wie Filmarr"
             )
         return ConnectionTestResult(ok=True, message=f"Filmarr {version}", version=version)
 
@@ -94,7 +94,7 @@ class FilmarrClient:
         try:
             return response.json()
         except ValueError as exc:
-            raise IntegrationResponseError(f"{SYSTEM}: response is not valid JSON") from exc
+            raise IntegrationResponseError(f"{SYSTEM}: die Antwort ist kein gültiges JSON") from exc
 
     async def shared_settings(self, group: str) -> Any:
         """What Filmarr hands out for ``group`` (``docs/einstellungen-teilen.md``). Filmarr
@@ -122,8 +122,8 @@ class FilmarrClient:
         )
         if response.is_redirect:
             raise IntegrationResponseError(
-                f"{SYSTEM}: the address redirects (HTTP {response.status_code}), check the "
-                "address and that no login page sits in front of Filmarr",
+                f"{SYSTEM}: die Adresse leitet weiter (HTTP {response.status_code}). Prüfe die "
+                "Adresse und ob eine Anmeldeseite vor Filmarr liegt",
                 status_code=response.status_code,
             )
         return response

@@ -76,7 +76,7 @@ def _language(code: str | None) -> Language | None:
 
 def _entry(book: HardcoverShelfBook, editions: list[ListEdition]) -> ListEntry:
     if not book.title:
-        raise IntegrationResponseError(f"{SYSTEM}: book {book.book_id} has no title")
+        raise IntegrationResponseError(f"{SYSTEM}: Buch {book.book_id} hat keinen Titel")
     return ListEntry(
         external_id=str(book.book_id),
         title=book.title,
