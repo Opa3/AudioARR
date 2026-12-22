@@ -33,6 +33,8 @@ export interface Storage {
 	total_bytes: number;
 	used_bytes: number;
 	free_bytes: number;
+	/** The audiobooks of the library, as the last scan measured them. */
+	audiobook_bytes: number;
 }
 
 export interface AddedBook {

@@ -12,6 +12,7 @@ from audioarr.core.stats.figures import (
     import_figures,
     last_months,
     library_figures,
+    library_size,
     request_figures,
 )
 from audioarr.core.stats.listening import (
@@ -33,6 +34,7 @@ __all__ = [
     "import_figures",
     "last_months",
     "library_figures",
+    "library_size",
     "listening_figures",
     "request_figures",
 ]
