@@ -77,6 +77,8 @@ export interface BookSituation {
 	unlocked: boolean;
 	/** The release day in words while the book is not out yet, else null. */
 	releaseDate: string | null;
+	/** Announced without a release day yet (`isUndated`); `releaseDate` is null then. */
+	releaseOpen?: boolean;
 	/** May request books (permission `request`); "Für später merken" goes with it. */
 	mayRequest: boolean;
 	/** The own request can be withdrawn now (its `actions` contain `cancel`). */
@@ -172,7 +174,8 @@ const NOTHING: BookActions = {
 };
 
 /** The sentence under "Anfragen": what happens next, or the day an announced book comes out. */
-function askHint(releaseDate: string | null): Sentence[] {
+function askHint(releaseDate: string | null, releaseOpen: boolean): Sentence[] {
+	if (releaseOpen) return [{ key: 'portal.book.releaseOpen' }];
 	return releaseDate
 		? [{ key: 'portal.book.releaseOn', params: { date: releaseDate } }]
 		: [{ key: 'portal.book.requestHint' }];
@@ -190,7 +193,7 @@ function requestedHint(
 ): Sentence[] {
 	const lead: Sentence[] =
 		standing.state === 'release'
-			? [{ key: 'portal.book.releaseOn', params: { date: String(standing.params.date ?? '') } }]
+			? askHint(standing.params.date ? String(standing.params.date) : null, !standing.params.date)
 			: later
 				? [{ text: later }]
 				: standing.state === 'not_found'
@@ -264,8 +267,11 @@ function statusActions(situation: BookSituation): BookActions {
 		const asking: BookActions = {
 			...NOTHING,
 			cta: situation.busy ? 'busy' : 'request',
-			label: situation.releaseDate ? 'portal.book.requestOnRelease' : 'portal.book.request',
-			hint: askHint(situation.releaseDate),
+			label:
+				situation.releaseDate || situation.releaseOpen
+					? 'portal.book.requestOnRelease'
+					: 'portal.book.request',
+			hint: askHint(situation.releaseDate, situation.releaseOpen ?? false),
 			save: true,
 			withdraw: false,
 			fold: true,

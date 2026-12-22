@@ -89,7 +89,7 @@ from audioarr.core.library.layout import (
 )
 from audioarr.core.library.scanner import FolderInfo, ends_in_file_extension, parse_folder_names
 from audioarr.core.settings.schema import LibrarySettings
-from audioarr.core.types import Language
+from audioarr.core.types import Language, known_day
 from audioarr.db.models import Book, BookAuthor, LibraryCheck, LibraryItem, SeriesBook
 
 AI_SERIES = "ai_series"
@@ -517,7 +517,7 @@ def _from_catalog(item: LibraryItem, book: Book, named: Sequence[str] = ()) -> I
         primary,
     )
     edition = item.edition or (book.editions[0] if book.editions else None)
-    released = book.release_date or (edition.release_date if edition else None)
+    released = known_day(book.release_date) or known_day(edition.release_date if edition else None)
     detected = item.detected or {}
     return Identity(
         source=IdentitySource.CATALOG,

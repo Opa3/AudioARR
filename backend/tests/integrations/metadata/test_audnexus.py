@@ -625,6 +625,37 @@ async def test_get_series_lists_the_volumes_in_order(
     assert "relationships" not in volumes_request.url.params["response_groups"]
 
 
+async def test_get_series_drops_a_placeholder_whose_volume_is_there(
+    provider: AudnexusProvider, apis: FakeApis
+) -> None:
+    volumes = fixture("audible_de_series_volumes.json")["products"]
+    first, second = volumes[0], volumes[1]
+    position = first["series"][0]["sequence"]
+    # Audible lists a planned volume with the date 2200-01-01. Volume 1 is out next to its
+    # placeholder, the second volume here is only planned.
+    holder = {**first, "asin": "B0HOLDER01", "release_date": "2200-01-01"}
+    planned = {**second, "release_date": "2200-01-01"}
+    series_answer = fixture("audible_de_series.json")
+    series_answer["product"]["relationships"] = [
+        {
+            "asin": product["asin"],
+            "relationship_to_product": "child",
+            "relationship_type": "series",
+            "sequence": product["series"][0]["sequence"],
+            "sort": str(index),
+        }
+        for index, product in enumerate([holder, first, planned])
+    ]
+    apis.on(AUDIBLE_DE, f"{CATALOG}/{DREI_FRAGEZEICHEN}", series_answer)
+    apis.on(AUDIBLE_DE, CATALOG, _volumes_handler([holder, first, planned]))
+
+    series = await provider.get_series(DREI_FRAGEZEICHEN, language=Language.DE)
+
+    assert series is not None
+    assert [e.provider_id for e in series.editions] == [first["asin"], second["asin"]]
+    assert series.editions[0].series[0].position == position
+
+
 async def test_get_series_skips_volumes_audible_no_longer_knows(
     provider: AudnexusProvider, apis: FakeApis
 ) -> None:
