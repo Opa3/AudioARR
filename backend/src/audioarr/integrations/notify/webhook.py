@@ -14,6 +14,9 @@ from audioarr.logging import register_secret
 
 DISCORD_LIMIT = 2000
 """Characters Discord accepts in ``content``."""
+_NO_MASKED_LINKS = str.maketrans({"[": "\\[", "]": "\\]"})
+"""Titles and notes are other people's text: without this ``[words](address)`` in one would show
+as a link that hides where it goes."""
 
 
 class WebhookNotifier:
@@ -44,14 +47,15 @@ class WebhookNotifier:
     async def send(self, notification: Notification) -> None:
         body: dict[str, Any]
         if self._discord:
-            text = f"**{notification.title}**"
+            text = f"**{notification.title.translate(_NO_MASKED_LINKS)}**"
             if notification.message:
-                text += f"\n{notification.message}"
+                text += f"\n{notification.message.translate(_NO_MASKED_LINKS)}"
             if notification.link:
                 text += f"\n{notification.link}"
             if len(text) > DISCORD_LIMIT:
                 text = text[: DISCORD_LIMIT - 1] + "…"
-            body = {"content": text, "username": "AudioARR"}
+            # No mention pings anyone, whatever a title or a note says.
+            body = {"content": text, "username": "AudioARR", "allowed_mentions": {"parse": []}}
         else:
             body = {
                 "source": "audioarr",
