@@ -1,6 +1,6 @@
 [project]
 name = "audioarr"
-version = "0.14.0"
+version = "0.15.0"
 description = "Radarr/Sonarr-style manager for audiobooks with Audiobookshelf integration"
 license = "MIT"
 requires-python = ">=3.13"

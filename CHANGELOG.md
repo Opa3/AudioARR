@@ -5,6 +5,11 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+## 0.15.0 – 2026-12-22
+
+Die Größe der Hörbücher in GB und Prozent, mehrere Sprachfassungen bei Doppelten behalten,
+Ultrawide-Monitore und viele Korrekturen aus einer Durchsicht der App. Keine Migration.
+
 ### Neu
 
 - **Wie groß die Hörbücher sind.** Die Karte „Speicher“ der Übersicht zeigt neben dem belegten
