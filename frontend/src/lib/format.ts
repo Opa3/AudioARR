@@ -46,6 +46,19 @@ export function formatDateTime(iso: string, locale: string): string {
 	);
 }
 
+/**
+ * A release day from here on stands for "announced, no day yet": Audible lists planned volumes
+ * with 01.01.2200 (`UNKNOWN_DAY_FROM` in backend/src/audioarr/core/types.py). Never shown.
+ */
+export function isUndated(day: string | null | undefined): boolean {
+	return !!day && day >= '2100-01-01';
+}
+
+/** The year of a release day, or null without a day. */
+export function releaseYear(day: string | null | undefined): string | null {
+	return day && !isUndated(day) ? day.slice(0, 4) : null;
+}
+
 export function formatDate(iso: string, locale: string): string {
 	return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(iso));
 }
@@ -79,4 +92,18 @@ export function formatPercent(fraction: number, locale: string): string {
 	return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(
 		Math.min(1, Math.max(0, fraction))
 	);
+}
+
+/**
+ * A share of a disk, with one decimal below 10 %: audiobooks on a large disk are "0,8 %", not
+ * "1 %". Anything above nothing that would round to zero is "< 0,1 %".
+ */
+export function formatShare(fraction: number, locale: string): string {
+	const share = Math.min(1, Math.max(0, fraction));
+	const percent = (value: number, digits: number) =>
+		new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: digits }).format(
+			value
+		);
+	if (share > 0 && share < 0.0005) return `< ${percent(0.001, 1)}`;
+	return percent(share, share < 0.0995 ? 1 : 0);
 }

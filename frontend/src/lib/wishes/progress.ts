@@ -1,6 +1,6 @@
 /** Wording of the progress of a request (AP-190). The backend decides, this only words it. */
 import type { RequestProgress, RequestStage, VolumeCounts } from '#lib/api/wishes.ts';
-import { durationParts, formatDate, formatRelative } from '#lib/format.ts';
+import { durationParts, formatDate, formatRelative, isUndated } from '#lib/format.ts';
 import type { MessageKey } from '#lib/i18n/translate.ts';
 import type { Tone } from './labels';
 
@@ -87,6 +87,7 @@ export function hintText(
 ): string | null {
 	switch (progress.hint) {
 		case 'waiting_for_release':
+			if (isUndated(progress.release_date)) return t('request.hint.waitingForReleaseOpen');
 			return progress.release_date
 				? t('request.hint.waitingForRelease', {
 						date: formatDate(progress.release_date, locale)

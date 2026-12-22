@@ -11,7 +11,7 @@
 		type WatchState
 	} from '#lib/api/watchlist.ts';
 	import { bookHref, seriesHref } from '#lib/discover/links.ts';
-	import { formatDate } from '#lib/format.ts';
+	import { formatDate, isUndated } from '#lib/format.ts';
 	import { i18n, t, type MessageKey } from '#lib/i18n/index.svelte.ts';
 	import { BookAudio, X } from '@lucide/svelte';
 	import { loadWatching, watching } from './watching.svelte.ts';
@@ -55,6 +55,7 @@
 	function when(item: WatchlistItem): string | null {
 		const date = item.book.release_date;
 		if (!date) return null;
+		if (isUndated(date)) return t('watchlist.comesOpen');
 		const shown = formatDate(date, i18n.locale);
 		// By the date, not the state: an announced volume of a requested series is "requested".
 		return date > new Date().toISOString().slice(0, 10)

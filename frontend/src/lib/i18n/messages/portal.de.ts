@@ -15,6 +15,7 @@ export const portalDe = {
 	'portal.state.locked': 'In der Bibliothek',
 	'portal.state.question': 'Frage an dich',
 	'portal.state.release': 'Erscheint am {date}',
+	'portal.state.releaseOpen': 'Noch kein Termin',
 	'portal.state.notPossible': 'Geht gerade nicht',
 	/** Withdrawn by the person or cancelled by an admin: the data does not say who. */
 	'portal.state.cancelled': 'Nicht mehr angefragt',
@@ -138,6 +139,7 @@ export const portalDe = {
 	'portal.book.requestHint': 'Du bekommst eine Nachricht, sobald du es hören kannst.',
 	'portal.book.notFound': 'Noch nicht gefunden.',
 	'portal.book.releaseOn': 'Erscheint am {date}.',
+	'portal.book.releaseOpen': 'Angekündigt, noch ohne Erscheinungstermin.',
 	/** Someone else asked for the same book: nothing to do, no name. */
 	'portal.book.othersRequest': 'Das hat schon jemand angefragt. Du musst nichts tun.',
 	'portal.book.withdraw': 'Anfrage zurückziehen',

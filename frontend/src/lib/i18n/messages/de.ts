@@ -365,6 +365,7 @@ export const de = {
 	'calendar.nextSearch': 'nächste Suche {when}',
 	'calendar.searchSoon': 'wird bald gesucht',
 	'calendar.waitsForRelease': 'erscheint am {date}, wird ab dann gesucht',
+	'calendar.waitsForReleaseOpen': 'noch ohne Termin, wird ab Erscheinen gesucht',
 	'calendar.upcoming': 'Demnächst',
 	'calendar.recent': 'Kürzlich erschienen',
 	'calendar.noUpcoming': 'Nichts angekündigt.',
@@ -408,6 +409,8 @@ export const de = {
 	'request.percent': '{percent} %',
 	'request.eta': 'noch etwa {time}',
 	'request.hint.waitingForRelease': 'Erscheint am {date}. Danach wird gesucht.',
+	'request.hint.waitingForReleaseOpen':
+		'Noch ohne Erscheinungstermin. Sobald es erscheint, wird gesucht.',
 	'request.hint.notFound': 'Noch kein passendes Release gefunden. Nächste Suche {when}.',
 	'request.hint.notFoundSoon': 'Noch kein passendes Release gefunden. Es wird bald wieder gesucht.',
 	'request.hint.stalled': 'Der Download kommt gerade nicht voran. AudioARR wartet weiter.',

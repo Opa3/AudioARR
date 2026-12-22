@@ -5,6 +5,12 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+### Neu
+
+- **Wie groß die Hörbücher sind.** Die Karte „Speicher“ der Übersicht zeigt neben dem belegten
+  Platz, wie viele GB die Hörbücher haben und wie viel Prozent der Festplatte das sind. Dasselbe
+  steht auf der Seite „Statistik“ bei „Größe der Hörbücher“.
+
 ### Geändert
 
 - **Öffentliches Repository.** Der Update-Hinweis braucht kein GitHub-Token mehr (es bleibt
@@ -14,6 +20,11 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ### Behoben
 
+- **„Erscheint am 01.01.2200“.** Bände, die ein Verlag erst plant, führt Audible als Platzhalter
+  ohne Cover mit diesem Datum. Sie stehen nicht mehr in „Neu in Serien der Bibliothek“,
+  „Demnächst“, „Mehr von …“ und „Weiter in der Serie“; überall sonst steht „Noch kein Termin“.
+  Erscheint der Band, übernimmt das Buch Tag und Titel der echten Ausgabe, und eine wartende
+  Anfrage wird dann gesucht. Bisher hätte sie bis 2200 gewartet.
 - **Suche.** Ein Treffer mit Wörtern, die weder Buch noch Reihe, Autor, Sprecher oder die
   üblichen Zusätze erklären (Fortsetzung, Parodie), gilt nicht mehr als sicher; ein Mensch
   entscheidet.

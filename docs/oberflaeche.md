@@ -83,8 +83,10 @@ Seite, nur für Admins) und lädt bei Live-Ereignissen neu.
   mit Punkt, Name und der Version, die der Dienst nennt; ist ein Dienst nicht in Ordnung, steht
   statt der Version „Warnung“ oder „Fehler“. Darunter jede Prüfung der Systemseite, die nicht
   in Ordnung ist, mit ihrem vollen Text. „System“ führt zur Systemseite.
-- **Speicher**: belegt und frei im Ordner der Bibliothek. Fehlt, wenn sich der Ordner nicht
-  messen lässt.
+- **Speicher**: belegt und frei im Ordner der Bibliothek, darunter die Größe aller Hörbücher
+  und ihr Anteil an der ganzen Festplatte (dunkler Teil des Balkens; der helle ist alles andere,
+  was dort liegt). Die Größe stammt aus dem letzten Einlesen des Bestands und dem, was AudioARR
+  seitdem angelegt hat. Fehlt, wenn sich der Ordner nicht messen lässt.
 - **Neu in der Bibliothek**: die drei Bücher, deren Ordner zuletzt dazukamen, mit Cover; ein
   Klick sucht das Buch in der Bibliothek.
 

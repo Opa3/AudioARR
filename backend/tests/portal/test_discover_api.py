@@ -182,6 +182,16 @@ async def test_rows_from_the_library(
     in_series = await _row(client, "new_in_series")
     added = await _row(client, "recently_added")
 
+    # A volume that is only planned has no day and no cover yet: no news.
+    async with app.state.session_factory() as session:
+        found = await session.scalar(select(Edition).where(Edition.asin == "B0RAD00003"))
+        assert found is not None
+        await session.execute(
+            update(Book).where(Book.id == found.book_id).values(release_date=date(2200, 1, 1))
+        )
+        await session.commit()
+    assert _asins(await _row(client, "new_in_series")) == ["B0RAD00002"]
+
     # Newest first, the omnibus is no volume of its own, owned volumes are left out.
     assert _asins(in_series) == ["B0RAD00003", "B0RAD00002"]
     assert in_series["items"][1]["wish"]["status"] == "pending"  # type: ignore[index]

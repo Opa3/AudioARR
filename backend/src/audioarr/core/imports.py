@@ -33,6 +33,7 @@ from audioarr.core.settings import (
     QbittorrentSettings,
     SabnzbdSettings,
 )
+from audioarr.core.types import known_day
 from audioarr.core.upgrades import upgrade_after_import
 from audioarr.core.wishes import (
     OPEN_STATUSES,
@@ -347,7 +348,8 @@ def import_target(
         asin=edition.asin if edition else None,
         isbn=edition.isbn if edition else None,
         publisher=edition.publisher if edition else None,
-        release_date=(edition.release_date if edition else None) or book.release_date,
+        release_date=known_day(edition.release_date if edition else None)
+        or known_day(book.release_date),
         description=book.description or (edition.description if edition else None),
         abridged=edition.abridged if edition else None,
         runtime_minutes=edition.runtime_minutes if edition else None,
