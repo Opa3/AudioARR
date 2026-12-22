@@ -720,7 +720,7 @@ async def test_an_import_by_hand_without_a_wish_fulfils_the_waiting_one(setup: S
 
 async def _set_import(setup: Setup, status: ImportStatus) -> int:
     async with setup.sessions() as session:
-        job = await session.scalar(select(ImportJob))
+        job: ImportJob | None = await session.scalar(select(ImportJob))
         assert job is not None
         job.status = status
         await session.commit()
