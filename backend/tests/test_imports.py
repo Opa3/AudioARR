@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from audioarr.connections import Adapters
@@ -34,6 +34,7 @@ from audioarr.db.models import (
     ImportJob,
     ImportStatus,
     Job,
+    JobStatus,
     LibraryItem,
     QualityProfile,
     Release,
@@ -714,3 +715,70 @@ async def test_an_import_by_hand_without_a_wish_fulfils_the_waiting_one(setup: S
     wish = await _wish(setup, wish_id)
     assert wish.status is WishStatus.FULFILLED
     assert wish.status_message == f"Schon in der Bibliothek: {TARGET}"
+
+
+async def _set_import(setup: Setup, status: ImportStatus) -> int:
+    async with setup.sessions() as session:
+        job = await session.scalar(select(ImportJob))
+        assert job is not None
+        job.status = status
+        await session.commit()
+        return job.id
+
+
+async def test_an_import_interrupted_during_the_transfer_is_carried_out_again(
+    setup: Setup,
+) -> None:
+    await _downloaded(setup)
+    await _set_import(setup, ImportStatus.IMPORTING)
+
+    assert (await _run(setup))["status"] == "verifying"
+    assert (setup.library / TARGET / "Die Jagd beginnt.mp3").is_file()
+
+
+async def test_an_import_left_half_way_without_a_job_is_queued_again_at_start(
+    setup: Setup,
+) -> None:
+    await _downloaded(setup)
+    import_id = await _set_import(setup, ImportStatus.IMPORTING)
+    async with setup.sessions() as session:
+        await session.execute(delete(Job).where(Job.kind == IMPORT_RUN))
+        await session.commit()
+
+    await setup.runner.resume_interrupted()
+
+    assert await _queued(setup, IMPORT_RUN) == [{"import_job_id": import_id}]
+
+
+async def test_an_import_whose_job_gave_up_is_ended_at_start(setup: Setup) -> None:
+    wish_id = await _downloaded(setup)
+    await _set_import(setup, ImportStatus.IMPORTING)
+    async with setup.sessions() as session:
+        for job in await session.scalars(select(Job).where(Job.kind == IMPORT_RUN)):
+            job.status = JobStatus.FAILED
+        await session.commit()
+
+    await setup.runner.resume_interrupted()
+
+    assert (await _import_job(setup)).status is ImportStatus.FAILED
+    assert (await _wish(setup, wish_id)).status is WishStatus.NEEDS_ATTENTION
+
+
+async def test_an_unexpected_error_on_the_last_attempt_does_not_leave_the_import_running(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _downloaded(setup)
+    job = await _import_job(setup)
+
+    def broken(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr("audioarr.jobs.importing.execute_import", broken)
+    last = JobContext(
+        job_id=1, kind=IMPORT_RUN, payload={"import_job_id": job.id}, attempt=3, max_attempts=3
+    )
+
+    with pytest.raises(RuntimeError):
+        await setup.runner.run(last)
+
+    assert (await _import_job(setup)).status is ImportStatus.FAILED

@@ -369,6 +369,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # kind is unknown when the worker sees it is marked as failed.
         job_worker = JobWorker(jobs)
         await job_worker.start()
+        await import_runner.resume_interrupted()
         app.state.job_registry = job_registry
         app.state.jobs = jobs
         app.state.job_worker = job_worker

@@ -205,6 +205,10 @@ Ordner liegt.
 (gleicher Inode oder gleicher Inhalt), meldet er `already_present` und ändert nichts. Ein
 Ordner mit anderem Inhalt wird nie angefasst (`target_exists`).
 
+**Unterbrochen:** Bricht ein Neustart oder ein Update den Import mitten drin ab, läuft er nach
+dem Start noch einmal von vorn, auch wenn er schon beim Übertragen war. Gibt der Auftrag nach
+drei Versuchen auf, endet der Import als „fehlgeschlagen“ und lässt sich neu ausführen.
+
 **Rechte:** Neue Ordner bekommen `folder_mode`, neue Dateien `file_mode`. Verlinkte Dateien
 behalten ihre Rechte, denn ein Hardlink teilt sie mit der Datei im Download. Ist eine solche
 Datei nur für ihren Besitzer lesbar, gibt es die Warnung `source_permissions`.
