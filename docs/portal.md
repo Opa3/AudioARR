@@ -676,7 +676,7 @@ Einstellungen → Wunsch-Portal, „Sichere Treffer ohne Freigabe laden“
 - 100 % heißt: Titel, Autor und Sprache stimmen genau (oder die ASIN). Ab 90 % gilt ein Treffer als
   sicher, nur so lädt die gewöhnliche Suche ohne Rückfrage. Darunter (bis 50 %) wird ein falsches
   Buch oder eine falsche Sprache wahrscheinlicher: Ein Treffer ohne Sprachangabe hat höchstens
-  85 %, einer mit der Hälfte der Titelwörter 80 %. Unter 90 % geht der sicherere Treffer vor dem
+  85 %, einer mit der Hälfte der Titelwörter 80 %, einer mit weiteren Wörtern im Titel 70 %. Unter 90 % geht der sicherere Treffer vor dem
   mit mehr Punkten, ein sicherer Treffer aber immer vor allen anderen.
 - Nur einzelne Bücher. Serienwünsche warten immer, ebenso Sammel-Releases (die Vorabsuche fragt
   nicht extra danach). Upgrade-Wünsche gibt es für Nutzer nicht.

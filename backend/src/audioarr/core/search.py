@@ -297,6 +297,15 @@ def wanted_of(
         version=version,
         wished_narrator=narrator,
         abridged_runtime_minutes=abridged_runtime,
+        other_titles=frozenset(
+            name
+            for name in (
+                book.subtitle,
+                *(found.title for found in book.editions),
+                *(found.subtitle for found in book.editions),
+            )
+            if name
+        ),
     )
 
 

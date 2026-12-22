@@ -6,7 +6,8 @@ Two questions are answered for every hit:
 
 1. **Is it the book?** ``confidence`` (0 to 1) says how sure the match is. Title, author,
    series position, language and ASIN go into it. A hit that is clearly another book is
-   rejected.
+   rejected. A title with words nothing explains is never sure: "Dune Messiah" has every
+   word of "Dune".
 2. **Is it good enough, and how good?** The quality profile rejects what it does not allow
    (format, abridged, bitrate, implausible size) and the score orders what is left.
 
@@ -32,6 +33,11 @@ from audioarr.integrations.indexers.base import DownloadProtocol, ReleaseCandida
 SURE_MATCH = 0.9
 """Confidence from which a hit may be picked without a person looking at it."""
 
+_EXTRA_WORDS_CONFIDENCE = 0.7
+"""At most this sure when the title has further words: below ``SURE_MATCH``, so a person
+decides."""
+_EXTRA_WORDS_POINTS = -15
+
 _STOPWORDS = frozenset(
     {
         *("der", "die", "das", "des", "dem", "den", "ein", "eine", "einer", "und", "oder"),
@@ -39,6 +45,26 @@ _STOPWORDS = frozenset(
         *("the", "a", "an", "and", "or", "of", "to", "in", "on", "at"),
     }
 )
+_FILLER_WORDS = frozenset(
+    {
+        # What a release says about itself. None of it makes it another book.
+        *("hoerbuch", "hoerbuecher", "audiobook", "audiobooks", "audio", "lesung", "hoerspiel"),
+        *("ungekuerzt", "ungekuerzte", "unabridged", "gekuerzt", "gekuerzte", "abridged"),
+        *("vollstaendig", "vollstaendige", "autorisierte", "lesefassung"),
+        *("gelesen", "gesprochen", "read", "narrated", "by", "mit", "aus", "fuer"),
+        *("for", "with", "from"),
+        *("roman", "novel", "thriller", "psychothriller", "krimi", "kriminalroman"),
+        *("fantasy", "science", "fiction", "historischer", "liebesroman"),
+        *("band", "bd", "teil", "folge", "buch", "book", "vol", "volume", "nr"),
+        *("reihe", "serie", "series"),
+        *("edition", "ausgabe", "neuausgabe", "sonderausgabe", "auflage", "neuauflage"),
+        *("deutsch", "german", "ger", "deu", "de", "english", "englisch", "eng", "en"),
+        *("m4b", "m4a", "mp3", "aac", "flac", "opus", "ogg", "wma", "kbps", "kbit", "k"),
+        *("vip", "freeleech", "audible", "web", "retail"),
+    }
+)
+_TOKEN = re.compile(r"[^\W_]+")
+_SCENE_GROUP = re.compile(r"-([A-Za-z0-9]+)$")
 _FOLD = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 _WORD = re.compile(r"[a-z0-9]+")
 _PACK_WORDS = re.compile(
@@ -87,6 +113,8 @@ class WantedBook:
     abridged_runtime_minutes: int | None = None
     """With ``version`` ``ANY``: the runtime of an abridged edition, which an abridged hit is
     measured against. ``None``: none is known, an abridged hit is not measured."""
+    other_titles: frozenset[str] = frozenset()
+    """Subtitle and titles of the editions: their words may stand in a release as well."""
 
 
 @dataclass(frozen=True)
@@ -208,6 +236,11 @@ def _match(
 
     confidence += _language_check(result, attributes, parsed, wanted)
 
+    named = release_title if isinstance(release_title, str) else candidate.title
+    if extra := _extra_words(candidate, parsed, named, wanted):
+        confidence = min(confidence, _EXTRA_WORDS_CONFIDENCE)
+        result.add(_EXTRA_WORDS_POINTS, f"Weitere Wörter im Titel: {', '.join(extra[:4])}")
+
     if parsed.asin and parsed.asin in wanted.asins:
         confidence = 1.0
         result.add(50, "ASIN stimmt mit der Ausgabe überein")
@@ -215,6 +248,35 @@ def _match(
     _narrator(result, parsed, raw_words, wanted)
 
     result.confidence = max(0.0, min(1.0, round(confidence, 2))) if result.accepted else 0.0
+
+
+def _extra_words(
+    candidate: ReleaseCandidate, parsed: ParsedRelease, title: str, wanted: WantedBook
+) -> list[str]:
+    """Words of ``title`` that nothing known about the wanted book explains, as written."""
+    known = _STOPWORDS | _FILLER_WORDS | _words(wanted.title) | _words(wanted.series or "")
+    for name in (*wanted.other_titles, *wanted.authors, *wanted.narrators, *parsed.narrators):
+        known |= _words(name)
+    if wanted.wished_narrator:
+        known |= _words(wanted.wished_narrator)
+    # The parser may read a part of a title as a name: its "authors" only explain something
+    # when an author of the book is among them.
+    read = set().union(*(_words(name) for name in parsed.authors))
+    if any(_surname(name) in read for name in wanted.authors):
+        known |= read
+    raw = candidate.title.strip()
+    if " " not in raw and (group := _SCENE_GROUP.search(raw)):
+        known |= _words(group.group(1))
+    positions = {position_sort(wanted.position), position_sort(parsed.series_position)} - {None}
+
+    extra = []
+    for token in _TOKEN.findall(unicodedata.normalize("NFC", title)):
+        words = _words(token) - known
+        if token.isdecimal() and (1900 <= int(token) <= 2099 or position_sort(token) in positions):
+            continue
+        if words:
+            extra.append(token)
+    return extra
 
 
 def _author(
