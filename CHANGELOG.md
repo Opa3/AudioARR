@@ -14,6 +14,11 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 - **Ultrawide-Monitore.** Ab 2000 px Breite stehen Admin-Bereich und Request-App nicht mehr als
   schmaler Streifen links. Der Inhalt steht mittig, Listen und Einstellungen verteilen sich auf
   mehrere Spalten. Auf kleineren Bildschirmen ändert sich nichts.
+- **Doppelte Hörbücher: mehrere Fassungen behalten.** Statt genau einen Ordner zu wählen, kreuzt du
+  an, was bleibt, zum Beispiel eine deutsche und eine englische Fassung. Nur der Rest kommt in den
+  Papierkorb, und die behaltenen Fassungen erscheinen nicht wieder als doppelt. Keine Migration.
+  Der Aufruf `POST /api/v1/library/duplicates/resolve` nimmt dafür `keep_item_ids` (Liste) statt
+  `keep_item_id` ([docs/bibliothek.md](docs/bibliothek.md#doppelte-hörbücher)).
 
 ### Neu
 

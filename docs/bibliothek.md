@@ -407,12 +407,17 @@ Eine Person entscheidet pro Gruppe:
   das pro Paar in `detected["duplicates"]` der Ordner (`kept_with`, `kept_by`, `kept_at`). Die
   Gruppe steht dann unter „Behalten“ und kommt erst wieder unter „Offen“, wenn ein weiterer
   Ordner dazukommt oder jemand „Wieder als doppelt zeigen“ wählt.
-- **Auswahl behalten, Rest in den Papierkorb**: Ein Ordner bleibt, die anderen kommen nach
-  einer Rückfrage in den [Papierkorb](#papierkorb). Gelöscht wird nie. Der Ordner wird nur
+- **Auswahl behalten, Rest in den Papierkorb**: Die angekreuzten Ordner bleiben, einer oder
+  mehrere (etwa eine deutsche und eine englische Fassung), die anderen kommen nach einer
+  Rückfrage in den [Papierkorb](#papierkorb). Bleiben mehrere, gelten sie untereinander als
+  behalten, wie bei „Alle behalten“, und stehen nicht wieder unter „Offen“. Sind alle
+  angekreuzt, gibt es keinen Rest, und die Seite bietet nur „Alle behalten“ an. Gelöscht wird nie. Der Ordner wird nur
   umbenannt, Hardlinks zu seedenden Downloads bleiben, und „Rückgängig“ direkt danach oder
   „Zurückholen“ im Papierkorb unten auf der Seite holt ihn an den alten Platz. Der Eintrag
-  bekommt `is_missing` und `detected["trashed"]` mit `reason: "duplicate"` und `kept_item_id`,
-  das Protokoll das Ereignis `library.duplicate_trashed`.
+  bekommt `is_missing` und `detected["trashed"]` mit `reason: "duplicate"` und `kept_item_id`
+  (bleiben mehrere: der Ordner mit demselben Buch, sonst mit derselben Sprache), das Protokoll
+  das Ereignis `library.duplicate_trashed`. Kommt ein Ordner aus dem Papierkorb zurück, steht er
+  wieder als doppelt unter „Offen“.
 
 Vorgeschlagen wird ein Ordner nur, wenn er für sich spricht: der einzige, den jemand gehört hat
 (der Hörfortschritt hängt in Audiobookshelf am Eintrag und geht nicht auf einen anderen Ordner
@@ -423,7 +428,7 @@ jemand gehört hat.
 Ein Ordner kann gerade nicht in den Papierkorb, wenn ein Import, eine Umwandlung zu M4B oder ein
 Umzug für ihn läuft oder ein Wunsch ein besseres Release für ihn sucht; die Seite nennt den
 Grund. Der Aufruf prüft vor dem Verschieben noch einmal, ob die Ordner weiter als dasselbe Buch
-gelten und ob der Ordner, der bleiben soll, wirklich auf der Platte liegt.
+gelten und ob jeder Ordner, der bleiben soll, wirklich auf der Platte liegt.
 
 In Audiobookshelf erscheint ein Ordner im Papierkorb beim nächsten Scan als fehlend.
 Audiobookshelf behält den Eintrag mit dem Hörfortschritt aller Konten, bis ihn dort jemand
@@ -434,7 +439,7 @@ Inode wiedererkannt.
 | --- | --- |
 | `GET /api/v1/library/duplicates?kept=` | Gruppen mit ihren Ordnern, Gründen, Vorschlag und Hörzahlen, dazu wie viele offen und behalten sind. `kept=true` zeigt die behaltenen |
 | `POST /api/v1/library/duplicates/keep` | `{"item_ids": [3, 9], "kept": true}` behält alle Ordner einer Gruppe, `kept: false` zeigt sie wieder (204; 409, wenn die Ordner nicht mehr als dasselbe Buch gelten) |
-| `POST /api/v1/library/duplicates/resolve` | `{"keep_item_id": 3, "trash_item_ids": [9]}` legt die anderen Ordner in den Papierkorb. Antwort mit `trashed` und `failed` pro Ordner; 409, wenn die Ordner keine Gruppe sind, einer gerade beschäftigt ist oder der Ordner, der bleibt, nicht mehr da ist |
+| `POST /api/v1/library/duplicates/resolve` | `{"keep_item_ids": [3, 5], "trash_item_ids": [9]}` behält einen oder mehrere Ordner und legt die anderen in den Papierkorb. Antwort mit `kept`, `trashed` und `failed` pro Ordner; 409, wenn die Ordner keine Gruppe sind, einer gerade beschäftigt ist oder ein Ordner, der bleibt, nicht mehr da ist |
 
 Code: `core/library/duplicates.py`, `api/v1/library_duplicates.py`. Keine Migration.
 

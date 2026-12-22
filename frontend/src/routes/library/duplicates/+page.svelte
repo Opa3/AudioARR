@@ -27,13 +27,14 @@
 		| { kind: 'restored'; path: string }
 		| { kind: 'failed'; path: string; error: string }
 		| { kind: 'kept' }
+		| { kind: 'keptChosen' }
 		| { kind: 'shown' };
 
 	let view = $state<View>('open');
 	let found = $state<DuplicatesPage | null>(null);
 	let problem = $state<string | null>(null);
-	/** The folder that stays, per group. Starts with the suggestion, if there is one. */
-	let chosen = $state<Record<string, number | null>>({});
+	/** The folders that stay, per group. Starts with the suggestion, if there is one. */
+	let chosen = $state<Record<string, number[]>>({});
 	let busy = $state(false);
 	let notices = $state<Notice[]>([]);
 	let noticeList = $state<HTMLElement | null>(null);
@@ -43,20 +44,14 @@
 	let trash = $state<TrashedItem[]>([]);
 
 	let dialog = $state<HTMLDialogElement | null>(null);
-	let asked = $state<{ group: DuplicateGroup; keep: DuplicateMember } | null>(null);
-	const going = $derived(
-		asked
-			? asked.group.members.filter(
-					(member) => member.library_item_id !== asked?.keep.library_item_id
-				)
-			: []
-	);
+	let asked = $state<{ staying: DuplicateMember[]; going: DuplicateMember[] } | null>(null);
 
 	async function load(): Promise<void> {
 		try {
 			const loaded = await listDuplicates(view === 'kept');
 			for (const group of loaded.groups) {
-				if (!(group.key in chosen)) chosen[group.key] = group.suggested_item_id;
+				if (group.key in chosen) continue;
+				chosen[group.key] = group.suggested_item_id === null ? [] : [group.suggested_item_id];
 			}
 			found = loaded;
 			problem = null;
@@ -88,9 +83,11 @@
 	}
 
 	function ask(group: DuplicateGroup): void {
-		const keep = group.members.find((member) => member.library_item_id === chosen[group.key]);
-		if (!keep) return;
-		asked = { group, keep };
+		const stays = (member: DuplicateMember) => chosen[group.key].includes(member.library_item_id);
+		asked = {
+			staying: group.members.filter(stays),
+			going: group.members.filter((member) => !stays(member))
+		};
 		actionProblem = null;
 		dialog?.showModal();
 	}
@@ -106,8 +103,8 @@
 		actionProblem = null;
 		try {
 			const result = await resolveDuplicates(
-				asked.keep.library_item_id,
-				going.map((member) => member.library_item_id)
+				asked.staying.map((member) => member.library_item_id),
+				asked.going.map((member) => member.library_item_id)
 			);
 			notices = [
 				...result.trashed.map((entry): Notice => ({
@@ -119,7 +116,8 @@
 					kind: 'failed',
 					path: entry.path,
 					error: entry.error
-				}))
+				})),
+				...(result.kept.length > 1 ? [{ kind: 'keptChosen' } as const] : [])
 			];
 			closeDialog();
 			await Promise.all([load(), loadTrash()]);
@@ -198,7 +196,7 @@
 		return list;
 	}
 
-	const anyListened = $derived(going.some((member) => (member.listeners ?? 0) > 0));
+	const anyListened = $derived(asked?.going.some((member) => (member.listeners ?? 0) > 0));
 
 	onMount(() => {
 		void load();
@@ -285,6 +283,8 @@
 								{t('duplicates.undone', { path: notice.path })}
 							{:else if notice.kind === 'kept'}
 								{t('duplicates.keptAll')}
+							{:else if notice.kind === 'keptChosen'}
+								{t('duplicates.keptChosen')}
 							{:else}
 								{t('duplicates.shownAgain')}
 							{/if}
@@ -319,9 +319,10 @@
 			<p class="text-sm text-fg-muted">{t(`duplicates.listening.${found.listening}`)}</p>
 		{/if}
 		{#each found.groups as group (group.key)}
-			{@const keepId = chosen[group.key] ?? null}
+			{@const staying = chosen[group.key] ?? []}
+			{@const allStay = staying.length === group.members.length}
 			{@const blocked = group.members.some(
-				(member) => member.library_item_id !== keepId && member.blocked
+				(member) => !staying.includes(member.library_item_id) && member.blocked
 			)}
 			<section
 				class="rounded-lg border border-border bg-surface-raised"
@@ -351,7 +352,7 @@
 					<legend class="sr-only">{t('duplicates.choose')}</legend>
 					<ul class="divide-y divide-border">
 						{#each group.members as member (member.library_item_id)}
-							{@const isChosen = keepId === member.library_item_id}
+							{@const isChosen = !group.kept && staying.includes(member.library_item_id)}
 							<li>
 								<label
 									class={[
@@ -364,8 +365,7 @@
 										<span class="w-0"></span>
 									{:else}
 										<input
-											type="radio"
-											name="keep-{group.key}"
+											type="checkbox"
 											value={member.library_item_id}
 											bind:group={chosen[group.key]}
 											aria-label={t('duplicates.keepThis', { path: member.path })}
@@ -430,21 +430,29 @@
 							{t('duplicates.showAgain')}
 						</button>
 					{:else}
-						<button
-							type="button"
-							onclick={() => ask(group)}
-							disabled={busy || keepId === null || blocked}
-							class="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg disabled:opacity-50"
-						>
-							<Trash2 class="size-4" aria-hidden="true" />
-							{t('duplicates.resolve')}
-						</button>
+						{#if !allStay}
+							<button
+								type="button"
+								onclick={() => ask(group)}
+								disabled={busy || staying.length === 0 || blocked}
+								class="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg disabled:opacity-50"
+							>
+								<Trash2 class="size-4" aria-hidden="true" />
+								{t('duplicates.resolve')}
+							</button>
+						{/if}
+						<!-- With everything ticked there is no rest: keeping all is the one thing to do. -->
 						<button
 							type="button"
 							onclick={() => keepAll(group, true)}
 							disabled={busy}
 							title={t('duplicates.keepAllHelp')}
-							class="rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-surface-sunken disabled:opacity-50"
+							class={[
+								'rounded-md border px-3 py-1.5 text-sm font-medium disabled:opacity-50',
+								allStay
+									? 'border-accent bg-accent text-accent-fg'
+									: 'border-border hover:bg-surface-sunken'
+							]}
 						>
 							{t('duplicates.keepAll')}
 						</button>
@@ -518,12 +526,16 @@
 			<div class="grid content-start gap-4 overflow-y-auto px-4 py-3 text-sm">
 				<div class="grid gap-1">
 					<p class="font-medium">{t('duplicates.confirm.keep')}</p>
-					<p class="font-mono wrap-anywhere">{asked.keep.path}</p>
+					<ul class="grid gap-1">
+						{#each asked.staying as member (member.library_item_id)}
+							<li class="font-mono wrap-anywhere">{member.path}</li>
+						{/each}
+					</ul>
 				</div>
 				<div class="grid gap-1">
 					<p class="font-medium">{t('duplicates.confirm.trash')}</p>
 					<ul class="grid gap-1">
-						{#each going as member (member.library_item_id)}
+						{#each asked.going as member (member.library_item_id)}
 							<li class="font-mono wrap-anywhere">{member.path}</li>
 						{/each}
 					</ul>
