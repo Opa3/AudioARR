@@ -38,6 +38,7 @@ export const hermesDe = {
 	'hermes.token.replaceConfirm':
 		'Das bisherige Token gilt dann nicht mehr. Der Agent braucht das neue in seiner Konfiguration.',
 	'hermes.token.delete': 'Token löschen',
+	'hermes.token.deleteConfirm': 'Token löschen? Der Agent erreicht AudioARR dann nicht mehr.',
 	'hermes.token.created': 'Neues Token. Jetzt kopieren, es wird nicht noch einmal angezeigt:',
 	'hermes.token.label': 'Token',
 	'hermes.mcp.title': '2. AudioARR als MCP-Server eintragen',

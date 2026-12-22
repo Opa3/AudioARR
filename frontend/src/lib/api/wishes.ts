@@ -100,7 +100,14 @@ export type RequestStage =
 	| 'cancelled';
 
 export type RequestHint =
-	'waiting_for_release' | 'not_found' | 'stalled' | 'admin_checking' | 'failed';
+	| 'waiting_for_release'
+	| 'not_found'
+	| 'stalled'
+	| 'queued'
+	| 'paused'
+	| 'waiting_turn'
+	| 'admin_checking'
+	| 'failed';
 
 /** Volumes of a series request per stage; `total` leaves out rejected and cancelled ones. */
 export interface VolumeCounts {

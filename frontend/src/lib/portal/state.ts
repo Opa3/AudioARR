@@ -180,6 +180,12 @@ function byProgress(
 			return make('not_found', 'portal.hint.notFound', 2);
 		case 'stalled':
 			return make('on_the_way', 'portal.hint.slow', 2);
+		case 'queued':
+			return make('on_the_way', 'portal.hint.queued', 2);
+		case 'paused':
+			return make('on_the_way', 'portal.hint.paused', 2);
+		case 'waiting_turn':
+			return make('on_the_way', 'portal.hint.waitingTurn', 2);
 		case 'admin_checking':
 		case 'failed':
 			return make('on_the_way', ADMIN, 2);

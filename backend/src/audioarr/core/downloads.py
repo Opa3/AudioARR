@@ -201,6 +201,12 @@ class GrabLimitReachedError(GrabError):
     pass
 
 
+FOUND_WAITING = "Gefunden, wartet: "
+"""How a wish begins to say that a release is there but its download cannot start yet (daily
+limit, seed protection, client down). People without admin rights get the hint
+``waiting_turn`` from it (core/progress.py)."""
+
+
 async def grabs_today(session: AsyncSession, now: datetime) -> int:
     """Automatic downloads in the last 24 hours."""
     count = await session.scalar(
@@ -935,7 +941,11 @@ def _check_stalled(
     if wish is None or wish.status is not WishStatus.DOWNLOADING:
         return
     percent = int(download.progress * 100)
-    if stuck:
+    if download.stage is DownloadStage.QUEUED:
+        wish.status_message = f"Wartet in der Warteschlange ({percent} %): {download.name}"
+    elif download.stage is DownloadStage.PAUSED:
+        wish.status_message = f"Pausiert ({percent} %): {download.name}"
+    elif stuck:
         wish.status_message = (
             f"Hängt bei {percent} % seit über {settings.stalled_hours} Stunden: {download.name}"
         )

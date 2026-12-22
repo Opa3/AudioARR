@@ -26,6 +26,7 @@ from audioarr.db.base import utcnow
 from audioarr.db.models import (
     Book,
     Download,
+    DownloadStage,
     HistoryEvent,
     ImportJob,
     Job,
@@ -460,6 +461,23 @@ async def test_a_download_that_cannot_start_leaves_the_wish_open(
     assert wish.status_message.startswith("Passendes Release gefunden, Download nicht möglich")
 
 
+async def test_at_the_daily_limit_the_wish_waits_for_the_next_search(
+    pipeline: WishPipeline, session_factory: Sessions, store: SettingsStore
+) -> None:
+    await store.update("downloads", {"max_grabs_per_day": 1})
+    async with session_factory() as session:
+        session.add(Download(name="earlier", automatic=True, stage=DownloadStage.COMPLETED))
+        await session.commit()
+    [wish_id] = await _wish(session_factory)
+
+    await _search(pipeline, wish_id)
+
+    wish = await _get(session_factory, wish_id)
+    assert wish.status is WishStatus.PENDING
+    assert wish.status_message is not None
+    assert wish.status_message.startswith("Gefunden, wartet: Tagesgrenze von 1")
+
+
 async def test_open_wishes_are_searched_again_after_the_interval(
     pipeline: WishPipeline, session_factory: Sessions
 ) -> None:
@@ -702,7 +720,8 @@ async def test_while_qbittorrent_is_down_downloads_wait(
     assert (back["updated"], back["failed"], back["connection"]) == (1, 0, "connected")
     assert pipeline.client_health.reachable
     wish = await _get(session_factory, wish_id)
-    assert wish.status_message is not None and wish.status_message.startswith("Lädt")
+    assert wish.status_message is not None
+    assert wish.status_message.startswith("Wartet in der Warteschlange")
     assert await _events(session_factory, "download_client.") == [
         "download_client.unreachable",
         "download_client.reachable",
@@ -730,7 +749,8 @@ async def test_without_network_qbittorrent_is_not_stalled(
     adapters.fake_client.connection = ConnectionStatus.CONNECTED
     await _poll(pipeline)
     wish = await _get(session_factory, wish_id)
-    assert wish.status_message is not None and wish.status_message.startswith("Lädt (0 %)")
+    assert wish.status_message is not None
+    assert wish.status_message.startswith("Wartet in der Warteschlange (0 %)")
     assert await _events(session_factory, "download_client.") == [
         "download_client.disconnected",
         "download_client.connected",
@@ -1059,7 +1079,7 @@ async def test_near_the_unsatisfied_limit_the_wish_waits(
     wish = await _get(session_factory, wish_id)
     assert wish.status is WishStatus.PENDING
     assert wish.status_message is not None
-    assert wish.status_message.startswith("Wartet: 45 von 50 unbefriedigten Torrents")
+    assert wish.status_message.startswith("Gefunden, wartet: 45 von 50 unbefriedigten Torrents")
     assert adapters.fake_client.added == []
 
 

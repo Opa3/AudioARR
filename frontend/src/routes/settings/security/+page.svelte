@@ -107,6 +107,7 @@
 	}
 
 	async function removeKey(): Promise<void> {
+		if (!window.confirm(t('security.apiKey.deleteConfirm'))) return;
 		keyBusy = true;
 		keyError = '';
 		try {

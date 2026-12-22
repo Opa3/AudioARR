@@ -49,10 +49,12 @@ from audioarr.core.downloads import (
     ACTIVE_STAGES,
     CLIENT_NAMES,
     COMPLETE_STAGES,
+    FOUND_WAITING,
     QBITTORRENT,
     SABNZBD,
     ClientSettings,
     GrabError,
+    GrabLimitReachedError,
     SeedProtectionRefusal,
     grab,
     let_go_of_dead_downloads,
@@ -109,7 +111,11 @@ from audioarr.db.models import (
     Wish,
     WishStatus,
 )
-from audioarr.integrations.base import IntegrationError, IntegrationRateLimitError
+from audioarr.integrations.base import (
+    IntegrationError,
+    IntegrationRateLimitError,
+    IntegrationUnavailableError,
+)
 from audioarr.integrations.download_clients.base import ConnectionStatus, DownloadClient
 from audioarr.integrations.indexers.base import Indexer
 from audioarr.integrations.metadata.base import MetadataProvider
@@ -616,9 +622,11 @@ class WishPipeline:
             # The rollback expired every loaded object: read the wish again.
             reloaded = await session.get(Wish, wish_id)
             if reloaded is not None:
-                if isinstance(exc, SeedProtectionRefusal):
-                    # Not the release's fault: the account needs time. The next search tries again.
-                    status, message = WishStatus.PENDING, f"Wartet: {exc}"
+                waits = SeedProtectionRefusal | GrabLimitReachedError | IntegrationUnavailableError
+                if isinstance(exc, waits):
+                    # Not the release's fault: the account needs time, today's limit is reached or
+                    # the client is away. The next search tries again.
+                    status, message = WishStatus.PENDING, f"{FOUND_WAITING}{exc}"
                 else:
                     status = WishStatus.NOT_FOUND
                     message = f"Passendes Release gefunden, Download nicht möglich: {exc}"

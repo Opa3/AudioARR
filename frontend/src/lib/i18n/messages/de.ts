@@ -411,6 +411,9 @@ export const de = {
 	'request.hint.notFound': 'Noch kein passendes Release gefunden. Nächste Suche {when}.',
 	'request.hint.notFoundSoon': 'Noch kein passendes Release gefunden. Es wird bald wieder gesucht.',
 	'request.hint.stalled': 'Der Download kommt gerade nicht voran. AudioARR wartet weiter.',
+	'request.hint.queued': 'Der Download wartet in der Warteschlange.',
+	'request.hint.paused': 'Der Download ist pausiert.',
+	'request.hint.waitingTurn': 'Gefunden. Der Download startet später von selbst.',
 	'request.hint.adminChecking': 'Ein Admin schaut sich das an.',
 	'request.hint.failed': 'Das hat nicht geklappt. Ein Admin schaut sich das an.',
 	'request.volumes.available': '{available} von {total} Bänden verfügbar',
@@ -1526,6 +1529,8 @@ export const de = {
 	'security.apiKey.replaceConfirm':
 		'Der bisherige API-Key funktioniert danach nicht mehr. Fortfahren?',
 	'security.apiKey.delete': 'API-Key löschen',
+	'security.apiKey.deleteConfirm':
+		'API-Key löschen? Alles, was ihn benutzt, kommt dann nicht mehr an AudioARR.',
 	'security.apiKey.created': 'Neuer API-Key. Jetzt kopieren, er wird nicht noch einmal angezeigt:',
 	'security.oidc.title': 'Keycloak (OpenID Connect)',
 	'security.oidc.text': 'Anmeldung über Keycloak, wie bei Audiobookshelf.',

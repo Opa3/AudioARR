@@ -408,6 +408,9 @@ export const en: Messages = {
 	'request.hint.notFound': 'No fitting release yet. Next search {when}.',
 	'request.hint.notFoundSoon': 'No fitting release yet. It is searched again soon.',
 	'request.hint.stalled': 'The download is not moving right now. AudioARR keeps waiting.',
+	'request.hint.queued': 'The download is waiting in the queue.',
+	'request.hint.paused': 'The download is paused.',
+	'request.hint.waitingTurn': 'Found. The download starts later by itself.',
 	'request.hint.adminChecking': 'An admin is looking at it.',
 	'request.hint.failed': 'That did not work out. An admin is looking at it.',
 	'request.volumes.available': '{available} of {total} volumes available',
@@ -1513,6 +1516,8 @@ export const en: Messages = {
 	'security.apiKey.replace': 'Create new API key',
 	'security.apiKey.replaceConfirm': 'The current API key will stop working. Continue?',
 	'security.apiKey.delete': 'Delete API key',
+	'security.apiKey.deleteConfirm':
+		'Delete the API key? Whatever uses it can no longer reach AudioARR.',
 	'security.apiKey.created': 'New API key. Copy it now, it will not be shown again:',
 	'security.oidc.title': 'Keycloak (OpenID Connect)',
 	'security.oidc.text': 'Sign in with Keycloak, as in Audiobookshelf.',
