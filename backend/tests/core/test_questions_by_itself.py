@@ -834,3 +834,20 @@ async def test_the_job_keeps_what_it_closed_when_asking_fails(
     async with session_factory() as session:
         [question] = await _questions(session)
         assert question.state is QuestionState.OBSOLETE
+
+
+async def test_a_day_that_was_open_is_not_a_moved_release_day(session: AsyncSession) -> None:
+    now = datetime.now(UTC)
+    today = now.date()
+    await _announced(session, STANDALONE, date(2200, 1, 1))
+    assert await ask_by_itself(session, general=GENERAL, now=now) == 0
+
+    # The day is set, far ahead: nothing moved, the request goes on waiting.
+    await add_edition(session, _on(STANDALONE, today + timedelta(days=90)), today=today)
+    assert await ask_by_itself(session, general=GENERAL, now=now) == 0
+
+    # A real move after that is asked about as ever.
+    await add_edition(session, _on(STANDALONE, today + timedelta(days=150)), today=today)
+    assert await ask_by_itself(session, general=GENERAL, now=now) == 1
+    [question] = await _questions(session)
+    assert question.params["before"] == (today + timedelta(days=90)).isoformat()

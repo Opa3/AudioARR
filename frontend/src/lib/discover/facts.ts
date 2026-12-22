@@ -1,5 +1,5 @@
 import type { CatalogHit } from '#lib/api/catalog.ts';
-import { durationParts } from '#lib/format.ts';
+import { durationParts, releaseYear } from '#lib/format.ts';
 import { t } from '#lib/i18n/index.svelte.ts';
 
 /**
@@ -20,7 +20,7 @@ export function editionFacts(hit: CatalogHit, { year = true } = {}): string[] {
 				? t('edition.unabridged')
 				: null,
 		runtime,
-		year && hit.release_date ? hit.release_date.slice(0, 4) : null
+		year ? releaseYear(hit.release_date) : null
 	].filter((fact): fact is string => fact !== null);
 }
 

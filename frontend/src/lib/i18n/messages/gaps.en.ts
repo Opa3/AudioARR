@@ -26,6 +26,7 @@ export const gapsEn = {
 	'gaps.holesAt': 'Gap at volume',
 	'gaps.laterAt': 'Goes on with volume',
 	'gaps.releaseOn': 'Out on {date}',
+	'gaps.releaseOpen': 'Announced, no date yet',
 	'gaps.showAll': 'Show all {count}',
 	'gaps.showLess': 'Show fewer',
 	'gaps.requestedTitle': 'Already requested',

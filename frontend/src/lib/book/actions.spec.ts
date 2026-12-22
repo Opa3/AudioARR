@@ -164,6 +164,19 @@ describe('bookActions after an own request', () => {
 		);
 	});
 
+	it('says that an announced book has no release day yet', () => {
+		const asking = bookActions(situation({ releaseOpen: true }));
+		expect(asking.label).toBe('portal.book.requestOnRelease');
+		expect(say(asking.hint)).toBe('Angekündigt, noch ohne Erscheinungstermin.');
+
+		const requested = bookActions(
+			situation({ standing: standing({ status: 'pending', releaseDate: '2200-01-01' }) })
+		);
+		expect(say(requested.hint)).toBe(
+			'Angekündigt, noch ohne Erscheinungstermin. Wir melden uns, sobald du es hören kannst.'
+		);
+	});
+
 	it('says when an admin looks at it', () => {
 		const actions = bookActions(situation({ standing: standing({ status: 'needs_attention' }) }));
 		expect(say(actions.hint)).toBe('Ein Admin schaut sich das an.');

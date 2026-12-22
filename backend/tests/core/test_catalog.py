@@ -399,3 +399,55 @@ async def test_another_edition_does_not_move_the_release_day(session: AsyncSessi
     await add_edition(session, _on(RAD_2_ABRIDGED, date(2027, 4, 9)), today=TODAY)
 
     assert await _release_day(session, reading.book_id) == date(2027, 3, 12)
+
+
+PLACEHOLDER_DAY = date(2200, 1, 1)
+
+
+def _placeholder(asin: str, title: str, position: str = "3") -> EditionMetadata:
+    """A volume Audible only plans: no narrator, runtime or cover, released in 2200."""
+    return edition(
+        asin,
+        title,
+        series=(("Das Rad der Zeit", position, WOT_DE),),
+        narrators=(),
+        runtime_minutes=None,
+    ).model_copy(update={"release_date": PLACEHOLDER_DAY, "cover_url": None})
+
+
+async def test_the_edition_that_comes_out_takes_over_from_a_placeholder(
+    session: AsyncSession,
+) -> None:
+    planned = await add_edition(
+        session, _placeholder("B0HOLDER03", "The Dragon Reborn"), today=TODAY
+    )
+    # Long out already, and another ASIN than the placeholder: still the day of this volume.
+    out = await add_edition(session, _on(RAD_3, date(2026, 12, 18)), today=TODAY)
+    await session.commit()
+
+    assert out.book_id == planned.book_id
+    book = await session.get(Book, planned.book_id)
+    assert book is not None
+    assert (book.release_date, book.title) == (date(2026, 12, 18), "Die Hoffnung des Drachen")
+    assert await _moves(session) == [
+        "Erscheinungstag von „Die Hoffnung des Drachen“ steht fest: 18.12.2026"
+    ]
+    # Asked again, the placeholder does not bring its date back.
+    await add_edition(session, _placeholder("B0HOLDER03", "The Dragon Reborn"), today=TODAY)
+    assert await _release_day(session, book.id) == date(2026, 12, 18)
+    editions = list(await session.scalars(select(Edition).where(Edition.book_id == book.id)))
+    assert [e.asin for e in rank_editions(editions)] == ["B0RAD00003", "B0HOLDER03"]
+
+
+async def test_a_title_corrected_by_hand_survives_the_placeholder(session: AsyncSession) -> None:
+    planned = await add_edition(
+        session, _placeholder("B0HOLDER03", "The Dragon Reborn"), today=TODAY
+    )
+    book = await session.get(Book, planned.book_id)
+    assert book is not None
+    book.title = "Rand al'Thor"
+    await session.flush()
+
+    await add_edition(session, _on(RAD_3, date(2027, 3, 20)), today=TODAY)
+
+    assert (book.release_date, book.title) == (date(2027, 3, 20), "Rand al'Thor")

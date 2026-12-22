@@ -17,6 +17,14 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
   Platz, wie viele GB die Hörbücher haben und wie viel Prozent der Festplatte das sind. Dasselbe
   steht auf der Seite „Statistik“ bei „Größe der Hörbücher“.
 
+### Behoben
+
+- **„Erscheint am 01.01.2200“.** Bände, die ein Verlag erst plant, führt Audible als Platzhalter
+  ohne Cover mit diesem Datum. Sie stehen nicht mehr in „Neu in Serien der Bibliothek“,
+  „Demnächst“, „Mehr von …“ und „Weiter in der Serie“; überall sonst steht „Noch kein Termin“.
+  Erscheint der Band, übernimmt das Buch Tag und Titel der echten Ausgabe, und eine wartende
+  Anfrage wird dann gesucht. Bisher hätte sie bis 2200 gewartet.
+
 ## 0.14.0 – 2026-12-16
 
 Ein Release nach 0.13.0 (PRs #161 bis #168): Einstellungen, Suche und Vorschläge verbinden AudioARR

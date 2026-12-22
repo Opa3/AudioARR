@@ -6,7 +6,7 @@
 	import { knownWishes, sameWish, wishOf } from '#lib/book/known.svelte.ts';
 	import LanguageBadge from '#lib/components/LanguageBadge.svelte';
 	import { authorHref, bookHref, seriesHref } from '#lib/discover/links.ts';
-	import { formatDate } from '#lib/format.ts';
+	import { formatDate, isUndated } from '#lib/format.ts';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import { portalState, wishAsks } from '#lib/portal/state.ts';
 	import StateWord from '#lib/portal/StateWord.svelte';
@@ -257,7 +257,9 @@
 						</p>
 						{#if volume.announced && volume.release_date}
 							<p class="text-xs text-fg-faint">
-								{t('gaps.releaseOn', { date: formatDate(volume.release_date, i18n.locale) })}
+								{isUndated(volume.release_date)
+									? t('gaps.releaseOpen')
+									: t('gaps.releaseOn', { date: formatDate(volume.release_date, i18n.locale) })}
 							</p>
 						{/if}
 					</div>

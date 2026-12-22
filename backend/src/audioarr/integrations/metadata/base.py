@@ -1,12 +1,13 @@
 """Interface for metadata providers."""
 
+from collections.abc import Sequence
 from datetime import date
 from enum import StrEnum
 from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel, Field
 
-from audioarr.core.types import EditionKind, Language
+from audioarr.core.types import EditionKind, Language, is_undated
 from audioarr.integrations.base import ConnectionTestResult
 
 
@@ -42,6 +43,24 @@ class EditionMetadata(BaseModel):
     """A few minutes of the recording to listen to, where the provider offers one."""
     asin: str | None = None
     isbn: str | None = None
+
+
+def without_replaced(editions: Sequence[EditionMetadata]) -> list[EditionMetadata]:
+    """``editions`` without the placeholders whose volume is there by now.
+
+    Audible announces planned volumes as placeholders (``is_undated``) and lists the edition
+    that comes out next to them, under another ASIN with the same series and position. Seen on
+    22.12.2026 in "Dungeon Crawler Carl (German Edition)", volume 3.
+    """
+
+    def volume(edition: EditionMetadata) -> tuple[str, str] | None:
+        ref = edition.series[0] if edition.series else None
+        if ref is None or ref.position is None:
+            return None
+        return ref.provider_id or ref.name, ref.position
+
+    there = {volume(e) for e in editions if not is_undated(e.release_date)} - {None}
+    return [e for e in editions if not is_undated(e.release_date) or volume(e) not in there]
 
 
 class SeriesMetadata(BaseModel):

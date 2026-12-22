@@ -63,7 +63,7 @@ from audioarr.core.questions import (
     open_questions_by_wish,
 )
 from audioarr.core.settings import AppSettings, HermesSettings, SettingsStore
-from audioarr.core.types import Language
+from audioarr.core.types import Language, known_day
 from audioarr.core.users import can_request, find_user
 from audioarr.core.wishes import (
     OPEN_STATUSES,
@@ -458,7 +458,7 @@ class HermesTools:
                 "abridged": edition.abridged,
                 "kind": edition.kind.value if edition.kind else None,
                 "runtime_minutes": edition.runtime_minutes,
-                "release_date": iso(edition.release_date),
+                "release_date": iso(known_day(edition.release_date)),
                 "state": "not_requested",
             }
             if book_id is not None and book_id in owned:
@@ -695,7 +695,7 @@ class HermesTools:
             if state.eta_seconds is not None:
                 summary["eta_minutes"] = max(1, round(state.eta_seconds / 60))
             summary["next_search_at"] = iso(state.next_search_at)
-            summary["release_date"] = iso(state.release_date)
+            summary["release_date"] = iso(known_day(state.release_date))
             summary["library_url"] = state.library_url
             if state.volumes is not None:
                 counts = state.volumes

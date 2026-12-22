@@ -7,6 +7,7 @@ export const watchlistDe = {
 	'watchlist.remove': 'Von der Merkliste nehmen',
 	'watchlist.removeNamed': '„{title}“ von der Merkliste nehmen',
 	'watchlist.comesOut': 'erscheint am {date}',
+	'watchlist.comesOpen': 'noch ohne Termin',
 	'watchlist.cameOut': 'erschienen am {date}',
 	'watchlist.state.upcoming': 'Wird am Erscheinungstag angefragt',
 	'watchlist.state.released': 'Erschienen, jetzt anfragen',

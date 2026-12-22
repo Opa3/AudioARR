@@ -21,7 +21,7 @@ from audioarr.core.catalog import is_omnibus_position
 from audioarr.core.discover.books import position_key, same_work, similar_to, writes
 from audioarr.core.discover.rows import RowRequest, book_options, edition_metadata, narrator_books
 from audioarr.core.settings import DiscoverRow
-from audioarr.core.types import Language
+from audioarr.core.types import Language, is_undated
 from audioarr.db.models import Book, LibraryItem, User, Wish, WishStatus
 from audioarr.integrations.base import IntegrationError
 from audioarr.integrations.library.base import ListeningProgress
@@ -228,7 +228,9 @@ async def more_by_author(
     if author is None:
         return Suggestion([])
     works = await metadata.author_works(author, language=language)
-    return Suggestion(taste.new_to(e for e in works if writes(e, author)), subject=author)
+    # Planned volumes without a day come first in a list by release date: not "newest".
+    written = (e for e in works if writes(e, author) and not is_undated(e.release_date))
+    return Suggestion(taste.new_to(written), subject=author)
 
 
 async def more_with_narrator(
@@ -282,6 +284,7 @@ async def continue_series(
     """For each series requested lately, the volume after the highest one requested.
 
     Volumes in the library stay in: the next one may be there already, waiting to be heard.
+    A volume that is only planned (``types.is_undated``) is left out: nothing to go on with yet.
     A series the provider cannot load is left out.
     """
     found: list[EditionMetadata] = []
@@ -293,7 +296,9 @@ async def continue_series(
             continue
         if series is None:
             continue
-        volumes = [e for e in series.editions if e.language is language]
+        volumes = [
+            e for e in series.editions if e.language is language and not is_undated(e.release_date)
+        ]
         following = next_volume(volumes, series_id, reached)
         if following is not None and not taste.knows(following):
             found.append(following)

@@ -22,7 +22,7 @@ from sqlalchemy.orm.strategy_options import _AbstractLoad
 
 from audioarr.core.catalog import is_omnibus_position, rank_editions
 from audioarr.core.settings import DiscoverRow
-from audioarr.core.types import Language
+from audioarr.core.types import UNKNOWN_DAY_FROM, Language, known_day
 from audioarr.db.models import (
     Book,
     BookAuthor,
@@ -127,7 +127,9 @@ def _pick_best_sellers(
     row: DiscoverRow, editions: Sequence[EditionMetadata], today: date
 ) -> list[EditionMetadata]:
     if row is DiscoverRow.UPCOMING:
-        announced = [e for e in editions if e.release_date is not None and e.release_date > today]
+        announced = [
+            e for e in editions if (day := known_day(e.release_date)) is not None and day > today
+        ]
         return sorted(announced, key=lambda e: e.release_date or today)
     released = [e for e in editions if e.release_date is None or e.release_date <= today]
     if row is DiscoverRow.POPULAR:
@@ -237,7 +239,11 @@ def _owned(book_id: InstrumentedAttribute[int]) -> Exists:
 
 
 async def _new_in_series(session: AsyncSession, request: RowRequest) -> list[EditionMetadata]:
-    """Volumes of series with something in the library: not owned, released lately or soon."""
+    """Volumes of series with something in the library: not owned, released lately or soon.
+
+    Placeholders without a release day (``types.is_undated``) are no news: there is no cover
+    and no date yet. Sorted by day they would also stand before everything that is out.
+    """
     in_library = (
         select(SeriesBook.series_id)
         .join(LibraryItem, LibraryItem.book_id == SeriesBook.book_id)
@@ -251,6 +257,7 @@ async def _new_in_series(session: AsyncSession, request: RowRequest) -> list[Edi
             SeriesBook.series_id.in_(in_library),
             Book.language == request.language,
             Book.release_date >= since,
+            Book.release_date < UNKNOWN_DAY_FROM,
             ~_owned(Book.id),
         )
         .options(selectinload(SeriesBook.book).options(*book_options()))

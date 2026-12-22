@@ -55,7 +55,13 @@ from audioarr.core.question_state import (
 from audioarr.core.question_words import ANSWER_WORDS, LONG_NOT_FOUND_DAYS, REASON_WORDS
 from audioarr.core.search import ABRIDGED_KEY, preferred_book_id, release_book_id
 from audioarr.core.settings import GeneralSettings
-from audioarr.core.types import EditionKind, FallbackLanguage, Language
+from audioarr.core.types import (
+    UNKNOWN_DAY_FROM,
+    EditionKind,
+    FallbackLanguage,
+    Language,
+    is_undated,
+)
 from audioarr.core.watchlist import WatchlistError, add_book, follow_series, unfollow_series
 from audioarr.core.wishes import (
     AWAITING_MESSAGE,
@@ -1055,7 +1061,12 @@ async def _moved_release_due(
         await session.scalars(
             _asked_by_itself_query()
             .join(Book, Book.id == Wish.book_id)
-            .where(Wish.status == WishStatus.PENDING, Book.release_date > ahead)
+            .where(
+                Wish.status == WishStatus.PENDING,
+                Book.release_date > ahead,
+                # No day yet is nothing to ask about: the request simply goes on waiting.
+                Book.release_date < UNKNOWN_DAY_FROM,
+            )
             .options(selectinload(Wish.book))
             .order_by(Wish.id)
         )
@@ -1094,8 +1105,9 @@ async def _moved_release_due(
             after = [event for event in of_book if event.id > since]
         else:
             continue  # switched to its book without a record: no day it knew to compare with
-        first = after[0] if after else None
-        known = _iso_date((first.data or {}).get("before")) if first is not None else None
+        # From "no day yet" to a day is no move.
+        first = next((event for event in after if not is_undated(_day_before(event))), None)
+        known = _day_before(first) if first is not None else None
         if book is None or book.release_date is None or known is None:
             continue
         if book.release_date <= max([known, *asked.get(wish.id, [])]):
@@ -1103,6 +1115,11 @@ async def _moved_release_due(
         params = {"release_date": book.release_date.isoformat(), "before": known.isoformat()}
         due.append((wish, QuestionReason.NOT_RELEASED, None, params))
     return due
+
+
+def _day_before(event: HistoryEvent) -> date | None:
+    """The release day a book had before the move ``event`` tells of."""
+    return _iso_date((event.data or {}).get("before"))
 
 
 async def _holding_since(session: AsyncSession, wishes: Sequence[Wish]) -> dict[int, int | None]:
