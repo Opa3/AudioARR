@@ -122,6 +122,7 @@ AudioARR sieht nur seine eigene Kategorie und nur Downloads, die es selbst gesta
 | Download verschwunden, bevor er fertig war | Nach 10 Minuten ohne den Download (`MISSING_GRACE`): Release gesperrt („Gesperrt nach einem Fehlversuch“), Wunsch `not_found`, neue Suche |
 | Download verschwunden, nachdem er fertig war | Nur als `missing` vermerkt; der Import hat die Dateien schon oder bekommt sie aus dem Ordner |
 | Wunsch abgebrochen, Download nicht fertig | Download samt Dateien entfernt |
+| Download liegt in einer anderen Kategorie (Einstellung geändert oder von Hand verschoben) | Er wird dort weiterverfolgt und importiert, gilt also nicht als verschwunden. Entfernt wird er von dort nie |
 
 ## Fehlerfälle (AP-054)
 

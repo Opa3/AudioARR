@@ -622,11 +622,19 @@ async def poll_downloads(
     if not downloads:
         return result
     statuses = {status.client_id: status for status in await client.list(category=category)}
+    # Not in the category any more (the setting changed, or someone moved them): followed
+    # where they are now, instead of being taken for gone.
+    strays = [d.client_id for d in downloads if d.client_id and d.client_id not in statuses]
+    elsewhere = await client.find(strays) if strays else {}
 
     for download in downloads:
         try:
             wish = await session.get(Wish, download.wish_id) if download.wish_id else None
             status = statuses.get(download.client_id or "")
+            moved = None
+            if status is None and (found := elsewhere.get(download.client_id or "")) is not None:
+                status, moved = found, found.category or ""
+            here = category if moved is None else moved
             result.updated += 1
             away = (
                 download.last_checked_at is not None and now - download.last_checked_at > UNOBSERVED
@@ -651,7 +659,8 @@ async def poll_downloads(
             cancelled = wish is not None and wish.status is WishStatus.CANCELLED
             if cancelled and not was_complete and download.stage not in COMPLETE_STAGES:
                 # Nothing to seed yet: the incomplete files in AudioARR's own folder go too.
-                await client.remove(download.client_id or "", category=category, delete_files=True)
+                if here:
+                    await client.remove(download.client_id or "", category=here, delete_files=True)
                 download.stage = DownloadStage.REMOVED
                 download.removed_at = now
                 result.removed.append(download.id)
@@ -680,7 +689,7 @@ async def poll_downloads(
                 _offline(download, wish, setup, now)
             elif download.stage in ACTIVE_STAGES:
                 _check_stalled(download, wish, settings, now)
-                if wish is not None and await _heal(
+                if wish is not None and moved is None and await _heal(
                     session, client, download, wish, setup, settings, now
                 ):
                     result.healed.append(wish.id)
@@ -690,7 +699,7 @@ async def poll_downloads(
                     result.removed.append(download.id)
                     continue
 
-            if setup.seeds:
+            if setup.seeds and here:
                 release = (
                     await session.get(Release, download.release_id) if download.release_id else None
                 )
@@ -699,7 +708,7 @@ async def poll_downloads(
                     download,
                     status,
                     client,
-                    category=category,
+                    category=here,
                     release=release,
                     settings=settings,
                     mam=mam,
@@ -707,6 +716,9 @@ async def poll_downloads(
                 )
 
             if download.stage not in COMPLETE_STAGES:
+                continue
+            if moved is not None:
+                # Whoever moved it may want to keep it: it is never removed from there.
                 continue
             if setup.seeds and await _done_seeding(session, download, settings):
                 await client.remove(download.client_id or "", category=category, delete_files=True)

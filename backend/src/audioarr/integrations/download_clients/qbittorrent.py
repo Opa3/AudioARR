@@ -284,9 +284,16 @@ class QBittorrentClient:
         return found
 
     async def categories_of(self, client_ids: Sequence[str]) -> dict[str, str]:
+        return {torrent.hash.lower(): torrent.category for torrent in await self._own(client_ids)}
+
+    async def find(self, client_ids: Sequence[str]) -> dict[str, DownloadStatus]:
+        return {torrent.hash.lower(): to_status(torrent) for torrent in await self._own(client_ids)}
+
+    async def _own(self, client_ids: Sequence[str]) -> _Torrents:
+        """These torrents, in whatever category they are."""
         # Only info hashes AudioARR itself hands in: ``hashes`` also understands "all".
         wanted = list(dict.fromkeys(i.lower() for i in client_ids if _CLIENT_ID.fullmatch(i)))
-        found: dict[str, str] = {}
+        found: _Torrents = []
         for start in range(0, len(wanted), _HASHES_PER_CALL):
             batch = wanted[start : start + _HASHES_PER_CALL]
             payload = await self._json("GET", "torrents/info", params={"hashes": "|".join(batch)})
@@ -294,9 +301,7 @@ class QBittorrentClient:
                 torrents = _TORRENTS.validate_python(payload)
             except ValidationError as exc:
                 raise IntegrationResponseError(f"{SYSTEM}: unexpected torrent list") from exc
-            for torrent in torrents:
-                if torrent.hash.lower() in batch:
-                    found[torrent.hash.lower()] = torrent.category
+            found.extend(torrent for torrent in torrents if torrent.hash.lower() in batch)
         return found
 
     async def add(self, download: AddDownload) -> str:

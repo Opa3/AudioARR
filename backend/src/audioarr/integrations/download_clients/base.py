@@ -131,6 +131,15 @@ class DownloadClient(Protocol):
         """
         ...
 
+    async def find(self, client_ids: Sequence[str]) -> dict[str, DownloadStatus]:
+        """Status of these downloads of AudioARR's own, in whatever category they are.
+
+        For downloads that are not in their category any more: the category setting was
+        changed, or someone moved them. Ids the client does not know are left out. Never lists
+        anything else.
+        """
+        ...
+
     async def add(self, download: AddDownload) -> str:
         """Add a download and return its ``client_id``.
 

@@ -914,3 +914,43 @@ async def test_a_kept_torrent_that_vanishes_is_not_reported_as_lost(
     assert await failed_attempts(session, wish.id) == 1
     kinds = {event.event_type for event in await session.scalars(select(HistoryEvent))}
     assert "download.missing" not in kinds
+
+
+async def test_a_download_that_changed_its_category_is_followed(
+    session: AsyncSession, cipher: SecretCipher
+) -> None:
+    wish, releases = await _searched(session, cipher)
+    client = FakeDownloadClient()
+    download = await _grab(session, cipher, client, wish, releases[0])
+    assert download.client_id is not None
+
+    client.update(download.client_id, category="elsewhere", state=DownloadState.DOWNLOADING)
+    client.update(download.client_id, progress=0.6)
+    result = await _poll(session, client, now=utcnow() + MISSING_GRACE * 2)
+
+    assert result.failed == [] and result.unseen == []
+    assert download.progress == 0.6
+    assert wish.status is WishStatus.DOWNLOADING
+    assert not releases[0].attributes.get("blocked")
+
+
+async def test_a_moved_download_is_never_removed_from_where_it_is(
+    session: AsyncSession, cipher: SecretCipher
+) -> None:
+    wish, releases = await _searched(session, cipher)
+    client = FakeDownloadClient()
+    settings = DownloadSettings(remove_when_done=True, seed_ratio_limit=1.0)
+    download = await _grab(session, cipher, client, wish, releases[0], settings=settings)
+    client_id = download.client_id
+    assert client_id is not None
+    client.update(client_id, category="keep", state=DownloadState.SEEDING, progress=1.0)
+    client.update(client_id, ratio=2.0, seeding_seconds=73 * 3600)
+    await _poll(session, client, settings)
+    job = await session.scalar(select(ImportJob))
+    assert job is not None
+    job.status = ImportStatus.COMPLETED
+    await session.commit()
+
+    await _poll(session, client, settings)
+
+    assert client.removed == []

@@ -265,9 +265,15 @@ class SabnzbdClient:
         return found
 
     async def categories_of(self, client_ids: Sequence[str]) -> dict[str, str]:
+        return {
+            job_id: (status.category or "").lower()
+            for job_id, status in (await self.find(client_ids)).items()
+        }
+
+    async def find(self, client_ids: Sequence[str]) -> dict[str, DownloadStatus]:
         # Only job ids AudioARR itself hands in: the ids are passed on as a list.
         wanted = list(dict.fromkeys(i for i in client_ids if _NZO_ID.fullmatch(i)))
-        found: dict[str, str] = {}
+        found: dict[str, DownloadStatus] = {}
         for start in range(0, len(wanted), _IDS_PER_CALL):
             batch = ",".join(wanted[start : start + _IDS_PER_CALL])
             history = await self._api(
@@ -282,7 +288,7 @@ class SabnzbdClient:
                 raise IntegrationResponseError(f"{SYSTEM}: unexpected history") from exc
             for slot in slots:
                 if slot.nzo_id in wanted:
-                    found[slot.nzo_id] = slot.category.lower()
+                    found[slot.nzo_id] = history_status(slot)
             queue = await self._api("queue", query={"nzo_ids": batch, "limit": "0"})
             queue_body = queue.get("queue") if isinstance(queue, dict) else None
             try:
@@ -293,7 +299,7 @@ class SabnzbdClient:
                 raise IntegrationResponseError(f"{SYSTEM}: unexpected queue") from exc
             for waiting in queued:
                 if waiting.nzo_id in wanted:
-                    found.setdefault(waiting.nzo_id, waiting.cat.lower())
+                    found.setdefault(waiting.nzo_id, queue_status(waiting))
         return found
 
     async def add(self, download: AddDownload) -> str:

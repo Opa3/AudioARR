@@ -803,3 +803,11 @@ async def test_resume_starts_a_stopped_download(fake: FakeQBittorrent, legacy: b
     torrent = fake.torrent(STOPPED)
     assert torrent is not None
     assert torrent["state"] == "uploading"
+
+
+async def test_find_answers_for_own_downloads_in_any_category(client: QBittorrentClient) -> None:
+    found = await client.find([DOWNLOADING, FOREIGN, "6" * 40, "all"])
+
+    assert sorted(found) == sorted([DOWNLOADING, FOREIGN])
+    assert found[DOWNLOADING].category == CATEGORY
+    assert found[FOREIGN].category == "tv"

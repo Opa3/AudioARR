@@ -448,3 +448,16 @@ async def test_health_hides_the_api_key(client: SabnzbdClient, fake: FakeSabnzbd
 def test_job_names_lose_path_characters() -> None:
     assert job_name("Autor / Titel: Teil 1? ") == "Autor Titel Teil 1"
     assert job_name("..") == ""
+
+
+async def test_find_answers_for_own_jobs_in_queue_and_history(
+    client: SabnzbdClient, fake: FakeSabnzbd
+) -> None:
+    fake.queue += [queue_slot(QUEUED, "Book One", cat="movies")]
+    fake.history += [history_slot(DONE, "Book Two", category="Books")]
+
+    found = await client.find([QUEUED, DONE, "SABnzbd_nzo_unknown01", "all"])
+
+    assert sorted(found) == sorted([QUEUED, DONE])
+    assert found[QUEUED].category == "movies"
+    assert found[DONE].progress == 1.0
