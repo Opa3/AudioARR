@@ -5,7 +5,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { problemOf } from '#lib/api/problems.ts';
 	import { wishTitle, type Wish } from '#lib/api/wishes.ts';
-	import { formatBytes, formatPercent, formatRelative } from '#lib/format.ts';
+	import { formatBytes, formatPercent, formatRelative, formatShare } from '#lib/format.ts';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import { reloadOnLive } from '#lib/live.ts';
 	import { checkName, checkStatusLabel, checkStatusTone } from '#lib/system/labels.ts';
@@ -376,6 +376,10 @@
 			{#if overview.storage}
 				{@const storage = overview.storage}
 				{@const used = storage.total_bytes > 0 ? storage.used_bytes / storage.total_bytes : 0}
+				{@const audiobooks =
+					storage.total_bytes > 0
+						? Math.min(used, storage.audiobook_bytes / storage.total_bytes)
+						: 0}
 				<section class={[card, 'px-4.5 pt-3.5 pb-4']}>
 					<h2 class={cardTitle}>{t('overview.storage')}</h2>
 					<p class="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -387,14 +391,30 @@
 						</span>
 					</p>
 					<div
-						class="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-hover"
+						class="mt-3 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-surface-hover"
 						role="img"
 						aria-label={t('overview.storage.percent', {
 							percent: formatPercent(used, i18n.locale)
 						})}
 					>
-						<div class="h-full bg-fg" style:width={`${Math.round(used * 100)}%`}></div>
+						<!-- The audiobooks first, then everything else on the disk. -->
+						{#if audiobooks > 0}
+							<div class="h-full min-w-1 bg-fg" style:width={`${audiobooks * 100}%`}></div>
+						{/if}
+						<div class="h-full bg-fg-faint/60" style:width={`${(used - audiobooks) * 100}%`}></div>
 					</div>
+					<p class="mt-2.5 flex flex-wrap items-baseline gap-x-2 text-sm">
+						<span class="flex items-center gap-1.5 font-medium">
+							<span class="size-2 shrink-0 rounded-full bg-fg" aria-hidden="true"></span>
+							{t('overview.storage.audiobooks')}
+						</span>
+						<span class="ml-auto tabular-nums">
+							{formatBytes(storage.audiobook_bytes, i18n.locale)}
+							<span class="text-fg-muted">
+								· {t('overview.storage.share', { percent: formatShare(audiobooks, i18n.locale) })}
+							</span>
+						</span>
+					</p>
 					<p class="mt-2.5 flex justify-between gap-3 text-[0.8125rem] text-fg-muted">
 						<span class="min-w-0 truncate" title={storage.path}>{storage.path}</span>
 						<span class="shrink-0 tabular-nums">

@@ -125,6 +125,14 @@ class LibraryFigures(BaseModel):
     """Latest scan of the library folder. ``None``: never scanned."""
 
 
+async def library_size(session: AsyncSession) -> int:
+    """Bytes of all audiobooks in the library, folders missing at the last scan left out."""
+    total = await session.scalar(
+        select(func.sum(LibraryItem.size_bytes)).where(LibraryItem.is_missing.is_(False))
+    )
+    return int(total or 0)
+
+
 async def library_figures(session: AsyncSession) -> LibraryFigures:
     present = LibraryItem.is_missing.is_(False)
     size = func.coalesce(LibraryItem.size_bytes, 0)

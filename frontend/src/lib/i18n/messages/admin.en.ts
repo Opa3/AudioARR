@@ -57,6 +57,8 @@ export const adminEn = {
 	'overview.storage.used': 'of {total} used',
 	'overview.storage.free': '{free} free',
 	'overview.storage.percent': '{percent} used',
+	'overview.storage.audiobooks': 'Audiobooks',
+	'overview.storage.share': '{percent} of the disk',
 	'overview.added': 'New in the library',
 	'overview.added.latest': 'Latest: {title}, {when}',
 	'overview.added.more': 'Library'

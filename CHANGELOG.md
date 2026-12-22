@@ -15,6 +15,12 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
   schmaler Streifen links. Der Inhalt steht mittig, Listen und Einstellungen verteilen sich auf
   mehrere Spalten. Auf kleineren Bildschirmen ändert sich nichts.
 
+### Neu
+
+- **Wie groß die Hörbücher sind.** Die Karte „Speicher“ der Übersicht zeigt neben dem belegten
+  Platz, wie viele GB die Hörbücher haben und wie viel Prozent der Festplatte das sind. Dasselbe
+  steht auf der Seite „Statistik“ bei „Größe der Hörbücher“.
+
 ### Behoben
 
 - **„Erscheint am 01.01.2200“.** Bände, die ein Verlag erst plant, führt Audible als Platzhalter

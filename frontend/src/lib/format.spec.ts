@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { durationParts, formatBytes, formatPercent, formatRelative } from './format';
+import { durationParts, formatBytes, formatPercent, formatRelative, formatShare } from './format';
 
 describe('durationParts', () => {
 	it('shows seconds for short durations', () => {
@@ -54,5 +54,19 @@ describe('formatPercent', () => {
 	it('clamps to 0..100 %', () => {
 		expect(formatPercent(0.404, 'en')).toBe('40%');
 		expect(formatPercent(1.2, 'en')).toBe('100%');
+	});
+});
+
+describe('formatShare', () => {
+	it('has one decimal below 10 %', () => {
+		expect(formatShare(0.1294, 'en')).toBe('13%');
+		expect(formatShare(0.0996, 'en')).toBe('10%');
+		expect(formatShare(0.0321, 'en')).toBe('3.2%');
+		expect(formatShare(0.0321, 'de')).toBe('3,2\u00a0%');
+	});
+
+	it('tells nothing from almost nothing', () => {
+		expect(formatShare(0, 'en')).toBe('0%');
+		expect(formatShare(0.0001, 'en')).toBe('< 0.1%');
 	});
 });

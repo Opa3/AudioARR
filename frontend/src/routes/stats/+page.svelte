@@ -10,7 +10,13 @@
 		type Stats
 	} from '#lib/api/stats.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import { durationParts, formatBytes, formatDateTime, formatRelative } from '#lib/format.ts';
+	import {
+		durationParts,
+		formatBytes,
+		formatDateTime,
+		formatRelative,
+		formatShare
+	} from '#lib/format.ts';
 	import { hasMessage, i18n, t } from '#lib/i18n/index.svelte.ts';
 	import BarList from '#lib/stats/BarList.svelte';
 	import DiskMeter from '#lib/stats/DiskMeter.svelte';
@@ -148,6 +154,12 @@
 				<StatTile
 					label={t('stats.tile.size')}
 					value={bytes(stats.library.size_bytes)}
+					aside={libraryDisk?.total_bytes
+						? t('stats.tile.share', {
+								percent: formatShare(stats.library.size_bytes / libraryDisk.total_bytes, locale),
+								total: bytes(libraryDisk.total_bytes)
+							})
+						: undefined}
 					hint={libraryDisk?.free_bytes != null
 						? t('stats.tile.free', { free: bytes(libraryDisk.free_bytes) })
 						: undefined}
