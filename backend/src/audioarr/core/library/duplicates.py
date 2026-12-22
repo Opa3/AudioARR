@@ -19,7 +19,8 @@ not link them.
 
 Folders that belong together form a group. A person either keeps all of them (remembered per
 pair in ``detected["duplicates"]["kept_with"]``, so the group stays away until another folder
-joins it), or picks the one that stays. The others go to the trash of the library
+joins it), or picks what stays: one folder, or several, such as one per language. Several that
+stay are remembered like a group that was kept. The others go to the trash of the library
 (``core.library.trash``): a rename inside the library folder. Nothing is deleted, hardlinks of
 downloads that still seed stay hardlinks, and every folder can be brought back. Audiobookshelf
 marks such an item as missing at its next scan and keeps it, with everyone's progress, until a
@@ -531,6 +532,24 @@ def show_again(items: Sequence[LibraryItem]) -> None:
         item.detected = detected
 
 
+def stays_instead(group: DuplicateGroup, item_id: int, kept_ids: Sequence[int]) -> int:
+    """Which of the folders that stay stands for ``item_id`` in the trash: the closest one.
+
+    The same book of the catalog first, then the same language, then the order of ``kept_ids``.
+    """
+    members = {member.item.id: member for member in group.members}
+    gone = members[item_id]
+
+    def closeness(kept_id: int) -> tuple[bool, bool]:
+        kept = members[kept_id]
+        return (
+            gone.item.book_id is not None and kept.item.book_id == gone.item.book_id,
+            gone.language is not None and kept.language == gone.language,
+        )
+
+    return max(kept_ids, key=closeness)
+
+
 async def blocked(session: AsyncSession, item_ids: Iterable[int]) -> dict[int, str]:
     """Folders that cannot go to the trash right now, with the reason in German."""
     ids = list(set(item_ids))
@@ -594,5 +613,6 @@ __all__ = [
     "keep_all",
     "kept_with",
     "show_again",
+    "stays_instead",
     "suggest",
 ]

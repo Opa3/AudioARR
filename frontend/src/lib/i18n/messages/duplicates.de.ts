@@ -3,7 +3,7 @@ export const duplicatesDe = {
 	'duplicates.title': 'Doppelte Hörbücher',
 	'duplicates.link': 'Doppelte Hörbücher finden',
 	'duplicates.help':
-		'Zeigt Bücher, die mehrfach in der Bibliothek liegen: in zwei Ordnern, als zweite Ausgabe oder auf Deutsch und Englisch. Du entscheidest, welcher Ordner bleibt. Die anderen kommen in den Papierkorb der Bibliothek und lassen sich zurückholen, gelöscht wird nichts.',
+		'Zeigt Bücher, die mehrfach in der Bibliothek liegen: in zwei Ordnern, als zweite Ausgabe oder auf Deutsch und Englisch. Kreuze an, was bleibt, gern auch mehrere, etwa eine deutsche und eine englische Fassung. Der Rest kommt in den Papierkorb der Bibliothek und lässt sich zurückholen, gelöscht wird nichts.',
 	'duplicates.note.open': 'Offen: {count}',
 	'duplicates.note.none': 'Nichts offen',
 	'duplicates.view.label': 'Ansicht',
@@ -26,12 +26,12 @@ export const duplicatesDe = {
 	'duplicates.reasonHelp.other_edition':
 		'Vermutung: gleicher Titel und Autor, bei Audible aber als eigenes Buch geführt.',
 	'duplicates.reasonHelp.other_language':
-		'Vermutung: dasselbe Werk auf Deutsch und Englisch. Wenn du beide Sprachen willst, behalte alle.',
+		'Vermutung: dasselbe Werk auf Deutsch und Englisch. Wenn du beide Sprachen willst, kreuze aus jeder eine Fassung an.',
 	'duplicates.reasonHelp.same_names':
 		'Vermutung: Mindestens ein Ordner ist keinem Buch zugeordnet, heißt aber wie ein anderer.',
 	'duplicates.guess': 'vermutet',
 
-	'duplicates.choose': 'Welcher Ordner bleibt?',
+	'duplicates.choose': 'Welche Ordner bleiben?',
 	'duplicates.keepThis': 'Diesen Ordner behalten: {path}',
 	'duplicates.fact.files': 'Dateien: {count}',
 	'duplicates.fact.bitrate': '{kbps} kbit/s',
@@ -53,6 +53,8 @@ export const duplicatesDe = {
 		'Kein Duplikat, oder du willst beide. Die Gruppe wird nicht mehr gezeigt.',
 	'duplicates.showAgain': 'Wieder als doppelt zeigen',
 	'duplicates.keptAll': 'Alle Ordner bleiben. Die Gruppe steht jetzt unter „Behalten“.',
+	'duplicates.keptChosen':
+		'Die angekreuzten Ordner bleiben nebeneinander und gelten nicht mehr als doppelt.',
 	'duplicates.shownAgain': 'Die Gruppe steht wieder unter „Offen“.',
 
 	'duplicates.confirm.title': 'In den Papierkorb legen?',
@@ -63,7 +65,7 @@ export const duplicatesDe = {
 	'duplicates.confirm.abs':
 		'Audiobookshelf zeigt den Eintrag danach als fehlend und behält ihn mit dem Hörfortschritt, bis du ihn dort entfernst.',
 	'duplicates.confirm.listened':
-		'Achtung: Ein Ordner, der in den Papierkorb kommt, wurde gehört. Der Hörfortschritt hängt in Audiobookshelf am Ordner und geht nicht auf den anderen über.',
+		'Achtung: Ein Ordner, der in den Papierkorb kommt, wurde gehört. Der Hörfortschritt hängt in Audiobookshelf am Ordner und geht nicht auf einen anderen über.',
 	'duplicates.confirm.yes': 'Ja, in den Papierkorb',
 	'duplicates.confirm.cancel': 'Abbrechen',
 

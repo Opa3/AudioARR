@@ -1,8 +1,8 @@
 """Books that lie in the library more than once (``core/library/duplicates.py``).
 
 ``GET /library/duplicates`` lists the groups, ``POST /library/duplicates/keep`` keeps all folders
-of a group, and ``POST /library/duplicates/resolve`` keeps one folder and puts the others into
-the trash of the library. That is a rename inside the library folder: nothing is deleted, and
+of a group, and ``POST /library/duplicates/resolve`` keeps the chosen folders and puts the others
+into the trash of the library. That is a rename inside the library folder: nothing is deleted, and
 ``POST /inventory/trash/{id}/restore`` brings a folder back.
 """
 
@@ -38,6 +38,7 @@ from audioarr.core.library.duplicates import (
     group_of,
     keep_all,
     show_again,
+    stays_instead,
     suggest,
 )
 from audioarr.core.library.moves import MoveError
@@ -120,8 +121,14 @@ class KeepRequest(BaseModel):
 
 
 class ResolveRequest(BaseModel):
-    keep_item_id: int
+    keep_item_ids: list[int] = Field(min_length=1, max_length=MAX_FOLDERS)
+    """The folders that stay: one, or several such as one per language."""
     trash_item_ids: list[int] = Field(min_length=1, max_length=MAX_FOLDERS)
+
+
+class KeptOut(BaseModel):
+    library_item_id: int
+    path: str
 
 
 class TrashedOut(BaseModel):
@@ -137,8 +144,7 @@ class FailedOut(BaseModel):
 
 
 class ResolveResult(BaseModel):
-    kept_item_id: int
-    kept_path: str
+    kept: list[KeptOut]
     trashed: list[TrashedOut]
     failed: list[FailedOut]
     """Folders that stayed where they are, with the reason."""
@@ -292,20 +298,24 @@ async def resolve(
     store: SettingsStoreDep,
     user: CurrentUserDep,
 ) -> ResolveResult:
-    """Keep one folder of a group and put the others into the trash of the library.
+    """Keep the chosen folders of a group and put the others into the trash of the library.
 
-    Only folders that count as the same book as the one that stays, and only while that one is
-    really there. A rename inside the library folder, nothing is deleted:
-    ``POST /inventory/trash/{id}/restore`` brings a folder back. A folder that cannot be moved
-    (rights, another file system) stays and is listed under ``failed``.
+    Only folders that count as the same book as those that stay, and only while these are really
+    there. Several folders that stay (one per language) are remembered as kept next to each
+    other, so they are not shown as duplicates again. A rename inside the library folder, nothing
+    is deleted: ``POST /inventory/trash/{id}/restore`` brings a folder back. A folder that cannot
+    be moved (rights, another file system) stays and is listed under ``failed``.
     """
-    if body.keep_item_id in body.trash_item_ids:
+    if set(body.keep_item_ids) & set(body.trash_item_ids):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Der Ordner, der bleibt, kann nicht zugleich in den Papierkorb",
+            "Ein Ordner, der bleibt, kann nicht zugleich in den Papierkorb",
         )
-    keep_item, *others = await _items(session, [body.keep_item_id, *body.trash_item_ids])
-    if await group_of(session, [keep_item.id, *(item.id for item in others)]) is None:
+    keep_items = await _items(session, body.keep_item_ids)
+    others = await _items(session, body.trash_item_ids)
+    keep_ids = [item.id for item in keep_items]
+    group = await group_of(session, [*keep_ids, *(item.id for item in others)])
+    if group is None:
         raise HTTPException(status.HTTP_409_CONFLICT, NO_GROUP)
     refused = await blocked(session, [item.id for item in others])
     if refused:
@@ -316,16 +326,24 @@ async def resolve(
     root = Path(settings.root)
     folder_mode = int(settings.folder_mode, 8)
     result = ResolveResult(
-        kept_item_id=keep_item.id, kept_path=keep_item.path, trashed=[], failed=[]
+        kept=[KeptOut(library_item_id=item.id, path=item.path) for item in keep_items],
+        trashed=[],
+        failed=[],
+    )
+    stays = ("es bleibt " if len(keep_items) == 1 else "es bleiben ") + ", ".join(
+        item.path for item in keep_items
     )
     async with mover.lock:
-        # The database knows the folder from the last reading; the disk has the last word.
-        if not await asyncio.to_thread(_is_there, root, keep_item.path):
-            raise HTTPException(
-                status.HTTP_409_CONFLICT,
-                f"Der Ordner, der bleiben soll, ist nicht mehr da: {keep_item.path}. "
-                "Bitte die Bibliothek neu einlesen.",
-            )
+        # The database knows the folders from the last reading; the disk has the last word.
+        for item in keep_items:
+            if not await asyncio.to_thread(_is_there, root, item.path):
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    f"Der Ordner, der bleiben soll, ist nicht mehr da: {item.path}. "
+                    "Bitte die Bibliothek neu einlesen.",
+                )
+        if len(keep_items) > 1:
+            keep_all(keep_items, by=user.name, now=utcnow())
         for item in others:
             try:
                 target = await asyncio.to_thread(
@@ -336,6 +354,7 @@ async def resolve(
                     FailedOut(library_item_id=item.id, path=item.path, error=trash.describe(exc))
                 )
                 continue
+            instead = stays_instead(group, item.id, keep_ids)
             item.is_missing = True
             item.detected = {
                 **(item.detected or {}),
@@ -344,26 +363,26 @@ async def resolve(
                     "at": utcnow().isoformat(),
                     "by": user.name,
                     "reason": TRASH_REASON,
-                    "kept_item_id": keep_item.id,
+                    "kept_item_id": instead,
                 },
             }
             record(
                 session,
                 "library.duplicate_trashed",
-                f"Doppelt, in den Papierkorb: {item.path} (es bleibt {keep_item.path})",
+                f"Doppelt, in den Papierkorb: {item.path} ({stays})",
                 actor=f"user:{user.name}",
                 book_id=item.book_id,
                 data={
                     "library_item_id": item.id,
                     "trash_path": target,
-                    "kept_item_id": keep_item.id,
+                    "kept_item_ids": keep_ids,
                 },
             )
             result.trashed.append(
                 TrashedOut(library_item_id=item.id, path=item.path, trash_path=target)
             )
         if result.trashed:
-            # The folder that stays is not a duplicate any more (UP-24).
+            # What stays is not a duplicate of the trashed folders any more (UP-24).
             await session.flush()
             await check_library(session, settings, now=utcnow())
         await session.commit()

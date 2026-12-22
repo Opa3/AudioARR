@@ -5,7 +5,7 @@ export const duplicatesEn: Record<keyof typeof duplicatesDe, string> = {
 	'duplicates.title': 'Duplicate audiobooks',
 	'duplicates.link': 'Find duplicate audiobooks',
 	'duplicates.help':
-		'Shows books that are in the library more than once: in two folders, as a second edition, or in German and English. You decide which folder stays. The others go to the trash of the library and can be brought back; nothing is deleted.',
+		'Shows books that are in the library more than once: in two folders, as a second edition, or in German and English. Tick what stays, more than one if you like, such as a German and an English version. The rest goes to the trash of the library and can be brought back; nothing is deleted.',
 	'duplicates.note.open': 'Open: {count}',
 	'duplicates.note.none': 'Nothing open',
 	'duplicates.view.label': 'View',
@@ -28,12 +28,12 @@ export const duplicatesEn: Record<keyof typeof duplicatesDe, string> = {
 	'duplicates.reasonHelp.other_edition':
 		'A guess: same title and author, but Audible lists it as a book of its own.',
 	'duplicates.reasonHelp.other_language':
-		'A guess: the same work in German and English. If you want both languages, keep all.',
+		'A guess: the same work in German and English. If you want both languages, tick one version of each.',
 	'duplicates.reasonHelp.same_names':
 		'A guess: at least one folder is not linked to a book but is named like another one.',
 	'duplicates.guess': 'guess',
 
-	'duplicates.choose': 'Which folder stays?',
+	'duplicates.choose': 'Which folders stay?',
 	'duplicates.keepThis': 'Keep this folder: {path}',
 	'duplicates.fact.files': 'Files: {count}',
 	'duplicates.fact.bitrate': '{kbps} kbit/s',
@@ -54,6 +54,8 @@ export const duplicatesEn: Record<keyof typeof duplicatesDe, string> = {
 	'duplicates.keepAllHelp': 'Not a duplicate, or you want both. The group is not shown any more.',
 	'duplicates.showAgain': 'Show as duplicate again',
 	'duplicates.keptAll': 'All folders stay. The group is now under "Kept".',
+	'duplicates.keptChosen':
+		'The ticked folders stay next to each other and no longer count as duplicates.',
 	'duplicates.shownAgain': 'The group is back under "Open".',
 
 	'duplicates.confirm.title': 'Move to the trash?',
@@ -64,7 +66,7 @@ export const duplicatesEn: Record<keyof typeof duplicatesDe, string> = {
 	'duplicates.confirm.abs':
 		'Audiobookshelf then shows the item as missing and keeps it with its listening progress until you remove it there.',
 	'duplicates.confirm.listened':
-		'Careful: somebody listened to a folder that goes to the trash. In Audiobookshelf the listening progress belongs to the folder and does not move to the other one.',
+		'Careful: somebody listened to a folder that goes to the trash. In Audiobookshelf the listening progress belongs to the folder and does not move to another one.',
 	'duplicates.confirm.yes': 'Yes, move to the trash',
 	'duplicates.confirm.cancel': 'Cancel',
 

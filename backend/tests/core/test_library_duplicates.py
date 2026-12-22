@@ -17,6 +17,7 @@ from audioarr.core.library.duplicates import (
     group_of,
     keep_all,
     show_again,
+    stays_instead,
     suggest,
 )
 from audioarr.core.releases.scoring import ScoringRules
@@ -343,3 +344,15 @@ async def test_a_folder_an_upgrade_wish_wants_to_replace_is_blocked(
     assert await blocked(session, [one.id, two.id]) == {
         two.id: f"Wunsch {wish.id} sucht ein besseres Release für diesen Ordner"
     }
+
+
+async def test_the_closest_folder_that_stays_stands_for_the_one_in_the_trash(
+    session: AsyncSession,
+) -> None:
+    german = await _folder(session, "A/Harry Potter 1", POTTER_DE)
+    again = await _folder(session, "B/Harry Potter 1", POTTER_DE)
+    english = await _folder(session, "C/Harry Potter 1", POTTER_EN)
+    (group,) = await find_duplicates(session)
+
+    assert stays_instead(group, again.id, [english.id, german.id]) == german.id
+    assert stays_instead(group, english.id, [again.id, german.id]) == again.id

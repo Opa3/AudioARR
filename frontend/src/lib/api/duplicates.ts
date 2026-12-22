@@ -65,8 +65,7 @@ export interface DuplicatesPage {
 }
 
 export interface ResolveResult {
-	kept_item_id: number;
-	kept_path: string;
+	kept: { library_item_id: number; path: string }[];
 	trashed: { library_item_id: number; path: string; trash_path: string }[];
 	/** Folders that stayed where they are, with the reason in German. */
 	failed: { library_item_id: number; path: string; error: string }[];
@@ -85,15 +84,16 @@ export function keepDuplicates(itemIds: number[], kept = true): Promise<void> {
 }
 
 /**
- * Keep one folder and put the others into the trash of the library (a rename, nothing is
- * deleted). `restoreItem` of the inventory API brings a folder back.
+ * Keep the chosen folders and put the others into the trash of the library (a rename, nothing is
+ * deleted). Several that stay, such as one per language, are not shown as duplicates again.
+ * `restoreItem` of the inventory API brings a folder back.
  */
 export function resolveDuplicates(
-	keepItemId: number,
+	keepItemIds: number[],
 	trashItemIds: number[]
 ): Promise<ResolveResult> {
 	return apiRequest<ResolveResult>('/library/duplicates/resolve', {
 		method: 'POST',
-		json: { keep_item_id: keepItemId, trash_item_ids: trashItemIds }
+		json: { keep_item_ids: keepItemIds, trash_item_ids: trashItemIds }
 	});
 }
