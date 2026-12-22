@@ -406,7 +406,7 @@ class AudibleWishlistSource:
             ) from None
         products = data.get("products") if isinstance(data, Mapping) else None
         if not isinstance(products, list):
-            raise IntegrationResponseError("Audible: wishlist answer has no products")
+            raise IntegrationResponseError("Audible: Antwort zur Wunschliste ohne Produkte")
         return [product for product in products if isinstance(product, Mapping)]
 
 
