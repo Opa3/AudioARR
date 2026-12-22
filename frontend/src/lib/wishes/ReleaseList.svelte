@@ -10,7 +10,7 @@
 	import { formatBytes, formatDate, formatPercent } from '#lib/format.ts';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import { ExternalLink, Search } from '@lucide/svelte';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import StatusBadge from './StatusBadge.svelte';
 	import { kindLabel, toneText, type Tone } from './labels';
 
@@ -20,6 +20,7 @@
 		canSearch,
 		canGrab,
 		autoSearch = false,
+		onautosearch,
 		blockedIds = [],
 		blockVersion = 0,
 		advice = null,
@@ -34,8 +35,10 @@
 		canSearch: boolean;
 		/** Picking by hand is allowed now. */
 		canGrab: boolean;
-		/** Search once right after loading. */
+		/** Search as soon as the hits are loaded ("Jetzt suchen"). */
 		autoSearch?: boolean;
+		/** ``autoSearch`` was taken up: the page forgets the request, so it can be asked again. */
+		onautosearch?: () => void;
 		/** Releases on the blocklist. */
 		blockedIds?: number[];
 		/** Changes when the blocklist changed: the rejections are loaded again. */
@@ -98,9 +101,16 @@
 			releases = await listReleases(wishId);
 		} catch (cause) {
 			problem = problemOf(cause).message ?? t('error.network');
-			return;
 		}
-		if (autoSearch && canSearch) await search();
+	});
+
+	// Also while the page is open already: "Jetzt suchen" only changes its address.
+	$effect(() => {
+		if (!autoSearch || releases === null) return;
+		untrack(() => {
+			onautosearch?.();
+			if (canSearch) void search();
+		});
 	});
 
 	async function search(event?: SubmitEvent): Promise<void> {
