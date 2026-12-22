@@ -87,7 +87,7 @@
 			{t('lists.empty')}
 		</p>
 	{:else}
-		<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+		<ul class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised">
 			{#each lists as list (list.id)}
 				<li class="grid gap-1.5 px-4 py-3">
 					<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">

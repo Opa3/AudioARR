@@ -8,7 +8,7 @@
 	const id = $derived(Number(page.params.id));
 </script>
 
-<p class="mb-2">
+<p class="mb-2" data-page="detail">
 	<a
 		href={resolve('/lists')}
 		class="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg"

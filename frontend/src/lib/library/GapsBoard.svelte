@@ -167,7 +167,9 @@
 			</div>
 
 			{#if incomplete.length > 0}
-				<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+				<ul
+					class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised"
+				>
 					{#each incomplete as series (series.series_id)}
 						<GapSeriesCard
 							{series}
@@ -186,7 +188,9 @@
 					<h2 id="gaps-requested" class="title-section">
 						{t(area === 'admin' ? 'gaps.wishedTitle' : 'gaps.requestedTitle')}
 					</h2>
-					<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+					<ul
+						class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised"
+					>
 						{#each requested as series (series.series_id)}
 							<GapSeriesCard
 								{series}

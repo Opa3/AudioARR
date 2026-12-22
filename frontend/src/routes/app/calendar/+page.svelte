@@ -100,7 +100,7 @@
 	{/snippet}
 </PageHeader>
 
-<div class="grid max-w-4xl grid-cols-1 gap-6">
+<div class="grid max-w-4xl grid-cols-1 gap-6" data-page="detail">
 	<p class="text-sm text-fg-muted">{t('releases.help')}</p>
 
 	{#if problem}

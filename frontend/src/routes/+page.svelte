@@ -170,7 +170,7 @@
 	{@const tasks = taskCount(waiting)}
 	{@const running = overview.running}
 	<section
-		class={[card, 'mb-8 max-w-[76rem] px-4.5 pt-3.5 pb-4']}
+		class={[card, 'mb-8 max-w-[76rem] px-4.5 pt-3.5 pb-4 uw:max-w-none']}
 		aria-labelledby="overview-services"
 	>
 		<div class="flex items-baseline gap-2 pb-3">
@@ -232,8 +232,10 @@
 		{/if}
 	</section>
 
-	<div class="grid max-w-[76rem] items-start gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_21rem]">
-		<div class="grid min-w-0 gap-9">
+	<div
+		class="grid max-w-[76rem] items-start gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_21rem] uw:max-w-none uw:grid-cols-[minmax(0,1fr)_28rem]"
+	>
+		<div class="grid min-w-0 gap-9 uw:grid-cols-2 uw:items-start uw:gap-x-10">
 			<section aria-labelledby="overview-waiting" data-tour="overview-waiting">
 				<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 pb-3">
 					<h2 id="overview-waiting" class={sectionTitle}>{t('overview.waiting')}</h2>

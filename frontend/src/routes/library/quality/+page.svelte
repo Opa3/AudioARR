@@ -205,7 +205,7 @@
 	{/snippet}
 </PageHeader>
 
-<div class="grid max-w-4xl grid-cols-1 gap-4">
+<div class="grid max-w-4xl grid-cols-1 gap-4 uw:max-w-none">
 	<p class="text-fg-muted">{t('quality.help')}</p>
 
 	{#if list}
@@ -291,7 +291,7 @@
 		</p>
 	{:else}
 		<p class="text-sm text-fg-muted">{t('quality.count', { count: list.total })}</p>
-		<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+		<ul class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised">
 			{#each list.items as entry (entry.library_item_id)}
 				{@const working = busy.includes(entry.library_item_id)}
 				<li class="flex flex-wrap gap-3 px-4 py-3">

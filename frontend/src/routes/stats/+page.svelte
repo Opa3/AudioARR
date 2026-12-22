@@ -134,7 +134,7 @@
 	{/snippet}
 </PageHeader>
 
-<div class="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
+<div class="uw-cards grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
 	{#if problem && !stats}
 		<p role="alert" class="rounded-lg border border-border bg-surface-raised px-4 py-6 text-danger">
 			{problem}

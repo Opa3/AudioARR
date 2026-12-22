@@ -536,7 +536,7 @@
 				and it scrolls away with the page, without a rule (prototype `.top`).
 			-->
 			<header
-				class="sticky top-0 z-20 flex h-14 items-center gap-2.5 border-b border-border bg-surface px-4 desktop:static desktop:h-16 desktop:border-b-0 desktop:px-8"
+				class="sticky top-0 z-20 flex h-14 items-center gap-2.5 border-b border-border bg-surface px-4 desktop:static desktop:h-16 desktop:border-b-0 desktop:px-8 uw:frame-x"
 			>
 				<a href={resolve('/app')} class="desktop:hidden">
 					<BrandMark />
@@ -562,7 +562,7 @@
 			<main
 				class={[
 					'w-full flex-1 px-4 py-6 pb-24 desktop:px-8 desktop:pb-10',
-					!bookPage && 'max-w-[76rem]'
+					!bookPage && 'max-w-[76rem] uw:max-w-none uw:frame-x'
 				]}
 			>
 				{@render children()}

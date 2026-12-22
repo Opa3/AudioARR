@@ -107,7 +107,7 @@
 {:else if wanted === null || entries === null}
 	<p class="text-fg-muted">{t('common.loading')}</p>
 {:else}
-	<div class="grid max-w-4xl gap-8">
+	<div class="grid max-w-4xl gap-8 uw:max-w-none">
 		<section class="grid gap-2" aria-labelledby="wanted-title">
 			<h2 id="wanted-title" class="text-lg font-semibold">
 				{t('calendar.wanted')}
@@ -117,7 +117,9 @@
 			{#if wanted.length === 0}
 				<EmptyState icon={SearchCheck} text={t('calendar.noWanted')} />
 			{:else}
-				<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+				<ul
+					class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised"
+				>
 					{#each wanted as entry (entry.wish_id)}
 						<li class="flex flex-wrap items-start justify-between gap-2 px-4 py-3">
 							<div class="grid min-w-0 gap-0.5">
@@ -158,7 +160,9 @@
 		{#each months as month (month.key)}
 			<section class="-mt-4 grid gap-2" aria-label={month.label}>
 				<h3 class="text-sm font-semibold text-fg-muted">{month.label}</h3>
-				<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+				<ul
+					class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised"
+				>
 					{#each month.entries as entry (entry.id)}
 						<BookRow book={entry} note={note(entry)} />
 					{/each}
@@ -171,7 +175,9 @@
 			{#if recent.length === 0}
 				<p class="text-sm text-fg-muted">{t('calendar.noRecent')}</p>
 			{:else}
-				<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+				<ul
+					class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised"
+				>
 					{#each recent as entry (entry.id)}
 						<BookRow book={entry} note={note(entry)} />
 					{/each}

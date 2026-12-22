@@ -162,7 +162,7 @@
 
 <PageHeader title={t('activity.title')} />
 
-<div class="grid max-w-4xl gap-8">
+<div class="grid max-w-4xl gap-8 uw:max-w-none uw:grid-cols-2 uw:items-start">
 	<section class="grid gap-3" aria-labelledby="downloads-title">
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<h2 id="downloads-title" class="text-lg font-semibold">{t('activity.downloads')}</h2>

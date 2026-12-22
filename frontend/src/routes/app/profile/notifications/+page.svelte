@@ -9,4 +9,6 @@
 </svelte:head>
 
 <PageHeader title={t('personal.title')} />
-<NotificationSettings />
+<div data-page="narrow">
+	<NotificationSettings />
+</div>

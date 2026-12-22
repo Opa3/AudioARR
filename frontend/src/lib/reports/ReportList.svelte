@@ -88,7 +88,7 @@
 			{t(`reports.empty.${filter}`)}
 		</p>
 	{:else}
-		<ul class="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+		<ul class="uw-rows divide-y divide-border rounded-lg border border-border bg-surface-raised">
 			{#each reports as report (report.id)}
 				<ReportRow {report} {admin} />
 			{/each}

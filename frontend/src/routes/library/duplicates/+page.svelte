@@ -223,7 +223,7 @@
 		: undefined}
 />
 
-<div class="flex max-w-4xl flex-col gap-4">
+<div class="flex max-w-4xl flex-col gap-4 uw:max-w-none">
 	<p class="text-fg-muted">{t('duplicates.help')}</p>
 
 	<div

@@ -107,7 +107,7 @@
 	<PageHeader title={preview.name}>
 		{#snippet badge()}<LanguageBadge language={preview?.language} />{/snippet}
 	</PageHeader>
-	<div class="grid max-w-4xl gap-4">
+	<div class="grid max-w-4xl gap-4 uw:max-w-none" data-page="detail">
 		{#if behalf.requested_for}
 			<p class="text-sm text-fg-muted">
 				{t('wishes.onBehalf.help', { name: onBehalf.login })}

@@ -103,7 +103,7 @@
 		<a href={resolve('/settings/connections')} class={primary}>{t('dashboard.off.open')}</a>
 	</div>
 {:else}
-	<div class="grid max-w-[84rem] gap-8">
+	<div class="grid max-w-[84rem] gap-8 uw:max-w-none">
 		{#if data.other && data.other.state !== 'ok'}
 			<div class="grid gap-1 border-y border-border py-3 text-[0.84375rem]" role="status">
 				<p class="font-semibold text-warn">

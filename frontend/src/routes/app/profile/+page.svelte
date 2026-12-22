@@ -63,7 +63,7 @@
 	<title>{t('app.profile.title')} · AudioARR</title>
 </svelte:head>
 
-<div class="max-w-[40rem] pb-8" data-tour="profile">
+<div class="max-w-[40rem] pb-8 uw:max-w-none" data-tour="profile" data-page="narrow">
 	<PageHeader title={name} note={quota ?? undefined} />
 	{#if own.loadProblem}
 		<p class="mb-6 text-sm text-danger" role="alert">{t('error.network')}</p>

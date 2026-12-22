@@ -14,7 +14,7 @@
 	<title>{t('report.title')} · AudioARR</title>
 </svelte:head>
 
-<p class="mb-2">
+<p class="mb-2" data-page="narrow">
 	<a
 		href={resolve('/reports')}
 		class="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
