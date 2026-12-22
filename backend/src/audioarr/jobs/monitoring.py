@@ -12,6 +12,7 @@ its release day without asking again. What counts as new is in ``core/monitoring
 Announced books someone waits for (an open wish, a watchlist) are asked about again as well:
 publishers move release days, and the search of a wish starts on that day
 (``core/release_days.py``). The provider keeps an edition for a day, so this asks once a day.
+Volumes that are only planned and have no day yet are looked for with their series.
 """
 
 import logging
@@ -22,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from audioarr.core import monitoring
 from audioarr.core.catalog import CatalogError, add_edition, add_series
-from audioarr.core.release_days import awaited_editions
+from audioarr.core.release_days import awaited_editions, awaited_series
 from audioarr.core.types import Language
 from audioarr.db.base import utcnow
 from audioarr.db.models import Author, Job, Series, SeriesFollow
@@ -88,7 +89,8 @@ class Monitor:
         }
 
     async def _check_series(self, now: datetime) -> int:
-        """Fetch all volumes of monitored series not checked lately. Returns how many."""
+        """Fetch all volumes of monitored series, and of those with a planned volume someone
+        waits for, not checked lately. Returns how many."""
         async with self._sessions() as session:
             due = list(
                 await session.execute(
@@ -98,6 +100,9 @@ class Monitor:
                         or_(
                             Series.monitored.is_(True),
                             Series.id.in_(select(SeriesFollow.series_id)),
+                            # A planned volume someone waits for: the edition that comes out
+                            # is a new entry of the series.
+                            Series.id.in_(awaited_series()),
                         ),
                         Series.audible_id.is_not(None),
                         or_(

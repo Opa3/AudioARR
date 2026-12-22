@@ -14,7 +14,7 @@ from audioarr.core.history import record
 from audioarr.core.importer.abs_metadata import LANGUAGE_NAMES
 from audioarr.core.importer.naming import normalize_position
 from audioarr.core.m4b.rules import ProfileRules
-from audioarr.core.types import Language
+from audioarr.core.types import Language, known_day
 from audioarr.db.base import utcnow
 from audioarr.db.models import (
     ACTIVE_M4B_STATUSES,
@@ -101,7 +101,7 @@ class CatalogDetails(BaseModel):
 def catalog_details(book: Book, edition: Edition | None) -> CatalogDetails:
     """``book`` needs its authors and series loaded (``load_book``)."""
     primary = next((link for link in book.series_links if link.is_primary), None)
-    released = (edition.release_date if edition else None) or book.release_date
+    released = known_day(edition.release_date if edition else None) or known_day(book.release_date)
     return CatalogDetails(
         title=book.title,
         subtitle=book.subtitle,

@@ -5,11 +5,11 @@ from datetime import date, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from audioarr.core.catalog import add_edition
-from audioarr.core.release_days import awaited_editions, days_until_release
+from audioarr.core.release_days import awaited_editions, awaited_series, days_until_release
 from audioarr.core.types import Language
 from audioarr.core.wishes import wish_book
 from audioarr.db.base import utcnow
-from audioarr.db.models import Book, User, WatchlistItem, WishStatus
+from audioarr.db.models import Book, Series, User, WatchlistItem, WishStatus
 from audioarr.integrations.metadata.base import EditionMetadata
 
 from ..fakes import EYE, RAD_1, RAD_2, RAD_2_ABRIDGED, RAD_3, STANDALONE
@@ -87,3 +87,19 @@ async def test_only_the_edition_that_gave_the_release_day_is_asked(session: Asyn
     await session.commit()
 
     assert await awaited_editions(session, today=TODAY, limit=10) == [("B0RAD00002", Language.DE)]
+
+
+async def test_a_series_with_an_awaited_volume_without_a_day_is_looked_at(
+    session: AsyncSession,
+) -> None:
+    planned = await _book(session, RAD_3.model_copy(update={"release_date": date(2200, 1, 1)}))
+    await _book(session, _in(EYE, 5))
+    await session.commit()
+    assert list(await session.scalars(awaited_series())) == []  # nobody waits for it
+
+    await wish_book(session, planned)
+    await session.commit()
+
+    [series_id] = await session.scalars(awaited_series())
+    series = await session.get(Series, series_id)
+    assert series is not None and series.name == "Das Rad der Zeit"

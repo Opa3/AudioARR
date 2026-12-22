@@ -250,3 +250,22 @@ async def test_check_now_is_queued_once(setup: Setup) -> None:
 
     assert first.id == second.id
     assert first.kind == MONITOR_CHECK
+
+
+async def test_an_awaited_volume_without_a_day_is_found_in_its_series(setup: Setup) -> None:
+    today = utcnow().date()
+    planned = released(RAD_3, date(2200, 1, 1)).model_copy(
+        update={"asin": "B0HOLDER03", "provider_id": "B0HOLDER03"}
+    )
+    book_id = await _awaited(setup, planned)
+    # The volume came out under an ASIN of its own, next to the placeholder.
+    there = released(RAD_3, today - timedelta(days=1))
+    setup.metadata.series[rad_der_zeit_series().provider_id] = rad_der_zeit_series(there, planned)
+    setup.metadata.editions[planned.provider_id] = planned
+
+    result = await setup.run()
+
+    assert result["series_checked"] == 1
+    async with setup.sessions() as session:
+        book = await session.get(Book, book_id)
+        assert book is not None and book.release_date == today - timedelta(days=1)

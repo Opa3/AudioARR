@@ -157,7 +157,7 @@ describe('journey with a question', () => {
 		// Not found yet, or waiting for its release day: the same.
 		for (const input of [
 			{ status: 'not_found' as const, asksYou: true },
-			{ status: 'searching' as const, releaseDate: '2999-01-01', asksYou: true }
+			{ status: 'searching' as const, releaseDate: '2099-01-01', asksYou: true }
 		]) {
 			const asked = journey(standing(input), { approval: false });
 			expect(asked.current).toBe(2);
@@ -196,9 +196,9 @@ describe('wayLine', () => {
 			step: 3,
 			words: 'Noch nicht gefunden, wir suchen jeden Tag weiter'
 		});
-		expect(line({ status: 'searching', releaseDate: '2999-03-04' })).toMatchObject({
+		expect(line({ status: 'searching', releaseDate: '2099-03-04' })).toMatchObject({
 			step: 3,
-			words: 'Erscheint am 04.03.2999'
+			words: 'Erscheint am 04.03.2099'
 		});
 	});
 

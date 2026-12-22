@@ -15,6 +15,9 @@ Rules (AP-034):
 - The **release day** of a book is the one of the edition that brought it into the catalog. It
   follows the provider while the book is announced or only just out, because publishers move
   release days; older dates and dates corrected by hand stay.
+- A volume Audible only plans is a **placeholder** without a real day (``types.is_undated``).
+  The real edition comes later under an ASIN of its own and joins the same book as the same
+  volume: its release day then takes the place of "no day yet", whichever edition brings it.
 """
 
 import re
@@ -27,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from audioarr.core.history import record
-from audioarr.core.types import EditionKind, Language
+from audioarr.core.types import UNKNOWN_DAY_FROM, EditionKind, Language, is_undated
 from audioarr.db.base import utcnow
 from audioarr.db.models import Author, Book, BookAuthor, Edition, QualityProfile, Series, SeriesBook
 from audioarr.integrations.metadata.base import EditionMetadata, SeriesMetadata, SeriesRef
@@ -161,13 +164,14 @@ async def add_edition(
 
     _fill_book(book, metadata)
     before = moved_release_day(book, edition, metadata, today or utcnow().date())
+    if before is not None and is_undated(before):
+        await _take_name(session, book, metadata)
     if before is not None and metadata.release_date is not None:
         book.release_date = metadata.release_date
         record(
             session,
             "book.release_moved",
-            f"Erscheinungstag von „{book.title}“ verschoben: "
-            f"{before:%d.%m.%Y} → {metadata.release_date:%d.%m.%Y}",
+            _moved_words(book.title, before, metadata.release_date),
             book_id=book.id,
             data={"before": before.isoformat(), "release_date": metadata.release_date.isoformat()},
         )
@@ -216,17 +220,19 @@ def rank_editions(
     """Editions of one book, best first for the profile.
 
     Unabridged before abridged (unless the profile does not prefer it), the preferred kind
-    (reading or audio drama) first, then the longer runtime.
+    (reading or audio drama) first, then the longer runtime. A placeholder of the provider
+    (``types.is_undated``) is no production yet and comes last.
     """
     prefer_unabridged = profile.prefer_unabridged if profile else True
     preferred_kind = profile.preferred_kind if profile else None
 
-    def key(edition: Edition) -> tuple[int, int, int]:
+    def key(edition: Edition) -> tuple[int, int, int, int]:
+        placeholder_rank = 1 if is_undated(edition.release_date) else 0
         abridged_rank = 1 if edition.abridged else 0
         if not prefer_unabridged:
             abridged_rank = 0
         kind_rank = 0 if preferred_kind is None or edition.kind is preferred_kind else 1
-        return (kind_rank, abridged_rank, -(edition.runtime_minutes or 0))
+        return (placeholder_rank, kind_rank, abridged_rank, -(edition.runtime_minutes or 0))
 
     return sorted(editions, key=key)
 
@@ -440,6 +446,26 @@ async def _matching_book(
 # --- filling -------------------------------------------------------------------------------
 
 
+async def _take_name(session: AsyncSession, book: Book, metadata: EditionMetadata) -> None:
+    """Name ``book`` after the edition that comes out instead of after its placeholder.
+
+    A placeholder often carries the title of the original ("A Parade of Horribles" in the
+    German series), which no German release would be found with. A title corrected by hand
+    stays.
+    """
+    placeholders = await session.scalars(
+        select(Edition.title).where(
+            Edition.book_id == book.id, Edition.release_date >= UNKNOWN_DAY_FROM
+        )
+    )
+    if book.id is None or _key(book.title) not in {_key(title) for title in placeholders}:
+        return
+    book.title = _clean(metadata.title)
+    book.subtitle = _clean(metadata.subtitle) if metadata.subtitle else None
+    if metadata.description:
+        book.description = metadata.description
+
+
 def _fill_book(book: Book, metadata: EditionMetadata) -> None:
     """Fill gaps only: what is already there may have been corrected by hand."""
     if book.subtitle is None and metadata.subtitle:
@@ -457,14 +483,27 @@ def moved_release_day(
 
     ``edition`` as stored, before it is filled from ``metadata``. The book follows while its
     day is the one this edition gave it (a day corrected by hand, or the day of another
-    edition, stays) and it is announced or out for less than ``RELEASE_DAY_GRACE``.
+    edition, stays) and it is announced or out for less than ``RELEASE_DAY_GRACE``. The date
+    of a placeholder gives way to the real day of any edition: the edition that comes out has
+    another ASIN than the placeholder that announced it.
     """
     known, new = book.release_date, metadata.release_date
     if known is None or new is None or new == known:
         return None
+    if is_undated(known):
+        return None if is_undated(new) else known
     if edition.release_date != known or known < today - RELEASE_DAY_GRACE:
         return None
     return known
+
+
+def _moved_words(title: str, before: date, after: date) -> str:
+    """The history line of a moved release day; the date of a placeholder is never named."""
+    if is_undated(before):
+        return f"Erscheinungstag von „{title}“ steht fest: {after:%d.%m.%Y}"
+    if is_undated(after):
+        return f"Erscheinungstag von „{title}“ ist wieder offen, war {before:%d.%m.%Y}"
+    return f"Erscheinungstag von „{title}“ verschoben: {before:%d.%m.%Y} → {after:%d.%m.%Y}"
 
 
 def _fill_edition(edition: Edition, metadata: EditionMetadata, language: Language) -> None:

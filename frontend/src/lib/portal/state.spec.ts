@@ -197,10 +197,23 @@ describe('portalState', () => {
 
 	it('waits for the release day where only the status and the book came along', () => {
 		for (const status of ['pending', 'searching', 'not_found'] as const) {
-			const shown = portalState({ status, releaseDate: '2999-03-04' }, 'de');
+			const shown = portalState({ status, releaseDate: '2099-03-04' }, 'de');
 			expect(shown?.state).toBe('release');
-			expect(read(shown)?.word).toBe('Erscheint am 04.03.2999');
+			expect(read(shown)?.word).toBe('Erscheint am 04.03.2099');
 			expect(shown?.step).toBe(2);
+		}
+	});
+
+	it('never names the placeholder day of a volume that is only planned', () => {
+		for (const shown of [
+			portalState({ status: 'pending', releaseDate: '2200-01-01' }, 'de'),
+			portalState(
+				{ progress: progress({ hint: 'waiting_for_release', release_date: '2200-01-01' }) },
+				'de'
+			)
+		]) {
+			expect(shown?.state).toBe('release');
+			expect(read(shown)?.word).toBe('Noch kein Termin');
 		}
 	});
 
@@ -210,9 +223,9 @@ describe('portalState', () => {
 		);
 		expect(portalState({ status: 'not_found', releaseDate: null }, 'de')?.state).toBe('not_found');
 		expect(
-			portalState({ status: 'awaiting_approval', releaseDate: '2999-03-04' }, 'de')?.state
+			portalState({ status: 'awaiting_approval', releaseDate: '2099-03-04' }, 'de')?.state
 		).toBe('waiting');
-		expect(portalState({ status: 'downloading', releaseDate: '2999-03-04' }, 'de')?.state).toBe(
+		expect(portalState({ status: 'downloading', releaseDate: '2099-03-04' }, 'de')?.state).toBe(
 			'on_the_way'
 		);
 	});
