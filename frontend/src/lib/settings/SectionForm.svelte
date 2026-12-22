@@ -388,7 +388,7 @@
 	{:else if !saved}
 		<p class="px-4 py-6 text-fg-muted">{t('common.loading')}</p>
 	{:else}
-		<form novalidate onsubmit={save} class="grid gap-4 px-4 py-4">
+		<form novalidate onsubmit={save} class="grid grid-cols-1 gap-4 px-4 py-4">
 			{#each def.fields as field (field.name)}
 				{#if isVisible(field, form)}
 					{@render input(field)}

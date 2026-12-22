@@ -64,7 +64,9 @@ class SmtpMailer:
             await asyncio.to_thread(self._deliver, None)
         except IntegrationError as exc:
             return ConnectionTestResult(ok=False, message=str(exc))
-        return ConnectionTestResult(ok=True, message=f"{_SYSTEM}: {self.host} accepts the login")
+        return ConnectionTestResult(
+            ok=True, message=f"{_SYSTEM}: {self.host} nimmt die Anmeldung an"
+        )
 
     def _deliver(self, message: EmailMessage | None) -> None:
         context = ssl.create_default_context()
@@ -84,23 +86,31 @@ class SmtpMailer:
                 if message is not None:
                     smtp.send_message(message)
         except smtplib.SMTPAuthenticationError as exc:
-            raise IntegrationAuthError(f"{_SYSTEM}: the server refused the login") from exc
+            raise IntegrationAuthError(
+                f"{_SYSTEM}: der Server hat die Anmeldung abgelehnt"
+            ) from exc
         except smtplib.SMTPRecipientsRefused as exc:
-            raise IntegrationResponseError(f"{_SYSTEM}: the server refused a recipient") from exc
+            raise IntegrationResponseError(
+                f"{_SYSTEM}: der Server hat einen Empfänger abgelehnt"
+            ) from exc
         except smtplib.SMTPSenderRefused as exc:
-            raise IntegrationResponseError(f"{_SYSTEM}: the server refused the sender") from exc
+            raise IntegrationResponseError(
+                f"{_SYSTEM}: der Server hat den Absender abgelehnt"
+            ) from exc
         except smtplib.SMTPNotSupportedError as exc:
             raise IntegrationResponseError(
-                f"{_SYSTEM}: the server does not support this (STARTTLS or login)"
+                f"{_SYSTEM}: der Server unterstützt das nicht (STARTTLS oder Anmeldung)"
             ) from exc
         except ssl.SSLError as exc:
-            raise IntegrationUnavailableError(f"{_SYSTEM}: TLS failed ({exc.reason})") from exc
+            raise IntegrationUnavailableError(
+                f"{_SYSTEM}: TLS fehlgeschlagen ({exc.reason})"
+            ) from exc
         except smtplib.SMTPResponseException as exc:
             raise IntegrationResponseError(
-                f"{_SYSTEM}: the server answered {exc.smtp_code}"
+                f"{_SYSTEM}: der Server antwortet mit {exc.smtp_code}"
             ) from exc
         except (smtplib.SMTPException, OSError) as exc:
-            raise IntegrationUnavailableError(f"{_SYSTEM}: {self.host} not reachable") from exc
+            raise IntegrationUnavailableError(f"{_SYSTEM}: {self.host} nicht erreichbar") from exc
 
 
 class EmailNotifier:

@@ -112,7 +112,7 @@ class PageReader:
             async with asyncio.timeout(TOTAL_TIMEOUT):
                 final_url, content_type, body, cut = await self._get(url)
         except TimeoutError as exc:
-            raise IntegrationUnavailableError(f"{SYSTEM}: took too long") from exc
+            raise IntegrationUnavailableError(f"{SYSTEM}: hat zu lange gebraucht") from exc
         text = _decode(body, content_type)
         if _media_type(content_type) == "text/plain":
             title, content = "", _plain(text)
@@ -134,14 +134,16 @@ class PageReader:
             try:
                 response = await self._client.send(send, stream=True)
             except httpx.TimeoutException as exc:
-                raise IntegrationUnavailableError(f"{SYSTEM}: request timed out") from exc
+                raise IntegrationUnavailableError(
+                    f"{SYSTEM}: keine Antwort (Zeitüberschreitung)"
+                ) from exc
             except httpx.TransportError as exc:
-                raise IntegrationUnavailableError(f"{SYSTEM}: not reachable") from exc
+                raise IntegrationUnavailableError(f"{SYSTEM}: nicht erreichbar") from exc
             try:
                 if response.is_redirect:
                     location = response.headers.get("location")
                     if not location:
-                        raise IntegrationResponseError(f"{SYSTEM}: redirect without a target")
+                        raise IntegrationResponseError(f"{SYSTEM}: Weiterleitung ohne Ziel")
                     url = urljoin(url, location)
                     continue
                 _check(response)
@@ -154,7 +156,7 @@ class PageReader:
                 return url, response.headers.get("content-type", ""), body, cut
             finally:
                 await response.aclose()
-        raise IntegrationResponseError(f"{SYSTEM}: more than {MAX_REDIRECTS} redirects")
+        raise IntegrationResponseError(f"{SYSTEM}: mehr als {MAX_REDIRECTS} Weiterleitungen")
 
     async def _pinned(self, url: str) -> tuple[str, dict[str, str], dict[str, str]]:
         """The address with its host replaced by the checked IP, plus Host header and TLS name."""
@@ -174,7 +176,7 @@ class PageReader:
         try:
             addresses = [host] if _is_ip(host) else await self._resolve(host, port)
         except OSError as exc:
-            raise IntegrationUnavailableError(f"{SYSTEM}: host name not found") from exc
+            raise IntegrationUnavailableError(f"{SYSTEM}: Rechnername nicht gefunden") from exc
         if not addresses or not all(is_public(address) for address in addresses):
             raise PageRefusedError(f"{SYSTEM}: address in a local or reserved network")
         address = addresses[0]
@@ -188,13 +190,13 @@ def _check(response: httpx.Response) -> None:
     status = response.status_code
     if status == 429:
         raise IntegrationRateLimitError(
-            f"{SYSTEM}: too many requests (HTTP 429)",
+            f"{SYSTEM}: zu viele Anfragen (HTTP 429)",
             status_code=status,
             retry_after=retry_after_header(response.headers.get("retry-after")),
         )
     if status >= 500:
         raise IntegrationUnavailableError(
-            f"{SYSTEM}: server error (HTTP {status})", status_code=status
+            f"{SYSTEM}: Serverfehler (HTTP {status})", status_code=status
         )
     if status >= 300:
         raise IntegrationResponseError(f"{SYSTEM}: HTTP {status}", status_code=status)

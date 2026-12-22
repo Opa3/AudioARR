@@ -173,12 +173,14 @@ async def _fetch(
             )
             return Preview(state=kind, message=str(error)), None
         except TimeoutError:
-            return Preview(state="unreachable", message="Filmarr did not answer in time"), None
+            return Preview(
+                state="unreachable", message="Filmarr hat nicht rechtzeitig geantwortet"
+            ), None
         except ValidationError:
-            return Preview(state="invalid", message="Filmarr: the answer is not like that"), None
+            return Preview(state="invalid", message="Filmarr: unerwartete Antwort"), None
         except Exception:  # an answer that breaks the reading is not what Filmarr sends
             logger.warning("Filmarr's answer for the settings could not be read", exc_info=True)
-            return Preview(state="invalid", message="Filmarr: the answer could not be read"), None
+            return Preview(state="invalid", message="Filmarr: die Antwort war nicht lesbar"), None
     if shared.app != "filmarr" or shared.group != group:
         return Preview(
             state="invalid", message="The address leads to another app than Filmarr"

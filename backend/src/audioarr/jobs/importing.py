@@ -39,7 +39,7 @@ from audioarr.core.library.scanner import scan_library
 from audioarr.core.settings import AudiobookshelfSettings, SettingsStore
 from audioarr.core.types import Language
 from audioarr.db.base import utcnow
-from audioarr.db.models import ImportJob, ImportStatus, LibraryItem
+from audioarr.db.models import ImportJob, ImportStatus, Job, JobStatus, LibraryItem
 from audioarr.integrations.base import IntegrationError
 from audioarr.integrations.library.base import LibraryItem as ServerItem
 from audioarr.integrations.library.base import LibrarySearchHit
@@ -68,6 +68,11 @@ AUDIBLE_PROVIDERS = {Language.DE: "audible.de", Language.EN: "audible"}
 
 type CoverFetcher = Callable[[str], Awaitable[bytes | None]]
 type Analyzer = Callable[[Path], SourceAnalysis]
+
+_UNFINISHED = (ImportStatus.PENDING, ImportStatus.ANALYZING, ImportStatus.IMPORTING)
+"""An import in one of these states goes on with (or again from the start of) ``import.run``.
+Running twice is safe: nothing reaches the library before the folder is complete, and a folder
+that is there already with the same files is left as it is."""
 
 
 class ImportRunner:
@@ -103,14 +108,61 @@ class ImportRunner:
                 session=session,
             )
 
+    async def resume_interrupted(self) -> None:
+        """Queue imports again that stopped half-way and have no job that would go on.
+
+        The job of an interrupted import goes back to the queue by itself. This is for what is
+        left over otherwise. An import whose job gave up is ended, not tried once more: it
+        could take the process down with it every time.
+        """
+        async with self._sessions() as session:
+            stuck = list(
+                await session.scalars(select(ImportJob).where(ImportJob.status.in_(_UNFINISHED)))
+            )
+            again: list[int] = []
+            for found in stuck:
+                last = await session.scalar(
+                    select(Job.status)
+                    .where(Job.dedupe_key == f"{IMPORT_RUN}:{found.id}")
+                    .order_by(Job.id.desc())
+                    .limit(1)
+                )
+                if last is JobStatus.FAILED:
+                    job = await imports.load_import(session, found.id)
+                    if job is not None:
+                        await imports.fail(session, job, "Der Import wurde wiederholt abgebrochen")
+                else:
+                    again.append(found.id)
+            await self.enqueue(again, session=session)
+            await session.commit()
+
     # --- import.run ------------------------------------------------------------------------
 
     async def run(self, context: JobContext) -> JobResult:
         import_job_id = int(context.payload["import_job_id"])
+        try:
+            return await self._run(import_job_id, context)
+        except PermanentJobError:
+            raise
+        except Exception:
+            if context.is_last_attempt:
+                await self._give_up(import_job_id)
+            raise
+
+    async def _give_up(self, import_job_id: int) -> None:
+        """No attempt is left: the import must not stay "running" for good."""
+        async with self._sessions() as session:
+            job = await imports.load_import(session, import_job_id)
+            if job is None or job.status not in _UNFINISHED:
+                return
+            await imports.fail(session, job, "Unerwarteter Fehler, Details im Protokoll")
+            await session.commit()
+
+    async def _run(self, import_job_id: int, context: JobContext) -> JobResult:
         settings = self._store.current
         async with self._sessions() as session:
             job = await imports.load_import(session, import_job_id)
-            if job is None or job.status not in {ImportStatus.PENDING, ImportStatus.ANALYZING}:
+            if job is None or job.status not in _UNFINISHED:
                 return {"skipped": True}
             if job.book is None:
                 await imports.fail(session, job, "Kein Buch zugeordnet, bitte von Hand importieren")

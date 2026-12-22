@@ -75,14 +75,16 @@ class SearxngClient:
             return ConnectionTestResult(ok=False, message=str(exc))
         if not results:
             silent = _unresponsive(payload)
-            cause = f"engines not answering: {silent}" if silent else "are any engines enabled?"
+            cause = (
+                f"keine Antwort von: {silent}" if silent else "ist eine Suchmaschine eingeschaltet?"
+            )
             return ConnectionTestResult(
                 ok=True,
-                message=f"{SYSTEM}: reachable, JSON enabled, but no results for a test search "
+                message=f"{SYSTEM}: erreichbar, JSON an, aber die Testsuche findet nichts "
                 f"({cause})",
             )
         return ConnectionTestResult(
-            ok=True, message=f"{SYSTEM}: reachable, {len(results)} results for a test search"
+            ok=True, message=f"{SYSTEM}: erreichbar, die Testsuche findet {len(results)} Treffer"
         )
 
     async def ping(self) -> ConnectionTestResult:
@@ -96,11 +98,11 @@ class SearxngClient:
             await self._search({})
         except IntegrationResponseError as exc:
             if exc.status_code == 400:
-                return ConnectionTestResult(ok=True, message=f"{SYSTEM}: reachable, JSON enabled")
+                return ConnectionTestResult(ok=True, message=f"{SYSTEM}: erreichbar, JSON an")
             return ConnectionTestResult(ok=False, message=str(exc))
         except IntegrationError as exc:
             return ConnectionTestResult(ok=False, message=str(exc))
-        return ConnectionTestResult(ok=True, message=f"{SYSTEM}: reachable, JSON enabled")
+        return ConnectionTestResult(ok=True, message=f"{SYSTEM}: erreichbar, JSON an")
 
     async def search(
         self, query: str, *, language: str | None = None, limit: int = 8
@@ -123,15 +125,15 @@ class SearxngClient:
         except IntegrationAuthError as exc:
             if exc.status_code != 403:
                 raise
-            proxy = "the proxy rejected the key, or " if self._api_key else ""
+            proxy = "der Proxy hat den Schlüssel abgelehnt, oder " if self._api_key else ""
             raise IntegrationAuthError(
-                f"{SYSTEM}: access denied (HTTP 403): {proxy}JSON answers are switched off "
-                "(add json to search.formats in settings.yml)",
+                f"{SYSTEM}: Zugriff verweigert (HTTP 403): {proxy}JSON-Antworten sind abgeschaltet "
+                "(json bei search.formats in settings.yml ergänzen)",
                 status_code=403,
             ) from exc
         except IntegrationRateLimitError as exc:
             raise IntegrationRateLimitError(
-                f"{exc} (the SearXNG limiter blocks AudioARR, set server.limiter: false)",
+                f"{exc} (der SearXNG-Limiter sperrt AudioARR, setze server.limiter: false)",
                 status_code=exc.status_code,
                 retry_after=exc.retry_after,
             ) from exc
@@ -140,7 +142,7 @@ class SearxngClient:
 def _results(payload: Any, *, limit: int) -> list[WebResult]:
     raw = payload.get("results") if isinstance(payload, dict) else None
     if not isinstance(raw, list):
-        raise IntegrationResponseError(f"{SYSTEM}: unexpected answer")
+        raise IntegrationResponseError(f"{SYSTEM}: unerwartete Antwort")
     results: list[WebResult] = []
     seen: set[str] = set()
     for item in raw:

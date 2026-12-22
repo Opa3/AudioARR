@@ -66,7 +66,7 @@ async def check_abs_account(
     and other ``IntegrationError`` subclasses if Audiobookshelf cannot be asked.
     """
     if not base_url:
-        raise IntegrationError(f"{SYSTEM}: no address set")
+        raise IntegrationError(f"{SYSTEM}: keine Adresse eingetragen")
     async with build_client(
         base_url, headers={"Accept": "application/json"}, transport=transport
     ) as client:
@@ -81,7 +81,9 @@ async def check_abs_account(
         try:
             login = _WireLogin.model_validate(response.json())
         except (ValueError, ValidationError):
-            raise IntegrationResponseError(f"{SYSTEM}: unexpected answer to the login") from None
+            raise IntegrationResponseError(
+                f"{SYSTEM}: unerwartete Antwort auf die Anmeldung"
+            ) from None
         await _logout(client, login.user.refresh_token)
     user = login.user
     return AbsAccount(username=user.username, type=user.type, active=user.is_active)

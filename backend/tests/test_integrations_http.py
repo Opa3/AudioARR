@@ -102,7 +102,7 @@ async def test_too_many_requests_is_worth_retrying_and_says_when() -> None:
     assert isinstance(error.value, IntegrationRateLimitError)
     assert error.value.retry_after == timedelta(seconds=90)
     assert str(error.value) == (
-        "Prowlarr: too many requests or temporarily blocked (HTTP 429, retry in 2 min)"
+        "Prowlarr: zu viele Anfragen oder vorübergehend gesperrt (HTTP 429, neuer Versuch in 2 min)"
     )
 
 

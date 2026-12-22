@@ -131,8 +131,8 @@ async def test_an_unknown_model_is_named_in_the_test() -> None:
         result = await client.test()
 
     assert not result.ok
-    assert "claude-opus-9 not found" in result.message
-    assert "2 models" in result.message
+    assert "claude-opus-9 nicht gefunden" in result.message
+    assert "2 Modelle" in result.message
 
 
 async def test_a_rejected_key_fails_the_test_without_showing_it() -> None:
@@ -142,7 +142,7 @@ async def test_a_rejected_key_fails_the_test_without_showing_it() -> None:
         result = await client.test()
 
     assert not result.ok
-    assert result.message == "Claude API: access denied (HTTP 401)"
+    assert result.message == "Claude API: Zugriff verweigert (HTTP 401)"
     assert KEY not in result.message
     assert KEY not in redact(f"key {KEY}")
 
@@ -210,18 +210,18 @@ async def test_a_declined_or_cut_off_answer_says_so(stop_reason: str, finish: st
 @pytest.mark.parametrize(
     ("response", "kind", "text"),
     [
-        (error(401, "authentication_error"), IntegrationAuthError, "access denied (HTTP 401)"),
+        (error(401, "authentication_error"), IntegrationAuthError, "Zugriff verweigert (HTTP 401)"),
         (
             error(429, "rate_limit_error", **{"retry-after": "30"}),
             IntegrationRateLimitError,
-            "rate limit reached (HTTP 429)",
+            "Ratenlimit erreicht (HTTP 429)",
         ),
-        (error(529, "overloaded_error"), IntegrationUnavailableError, "overloaded (HTTP 529)"),
-        (error(500, "api_error"), IntegrationUnavailableError, "server error (HTTP 500)"),
+        (error(529, "overloaded_error"), IntegrationUnavailableError, "überlastet (HTTP 529)"),
+        (error(500, "api_error"), IntegrationUnavailableError, "Serverfehler (HTTP 500)"),
         (
             error(400, "invalid_request_error", "max_tokens: too large"),
             IntegrationResponseError,
-            "request rejected (HTTP 400): max_tokens: too large",
+            "Anfrage abgelehnt (HTTP 400): max_tokens: too large",
         ),
     ],
 )
@@ -247,7 +247,7 @@ async def test_an_unreachable_api_is_unavailable() -> None:
 
     client = ClaudeClient(KEY, transport=httpx2.MockTransport(fail), max_retries=0)
     async with client:
-        with pytest.raises(IntegrationUnavailableError, match="not reachable"):
+        with pytest.raises(IntegrationUnavailableError, match="nicht erreichbar"):
             await client.chat([ChatMessage(role="user", content="Question")])
 
 

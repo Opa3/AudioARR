@@ -362,8 +362,10 @@ class HardcoverClient:
         # ``me`` is a list with the token's user in Hasura's style, or the user itself.
         user = me[0] if isinstance(me, list) and me else me
         if not isinstance(user, dict) or not user.get("username"):
-            return ConnectionTestResult(ok=False, message=f"{SYSTEM}: the token has no user")
-        return ConnectionTestResult(ok=True, message=f"{SYSTEM}: connected as {user['username']}")
+            return ConnectionTestResult(
+                ok=False, message=f"{SYSTEM}: zu dem Token gehört kein Nutzer"
+            )
+        return ConnectionTestResult(ok=True, message=f"{SYSTEM}: verbunden als {user['username']}")
 
     async def positions(
         self, asins: Sequence[str], isbns: Sequence[str] = ()
@@ -441,7 +443,7 @@ class HardcoverClient:
         me = data.get("me")
         user = me[0] if isinstance(me, list) and me else me
         if not isinstance(user, dict) or not isinstance(user.get("id"), int):
-            raise IntegrationResponseError(f"{SYSTEM}: the token has no user")
+            raise IntegrationResponseError(f"{SYSTEM}: zu dem Token gehört kein Nutzer")
         return HardcoverUser(id=user["id"], username=str(user.get("username") or user["id"]))
 
     async def own_lists(self, user_id: int) -> list[HardcoverList]:
@@ -520,24 +522,26 @@ class HardcoverClient:
             )
         logger.debug("Hardcover answered in %.2f s", time.monotonic() - started)
         if not isinstance(body, dict):
-            raise IntegrationResponseError(f"{SYSTEM}: unexpected response format")
+            raise IntegrationResponseError(f"{SYSTEM}: unerwartetes Antwortformat")
         errors = body.get("errors")
         if errors:
             # GraphQL reports problems with HTTP 200. The messages name fields, not values.
             messages = [
                 str(error.get("message", ""))[:200] for error in errors if isinstance(error, dict)
             ]
-            raise IntegrationResponseError(f"{SYSTEM}: {'; '.join(messages) or 'query failed'}")
+            raise IntegrationResponseError(
+                f"{SYSTEM}: {'; '.join(messages) or 'Abfrage fehlgeschlagen'}"
+            )
         data = body.get("data")
         if not isinstance(data, dict):
-            raise IntegrationResponseError(f"{SYSTEM}: unexpected response format")
+            raise IntegrationResponseError(f"{SYSTEM}: unerwartetes Antwortformat")
         return data
 
 
 def _rows(data: dict[str, Any], field: str) -> list[Any]:
     rows = data.get(field)
     if not isinstance(rows, list):
-        raise IntegrationResponseError(f"{SYSTEM}: unexpected response format ({field})")
+        raise IntegrationResponseError(f"{SYSTEM}: unerwartetes Antwortformat ({field})")
     return rows
 
 
@@ -547,5 +551,5 @@ def _parse[T: BaseModel](model: type[T], data: Any) -> T:
     except ValidationError as exc:
         fields = sorted({".".join(str(part) for part in error["loc"]) for error in exc.errors()})
         raise IntegrationResponseError(
-            f"{SYSTEM}: unexpected response format ({', '.join(fields[:5])})"
+            f"{SYSTEM}: unerwartetes Antwortformat ({', '.join(fields[:5])})"
         ) from None

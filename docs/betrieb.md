@@ -386,7 +386,7 @@ Zwischenspeicher der Zustandsprüfungen.
 | `download.<client>` | der eingetragene Speicherort des Clients, so wie AudioARR ihn sieht (nach den Pfadzuordnungen) | gibt es für AudioARR nicht | |
 | `separate` | Bibliothek und Download-Ordner sind getrennt | ein Download-Ordner liegt in der Bibliothek oder umgekehrt, oder ein abgeschlossener Download liegt in der Bibliothek | |
 | `files` | bis zu 20 abgeschlossene Downloads: liegen die Dateien da, wo der Client sie nennt (nach den Pfadzuordnungen)? | Dateien nicht gefunden: der Client sieht die Ordner unter einem anderen Pfad | |
-| `hardlink` | Bibliothek und Downloads liegen auf demselben Laufwerk (Gerätenummer der Ordner), nur im Modus „Hardlink“ | | verschiedene Laufwerke: AudioARR kopiert, der Platz wird doppelt gebraucht |
+| `hardlink` | Bibliothek und Downloads liegen auf demselben Laufwerk und in derselben Einbindung (zwei getrennte Volumes im Container gehen nicht), nur im Modus „Hardlink“ | | verschiedene Laufwerke oder Einbindungen: AudioARR kopiert, der Platz wird doppelt gebraucht |
 
 Usenet-Downloads zählen bei `files` nur, wenn SABnzbd sie nach dem Import nicht löscht
 („Nach dem Import entfernen“ aus), sonst gibt es die Dateien nach dem Import nicht mehr. Ohne

@@ -169,7 +169,7 @@ def history_status(slot: _HistorySlot) -> DownloadStatus:
     storage = slot.storage.rstrip("/") or None
     error = None
     if state is DownloadState.ERROR:
-        error = slot.fail_message.strip() or "SABnzbd reports the download as failed"
+        error = slot.fail_message.strip() or "der Download ist fehlgeschlagen"
     return DownloadStatus(
         client_id=slot.nzo_id,
         name=slot.name,
@@ -222,16 +222,16 @@ class SabnzbdClient:
         except IntegrationAuthError as exc:
             return ConnectionTestResult(
                 ok=False,
-                message=f"{exc}. Use the API key from Config → General, not the NZB key.",
+                message=f"{exc}. Nimm den API-Key aus Config → General, nicht den NZB-Key.",
             )
         except IntegrationError as exc:
             return ConnectionTestResult(ok=False, message=str(exc))
         text = version.get("version") if isinstance(version, dict) else None
         if not isinstance(text, str) or not text.strip():
             return ConnectionTestResult(
-                ok=False, message=f"{SYSTEM}: the address does not answer like SABnzbd"
+                ok=False, message=f"{SYSTEM}: unter dieser Adresse antwortet kein SABnzbd"
             )
-        return ConnectionTestResult(ok=True, message="API key accepted", version=text.strip())
+        return ConnectionTestResult(ok=True, message="API-Key angenommen", version=text.strip())
 
     async def ensure_category(self, category: str, save_path: str | None = None) -> None:
         name = _category(category)
@@ -265,9 +265,15 @@ class SabnzbdClient:
         return found
 
     async def categories_of(self, client_ids: Sequence[str]) -> dict[str, str]:
+        return {
+            job_id: (status.category or "").lower()
+            for job_id, status in (await self.find(client_ids)).items()
+        }
+
+    async def find(self, client_ids: Sequence[str]) -> dict[str, DownloadStatus]:
         # Only job ids AudioARR itself hands in: the ids are passed on as a list.
         wanted = list(dict.fromkeys(i for i in client_ids if _NZO_ID.fullmatch(i)))
-        found: dict[str, str] = {}
+        found: dict[str, DownloadStatus] = {}
         for start in range(0, len(wanted), _IDS_PER_CALL):
             batch = ",".join(wanted[start : start + _IDS_PER_CALL])
             history = await self._api(
@@ -279,10 +285,10 @@ class SabnzbdClient:
                     history_slots.get("slots") or [] if isinstance(history_slots, dict) else None
                 )
             except ValidationError as exc:
-                raise IntegrationResponseError(f"{SYSTEM}: unexpected history") from exc
+                raise IntegrationResponseError(f"{SYSTEM}: unerwarteter Verlauf") from exc
             for slot in slots:
                 if slot.nzo_id in wanted:
-                    found[slot.nzo_id] = slot.category.lower()
+                    found[slot.nzo_id] = history_status(slot)
             queue = await self._api("queue", query={"nzo_ids": batch, "limit": "0"})
             queue_body = queue.get("queue") if isinstance(queue, dict) else None
             try:
@@ -290,10 +296,10 @@ class SabnzbdClient:
                     queue_body.get("slots") or [] if isinstance(queue_body, dict) else None
                 )
             except ValidationError as exc:
-                raise IntegrationResponseError(f"{SYSTEM}: unexpected queue") from exc
+                raise IntegrationResponseError(f"{SYSTEM}: unerwartete Warteschlange") from exc
             for waiting in queued:
                 if waiting.nzo_id in wanted:
-                    found.setdefault(waiting.nzo_id, waiting.cat.lower())
+                    found.setdefault(waiting.nzo_id, queue_status(waiting))
         return found
 
     async def add(self, download: AddDownload) -> str:
@@ -319,7 +325,7 @@ class SabnzbdClient:
         )
         ids = payload.get("nzo_ids") if isinstance(payload, dict) else None
         if not isinstance(ids, list) or not ids or not isinstance(ids[0], str):
-            raise IntegrationResponseError(f"{SYSTEM}: the NZB was not added")
+            raise IntegrationResponseError(f"{SYSTEM}: die NZB wurde nicht angenommen")
         return ids[0]
 
     async def get(self, client_id: str, *, category: str) -> DownloadStatus | None:
@@ -423,7 +429,7 @@ class SabnzbdClient:
                 queue.get("slots") or [] if isinstance(queue, dict) else None
             )
         except ValidationError as exc:
-            raise IntegrationResponseError(f"{SYSTEM}: unexpected queue") from exc
+            raise IntegrationResponseError(f"{SYSTEM}: unerwartete Warteschlange") from exc
         # SABnzbd filters already. Checking again keeps a foreign job out.
         return [slot for slot in slots if slot.cat.lower() == category]
 
@@ -438,7 +444,7 @@ class SabnzbdClient:
                 history.get("slots") or [] if isinstance(history, dict) else None
             )
         except ValidationError as exc:
-            raise IntegrationResponseError(f"{SYSTEM}: unexpected history") from exc
+            raise IntegrationResponseError(f"{SYSTEM}: unerwarteter Verlauf") from exc
         return [slot for slot in slots if slot.category.lower() == category]
 
     async def _locate(self, client_id: str, category: str) -> tuple[str, DownloadStatus] | None:
@@ -469,14 +475,18 @@ class SabnzbdClient:
     async def _fetch_nzb(self, url: str) -> bytes:
         for _ in range(_MAX_SOURCE_REDIRECTS + 1):
             if not url.lower().startswith(("http://", "https://")):
-                raise IntegrationResponseError(f"{SOURCE_SYSTEM}: unsupported kind of link")
+                raise IntegrationResponseError(
+                    f"{SOURCE_SYSTEM}: diese Art Link wird nicht unterstützt"
+                )
             response = await request(self._sources, "GET", url, system=SOURCE_SYSTEM)
             if response.status_code not in _REDIRECT_STATUS:
                 if not _looks_like_nzb(response.content):
-                    raise IntegrationResponseError(f"{SOURCE_SYSTEM}: did not deliver an NZB file")
+                    raise IntegrationResponseError(
+                        f"{SOURCE_SYSTEM}: hat keine NZB-Datei geliefert"
+                    )
                 return response.content
             url = urljoin(url, str(response.headers.get("location", "")).strip())
-        raise IntegrationResponseError(f"{SOURCE_SYSTEM}: too many redirects")
+        raise IntegrationResponseError(f"{SOURCE_SYSTEM}: zu viele Weiterleitungen")
 
     async def _api(
         self,
@@ -503,16 +513,16 @@ class SabnzbdClient:
         text = response.text.strip()
         if text.lower().startswith("api key"):
             # Older versions answer a wrong key with 200 and plain text.
-            raise IntegrationAuthError(f"{SYSTEM}: access denied ({text})")
+            raise IntegrationAuthError(f"{SYSTEM}: Zugriff verweigert ({text})")
         try:
             payload = response.json()
         except ValueError as exc:
-            raise IntegrationResponseError(f"{SYSTEM}: response is not valid JSON") from exc
+            raise IntegrationResponseError(f"{SYSTEM}: die Antwort ist kein gültiges JSON") from exc
         error = payload.get("error") if isinstance(payload, dict) else None
         if isinstance(error, str) and "api key" in error.lower():
-            raise IntegrationAuthError(f"{SYSTEM}: access denied ({error})")
+            raise IntegrationAuthError(f"{SYSTEM}: Zugriff verweigert ({error})")
         if check and isinstance(payload, dict) and payload.get("status") is False:
-            raise IntegrationResponseError(f"{SYSTEM}: {error or 'request refused'}")
+            raise IntegrationResponseError(f"{SYSTEM}: {error or 'Anfrage abgelehnt'}")
         return payload
 
     # Keep ``list`` last: inside this class body its name shadows the builtin.

@@ -73,7 +73,7 @@ class MatrixNotifier:
         except IntegrationError as exc:
             return ConnectionTestResult(ok=False, message=str(exc))
         user = whoami.get("user_id") if isinstance(whoami, dict) else None
-        return ConnectionTestResult(ok=True, message=f"Matrix: signed in as {user}")
+        return ConnectionTestResult(ok=True, message=f"Matrix: angemeldet als {user}")
 
     async def send(self, notification: Notification) -> None:
         room_id = await self._resolve_room()
@@ -103,7 +103,7 @@ class MatrixNotifier:
             return self._room_id
         if not self._room.startswith("#"):
             raise IntegrationResponseError(
-                f"{_SYSTEM}: room must be a room ID (!…) or an alias (#…)"
+                f"{_SYSTEM}: der Raum muss eine Raum-ID (!…) oder ein Alias (#…) sein"
             )
         answer = await request_json(
             self._client,
@@ -113,6 +113,6 @@ class MatrixNotifier:
         )
         room_id = answer.get("room_id") if isinstance(answer, dict) else None
         if not isinstance(room_id, str) or not room_id:
-            raise IntegrationResponseError(f"{_SYSTEM}: the room alias is unknown")
+            raise IntegrationResponseError(f"{_SYSTEM}: den Raum-Alias gibt es nicht")
         self._room_id = room_id
         return room_id

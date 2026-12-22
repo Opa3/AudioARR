@@ -56,7 +56,8 @@ export function requestSteps(progress: RequestProgress): Step[] {
 
 export function stageTone(progress: RequestProgress): Tone {
 	if (progress.hint === 'admin_checking' || progress.hint === 'failed') return 'danger';
-	if (progress.hint === 'stalled' || progress.hint === 'not_found') return 'warn';
+	if (progress.hint === 'stalled' || progress.hint === 'paused' || progress.hint === 'not_found')
+		return 'warn';
 	switch (progress.stage) {
 		case 'available':
 			return 'ok';
@@ -100,6 +101,12 @@ export function hintText(
 				: t('request.hint.notFoundSoon');
 		case 'stalled':
 			return t('request.hint.stalled');
+		case 'queued':
+			return t('request.hint.queued');
+		case 'paused':
+			return t('request.hint.paused');
+		case 'waiting_turn':
+			return t('request.hint.waitingTurn');
 		case 'admin_checking':
 			return t('request.hint.adminChecking');
 		case 'failed':

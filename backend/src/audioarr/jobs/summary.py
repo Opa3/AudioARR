@@ -333,7 +333,9 @@ class SummaryRunner:
             if status == SENT:
                 outcome.sent += 1
             elif status == FAILED:
-                outcome.failed.append(f"{target.channel.value}: {error}")
+                # The adapters name their service themselves ("ntfy: nicht erreichbar").
+                why = error or ""
+                outcome.failed.append(why if ": " in why else f"{target.channel.value}: {why}")
         return outcome
 
     async def _attempt(self, target: _Target) -> tuple[str, str | None]:

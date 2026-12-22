@@ -97,14 +97,15 @@ class ClaudeClient:
                 return ConnectionTestResult(ok=False, message=str(exc))
             return ConnectionTestResult(
                 ok=False,
-                message=f"{SYSTEM}: key accepted, but model {self.model} not found "
-                f"({len(models)} models available). Choose one from the list.",
+                message=f"{SYSTEM}: Schlüssel angenommen, Modell {self.model} nicht gefunden "
+                f"({len(models)} Modelle verfügbar). Wähle eins aus der Liste.",
             )
         except anthropic.AnthropicError as exc:
             return ConnectionTestResult(ok=False, message=str(_translate(exc)))
         name = getattr(info, "display_name", None) or info.id
         return ConnectionTestResult(
-            ok=True, message=f"{SYSTEM}: key accepted, model {info.id} ({name}) is available"
+            ok=True,
+            message=f"{SYSTEM}: Schlüssel angenommen, Modell {info.id} ({name}) ist verfügbar",
         )
 
     async def list_models(self) -> list[str]:
@@ -128,7 +129,7 @@ class ClaudeClient:
             {"role": m.role, "content": m.content} for m in messages if m.role != "system"
         ]
         if not turns:
-            raise IntegrationResponseError(f"{SYSTEM}: nothing to answer")
+            raise IntegrationResponseError(f"{SYSTEM}: nichts zu beantworten")
         extra: dict[str, Any] = {}
         if system:
             extra["system"] = system
@@ -172,29 +173,31 @@ class ClaudeClient:
 def _translate(exc: anthropic.AnthropicError) -> IntegrationError:
     """An SDK error as one of ours. The message names the status, never the key or a URL."""
     if isinstance(exc, anthropic.APITimeoutError):
-        return IntegrationUnavailableError(f"{SYSTEM}: request timed out")
+        return IntegrationUnavailableError(f"{SYSTEM}: keine Antwort (Zeitüberschreitung)")
     if isinstance(exc, anthropic.APIConnectionError):
-        return IntegrationUnavailableError(f"{SYSTEM}: not reachable")
+        return IntegrationUnavailableError(f"{SYSTEM}: nicht erreichbar")
     if not isinstance(exc, anthropic.APIStatusError):
         return IntegrationResponseError(f"{SYSTEM}: {type(exc).__name__}")
     status = exc.status_code
     if status in (401, 403):
-        return IntegrationAuthError(f"{SYSTEM}: access denied (HTTP {status})", status_code=status)
+        return IntegrationAuthError(
+            f"{SYSTEM}: Zugriff verweigert (HTTP {status})", status_code=status
+        )
     if status == 429:
         retry_after = retry_after_header(exc.response.headers.get("retry-after"))
         return IntegrationRateLimitError(
-            f"{SYSTEM}: rate limit reached (HTTP 429)", status_code=status, retry_after=retry_after
+            f"{SYSTEM}: Ratenlimit erreicht (HTTP 429)", status_code=status, retry_after=retry_after
         )
     if status == 529 or status >= 500:
-        what = "overloaded" if status == 529 else "server error"
+        what = "überlastet" if status == 529 else "Serverfehler"
         return IntegrationUnavailableError(f"{SYSTEM}: {what} (HTTP {status})", status_code=status)
     if status == 402:
         return IntegrationResponseError(
-            f"{SYSTEM}: no credit left or spend limit reached (HTTP 402)", status_code=status
+            f"{SYSTEM}: Guthaben oder Ausgabenlimit aufgebraucht (HTTP 402)", status_code=status
         )
     detail = _short(_error_message(exc))
     return IntegrationResponseError(
-        f"{SYSTEM}: request rejected (HTTP {status}){': ' + detail if detail else ''}",
+        f"{SYSTEM}: Anfrage abgelehnt (HTTP {status}){': ' + detail if detail else ''}",
         status_code=status,
     )
 

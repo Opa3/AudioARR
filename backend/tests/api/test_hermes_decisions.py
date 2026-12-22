@@ -402,7 +402,7 @@ async def test_finding_releases_needs_prowlarr(
 ) -> None:
     wish_id = await _wish(client)
 
-    with pytest.raises(ToolError, match="Prowlarr is not configured"):
+    with pytest.raises(ToolError, match="Prowlarr ist nicht eingerichtet"):
         await tools.call("find_releases", {"request_id": wish_id, "search_now": True})
 
 

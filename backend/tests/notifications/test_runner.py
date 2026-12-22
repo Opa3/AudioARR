@@ -345,7 +345,7 @@ async def test_a_channel_that_is_not_filled_in_counts_as_failed(
     with pytest.raises(NotificationFailedError):
         await _send(runner, event_id)
     [row] = await _deliveries(session_factory)
-    assert row.error == "ntfy is not configured: topic missing"
+    assert row.error == "ntfy ist nicht eingerichtet, es fehlt: topic"
 
 
 async def test_a_wish_awaiting_approval_asks_the_admins(

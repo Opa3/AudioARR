@@ -87,7 +87,7 @@ async def get_dashboard(
         state = OtherApp(
             app="filmarr",
             state="invalid",
-            message="Filmarr: the answer could not be put together",
+            message="Filmarr: die Antwort ließ sich nicht zusammensetzen",
             url=state.url,
         )
         stuck, loading, recent = merge(own, None, other_url=None)
@@ -127,14 +127,14 @@ async def _other_feed(
             return None, OtherApp(
                 app="filmarr",
                 state="unreachable",
-                message="Filmarr did not answer in time",
+                message="Filmarr hat nicht rechtzeitig geantwortet",
                 url=url,
             )
         except ValidationError:
             return None, OtherApp(
                 app="filmarr",
                 state="invalid",
-                message="Filmarr: the answer is not a feed",
+                message="Filmarr: die Antwort ist kein Feed",
                 url=url,
             )
         except Exception:  # an answer that breaks the reading (encoding, nesting) is not a feed
@@ -142,7 +142,7 @@ async def _other_feed(
             return None, OtherApp(
                 app="filmarr",
                 state="invalid",
-                message="Filmarr: the answer could not be read",
+                message="Filmarr: die Antwort war nicht lesbar",
                 url=url,
             )
     if feed.app != "filmarr":

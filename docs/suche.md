@@ -189,6 +189,7 @@ gespeichert und nie ausgegeben.
 | Prüfung | Wirkung |
 | --- | --- |
 | Titel: Anteil der Wörter des gesuchten Titels im Treffer (Umlaute wie `ae` gleichgesetzt, Füllwörter ignoriert) | unter 50 % abgelehnt („Titel passt nicht“) |
+| Weitere Wörter im Titel, die weder Buch, Serie, Untertitel, Autor, Sprecher noch Angaben wie „ungekürzt“ oder „Roman“ erklären („Dune Messiah“ für „Dune“, „… Trilogie“) | nie „sicher“ (höchstens 0,7), 15 Punkte Abzug |
 | Autor: Nachname im Treffer | nennt der Treffer Autoren und keiner passt, abgelehnt |
 | Bandnummer im Namen | andere Nummer derselben Serie abgelehnt („Anderer Band (3 statt 2)“) |
 | Sammel-Release („1-3“, „Bände 1-3“, „Box Set“) | als einzelnes Buch abgelehnt; für einen Band einer Serie eigene Bewertung (siehe [Sammel-Releases](#sammel-releases-ap-049)) |

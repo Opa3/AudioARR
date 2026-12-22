@@ -66,7 +66,6 @@ ACTIVE_IMPORT_STATUSES = frozenset(
 
 SOURCE_UNUSABLE = frozenset(
     {
-        ProblemCode.SOURCE_MISSING,
         ProblemCode.SYMLINK,
         ProblemCode.FORBIDDEN_FILE,
         ProblemCode.ARCHIVE,
@@ -78,8 +77,13 @@ SOURCE_UNUSABLE = frozenset(
 )
 """The download itself is unusable: its release is blocked and the wish searched again."""
 
+SOURCE_OUT_OF_REACH = frozenset({ProblemCode.SOURCE_MISSING, ProblemCode.SOURCE_UNREADABLE})
+"""A wrong path or missing permissions say nothing about the release: a person looks, and the
+import can be run again."""
+
 PROBLEM_TEXT: dict[ProblemCode, str] = {
-    ProblemCode.SOURCE_MISSING: "Der Download ist nicht mehr da",
+    ProblemCode.SOURCE_MISSING: "Der Download liegt nicht am gemeldeten Ort",
+    ProblemCode.SOURCE_UNREADABLE: "AudioARR darf den Download nicht lesen",
     ProblemCode.SYMLINK: "Der Download enthält Verknüpfungen",
     ProblemCode.FORBIDDEN_FILE: "Der Download enthält ein Programm",
     ProblemCode.ARCHIVE: "Der Download enthält ein Archiv",
@@ -233,6 +237,30 @@ _RUNTIME_DETAIL = re.compile(r"expected (\d+) min, found (\d+) min")
 _LANGUAGE_DETAIL = re.compile(r"tags say (\w+), catalog says (\w+)")
 
 
+_CHAPTER_DETAIL = re.compile(r"chapters end at (\d+) s, audio is (?:(\d+) s|unknown)")
+_DETAILS = {
+    "empty": "leere Datei",
+    "no audio stream": "keine Tonspur",
+    "linked file is readable only by its owner": "die verlinkte Datei kann nur ihr Besitzer lesen",
+    "track tags give a different order than the file names": (
+        "Tags und Dateinamen ergeben verschiedene Reihenfolgen"
+    ),
+    "neither file names nor track tags number every file": (
+        "weder Dateinamen noch Tags nummerieren jede Datei"
+    ),
+    "library folder is not absolute": "der Bibliotheksordner ist kein absoluter Pfad",
+    "download and library folder overlap": "Download- und Bibliotheksordner überschneiden sich",
+    "not readable": "nicht lesbar",
+    "link or file instead of a folder": "ein Link oder eine Datei statt eines Ordners",
+    "the book to replace contains the target folder": (
+        "das zu ersetzende Buch enthält den Zielordner"
+    ),
+    "the book to replace contains other books": "das zu ersetzende Buch enthält weitere Bücher",
+    "folder is not empty": "der Ordner ist nicht leer",
+    "catalog cover is no usable image": "das Cover aus dem Katalog ist kein brauchbares Bild",
+}
+
+
 def minutes_text(minutes: int) -> str:
     """``1496`` as ``24 h 56 min``."""
     hours, rest = divmod(max(minutes, 0), 60)
@@ -240,7 +268,7 @@ def minutes_text(minutes: int) -> str:
 
 
 def detail_text(problem: ImportProblem) -> str:
-    """The data of a problem in German. The planner words some of them in English."""
+    """The data of a problem in German. The importer words some of them in English."""
     runtime = _RUNTIME_DETAIL.fullmatch(problem.detail)
     if runtime and problem.code in (ProblemCode.RUNTIME_MISMATCH, ProblemCode.RUNTIME_DEVIATION):
         expected, found = int(runtime[1]), int(runtime[2])
@@ -248,6 +276,13 @@ def detail_text(problem: ImportProblem) -> str:
     language = _LANGUAGE_DETAIL.fullmatch(problem.detail)
     if language and problem.code is ProblemCode.LANGUAGE_MISMATCH:
         return f"Tags: {language[1]}, Katalog: {language[2]}"
+    chapters = _CHAPTER_DETAIL.fullmatch(problem.detail)
+    if chapters and problem.code is ProblemCode.CHAPTERS_NOT_USED:
+        audio = f"{chapters[2]} s" if chapters[2] else "unbekannt"
+        return f"Kapitel bis {chapters[1]} s, Ton {audio}"
+    words = _DETAILS.get(problem.detail)
+    if words:
+        return f"{problem.rel_path}: {words}" if problem.rel_path else words
     return problem.detail or problem.rel_path
 
 
@@ -479,7 +514,8 @@ async def stop_for_problems(
     """
     _set_result(job, plan=_stored_plan(plan))
     texts = "; ".join(problem_text(problem) for problem in blocking)
-    if any(problem.code in SOURCE_UNUSABLE for problem in blocking):
+    codes = {problem.code for problem in blocking}
+    if codes & SOURCE_UNUSABLE and not codes & SOURCE_OUT_OF_REACH:
         job.status = ImportStatus.FAILED
         job.error = texts
         job.finished_at = utcnow()

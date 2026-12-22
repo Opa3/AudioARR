@@ -75,7 +75,7 @@ async def test_the_test_asks_for_the_api_key_and_not_the_nzb_key(
 
     assert result.ok is False
     assert result.message is not None
-    assert "access denied" in result.message
+    assert "Zugriff verweigert" in result.message
     assert "Config → General" in result.message
     assert key not in result.message
 
@@ -164,9 +164,9 @@ async def test_add_follows_redirects_of_the_indexer(
 async def test_add_refuses_what_is_not_an_nzb(client: SabnzbdClient, fake: FakeSabnzbd) -> None:
     fake.nzbs[NZB_PATH] = b"<html>Login</html>"
 
-    with pytest.raises(IntegrationResponseError, match="did not deliver an NZB"):
+    with pytest.raises(IntegrationResponseError, match="keine NZB-Datei geliefert"):
         await client.add(_add())
-    with pytest.raises(IntegrationResponseError, match="unsupported kind of link"):
+    with pytest.raises(IntegrationResponseError, match="diese Art Link wird nicht unterstützt"):
         await client.add(_add("magnet:?xt=urn:btih:abc"))
 
     assert fake.added == []
@@ -448,3 +448,16 @@ async def test_health_hides_the_api_key(client: SabnzbdClient, fake: FakeSabnzbd
 def test_job_names_lose_path_characters() -> None:
     assert job_name("Autor / Titel: Teil 1? ") == "Autor Titel Teil 1"
     assert job_name("..") == ""
+
+
+async def test_find_answers_for_own_jobs_in_queue_and_history(
+    client: SabnzbdClient, fake: FakeSabnzbd
+) -> None:
+    fake.queue += [queue_slot(QUEUED, "Book One", cat="movies")]
+    fake.history += [history_slot(DONE, "Book Two", category="Books")]
+
+    found = await client.find([QUEUED, DONE, "SABnzbd_nzo_unknown01", "all"])
+
+    assert sorted(found) == sorted([QUEUED, DONE])
+    assert found[QUEUED].category == "movies"
+    assert found[DONE].progress == 1.0

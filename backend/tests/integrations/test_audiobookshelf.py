@@ -118,7 +118,7 @@ async def test_connection_test_rejects_token_without_admin_rights(
         result = await abs_target.test()
 
     assert result.ok is False
-    assert "admin" in result.message
+    assert "kein Admin" in result.message
     assert result.version == "2.30.0"
 
 
@@ -129,7 +129,7 @@ async def test_connection_test_rejects_deactivated_user(server: FakeAudiobookshe
         result = await abs_target.test()
 
     assert result.ok is False
-    assert "deactivated" in result.message
+    assert "deaktiviert" in result.message
 
 
 async def test_connection_test_with_wrong_token_fails_without_raising(
@@ -151,7 +151,7 @@ async def test_connection_test_when_server_is_down() -> None:
         result = await abs_target.test()
 
     assert result.ok is False
-    assert result.message == "Audiobookshelf: not reachable"
+    assert result.message == "Audiobookshelf: nicht erreichbar"
 
 
 async def test_unexpected_response_names_the_field_but_never_quotes_values(
@@ -165,7 +165,7 @@ async def test_unexpected_response_names_the_field_but_never_quotes_values(
         result = await abs_target.test()
 
     assert result.ok is False
-    assert result.message == "Audiobookshelf: unexpected response format (user)"
+    assert result.message == "Audiobookshelf: unerwartetes Antwortformat (user)"
 
 
 async def test_base_url_with_sub_path_is_kept(server: FakeAudiobookshelf) -> None:

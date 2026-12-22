@@ -50,9 +50,9 @@ async def test_wrong_key_and_stopped_filmarr() -> None:
             await client.get_json("/api/v1/board/feed")
 
     assert not wrong.ok
-    assert wrong.message == "Filmarr: access denied (HTTP 401)"
+    assert wrong.message == "Filmarr: Zugriff verweigert (HTTP 401)"
     assert not down.ok
-    assert down.message == "Filmarr: not reachable"
+    assert down.message == "Filmarr: nicht erreichbar"
 
 
 async def test_an_address_that_is_not_filmarr() -> None:
@@ -64,7 +64,7 @@ async def test_an_address_that_is_not_filmarr() -> None:
         result = await client.test()
 
     assert not result.ok
-    assert result.message == "Filmarr: the address answers, but not like Filmarr"
+    assert result.message == "Filmarr: die Adresse antwortet, aber nicht wie Filmarr"
 
 
 async def test_a_redirect_is_an_error_not_followed() -> None:
@@ -73,7 +73,7 @@ async def test_a_redirect_is_an_error_not_followed() -> None:
 
     settings = FilmarrSettings(url=FILMARR_URL, api_key=FILMARR_KEY)
     async with build_filmarr(settings, transport=httpx.MockTransport(login_page)) as client:
-        with pytest.raises(IntegrationResponseError, match="redirects"):
+        with pytest.raises(IntegrationResponseError, match="leitet weiter"):
             await client.get_json("/api/v1/system/status")
 
 

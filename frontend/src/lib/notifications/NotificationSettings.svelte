@@ -78,7 +78,11 @@
 
 	onMount(load);
 
-	async function run(action: () => Promise<void>): Promise<void> {
+	// The page is long on a phone: an answer shows next to the button that asked for it.
+	let place = $state<'top' | 'device' | 'summary' | 'save' | 'devices'>('top');
+
+	async function run(at: typeof place, action: () => Promise<void>): Promise<void> {
+		place = at;
 		busy = true;
 		problem = null;
 		notice = null;
@@ -92,7 +96,7 @@
 	}
 
 	const togglePush = () =>
-		run(async () => {
+		run('device', async () => {
 			if (!own) return;
 			if (subscribed) {
 				await disablePush();
@@ -105,7 +109,7 @@
 		});
 
 	const sendTest = () =>
-		run(async () => {
+		run('device', async () => {
 			const result = await testDevices();
 			if (result.sent === 0 && result.failed.length === 0) notice = t('personal.push.testNone');
 			else if (result.sent > 0) notice = t('personal.push.testSent');
@@ -114,7 +118,7 @@
 		});
 
 	const save = () =>
-		run(async () => {
+		run('save', async () => {
 			take(
 				await saveOwnNotifications({
 					events,
@@ -133,16 +137,17 @@
 		});
 
 	const sendSummary = () =>
-		run(async () => {
+		run('summary', async () => {
 			const result = await sendOwnSummary();
 			if (result.skipped === 'no_way') problem = t('summary.noWay');
 			else if (result.sent > 0) notice = t('summary.sent');
+			else if (result.failed.length === 0) notice = t('summary.nothing');
 			if (result.failed.length > 0) problem = result.failed.join(' · ');
 			take(await getOwnNotifications());
 		});
 
 	const remove = (id: number) =>
-		run(async () => {
+		run('devices', async () => {
 			await removeDevice(id);
 			subscribed = (await currentSubscription()) !== null && subscribed;
 			take(await getOwnNotifications());
@@ -173,15 +178,21 @@
 		'rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg disabled:opacity-50';
 </script>
 
-<div class="grid gap-4">
-	{#if problem}
-		<p class="rounded-md border border-danger px-3 py-2 text-sm text-danger" role="alert">
-			{problem}
-		</p>
+{#snippet feedback(at: typeof place)}
+	{#if place === at}
+		{#if problem}
+			<p class="rounded-md border border-danger px-3 py-2 text-sm text-danger" role="alert">
+				{problem}
+			</p>
+		{/if}
+		{#if notice}
+			<p class="text-sm text-ok" role="status">{notice}</p>
+		{/if}
 	{/if}
-	{#if notice}
-		<p class="text-sm text-ok" role="status">{notice}</p>
-	{/if}
+{/snippet}
+
+<div class="grid grid-cols-1 gap-4">
+	{@render feedback('top')}
 
 	<section class={box} aria-labelledby="push-device-title">
 		<header class="border-b border-border px-4 py-3">
@@ -208,6 +219,7 @@
 			{:else}
 				<p class="text-fg-muted">{t(pushSupportText[support])}</p>
 			{/if}
+			{@render feedback('device')}
 		</div>
 	</section>
 
@@ -322,6 +334,7 @@
 						</button>
 						<span class="text-fg-muted">{t('summary.sendNowHelp')}</span>
 					</div>
+					{@render feedback('summary')}
 				</fieldset>
 
 				<div class="grid max-w-60 gap-1">
@@ -336,8 +349,9 @@
 					</select>
 				</div>
 
-				<div>
+				<div class="flex flex-wrap items-center gap-3">
 					<button type="submit" class={primary} disabled={busy}>{t('personal.save')}</button>
+					{@render feedback('save')}
 				</div>
 			</div>
 		</form>
@@ -377,6 +391,7 @@
 					{/each}
 				</ul>
 			{/if}
+			<div class="px-4 empty:hidden">{@render feedback('devices')}</div>
 		</section>
 	{/if}
 </div>

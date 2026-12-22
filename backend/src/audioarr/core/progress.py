@@ -19,7 +19,7 @@ from enum import StrEnum
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from audioarr.core.downloads import ACTIVE_STAGES, COMPLETE_STAGES
+from audioarr.core.downloads import ACTIVE_STAGES, COMPLETE_STAGES, FOUND_WAITING
 from audioarr.core.library.links import book_links, series_link
 from audioarr.core.settings import AppSettings
 from audioarr.core.upgrades import UPGRADE_SEARCH_INTERVAL
@@ -49,6 +49,12 @@ class Hint(StrEnum):
     """No fitting release yet; searched again at ``next_search_at``."""
     STALLED = "stalled"
     """The download has not moved for a while."""
+    QUEUED = "queued"
+    """The download client has other downloads to do first."""
+    PAUSED = "paused"
+    """Somebody, or the download client itself, paused the download."""
+    WAITING_TURN = "waiting_turn"
+    """A release is found, the download starts later (daily limit, client away)."""
     ADMIN_CHECKING = "admin_checking"
     """Something needs a decision; an admin looks at it."""
     FAILED = "failed"
@@ -220,7 +226,10 @@ def _searching(wish: Wish, *, settings: AppSettings, now: datetime) -> RequestPr
             stage=Stage.SEARCHING, hint=Hint.WAITING_FOR_RELEASE, release_date=release_date
         )
     if wish.status is not WishStatus.NOT_FOUND:
-        return RequestProgress(stage=Stage.SEARCHING)
+        waiting = wish.status is WishStatus.PENDING and (wish.status_message or "").startswith(
+            FOUND_WAITING
+        )
+        return RequestProgress(stage=Stage.SEARCHING, hint=Hint.WAITING_TURN if waiting else None)
     interval = (
         UPGRADE_SEARCH_INTERVAL
         if wish.replaces_item_id is not None
@@ -236,14 +245,21 @@ def _downloading(download: Download | None, *, now: datetime) -> RequestProgress
     if download is None or download.stage not in ACTIVE_STAGES:
         return RequestProgress(stage=Stage.DOWNLOADING)
     since = download.progress_changed_at or download.created_at
-    stalled = download.stage in (DownloadStage.STALLED, DownloadStage.PAUSED) or (
+    hint: Hint | None = None
+    # Waiting in the queue or paused is no standstill, however long it takes.
+    if download.stage is DownloadStage.QUEUED:
+        hint = Hint.QUEUED
+    elif download.stage is DownloadStage.PAUSED:
+        hint = Hint.PAUSED
+    elif download.stage is DownloadStage.STALLED or (
         since is not None and now - since >= STALLED_AFTER
-    )
+    ):
+        hint = Hint.STALLED
     return RequestProgress(
         stage=Stage.DOWNLOADING,
-        hint=Hint.STALLED if stalled else None,
+        hint=hint,
         percent=_clamp(int(download.progress * 100)),
-        eta_seconds=None if stalled else download.eta_seconds,
+        eta_seconds=None if hint else download.eta_seconds,
     )
 
 

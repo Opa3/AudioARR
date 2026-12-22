@@ -1,3 +1,4 @@
+import errno
 import os
 from pathlib import Path
 from typing import Any
@@ -277,3 +278,21 @@ def test_probe_errors_carry_no_full_path(downloads: Path, probe: FakeProbe) -> N
     probe.set("01.mp3", FfprobeError("01.mp3: Invalid data found when processing input"))
     (problem,) = analyze(source, probe=probe).problems
     assert str(downloads) not in problem.detail
+
+
+def test_a_file_that_may_not_be_read_is_not_a_link(
+    downloads: Path, probe: FakeProbe, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = make_files(downloads / "book", {"01.mp3": MP3})
+    real_open = os.open
+
+    def denied(path: Any, *args: Any, **kwargs: Any) -> int:
+        if str(path).endswith("01.mp3"):
+            raise PermissionError(errno.EACCES, "Permission denied")
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", denied)
+
+    result = analyze(source, probe=probe)
+
+    assert codes(result.problems) == [ProblemCode.SOURCE_UNREADABLE]

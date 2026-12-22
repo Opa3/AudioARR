@@ -25,6 +25,9 @@ export const portalDe = {
 	'portal.hint.onTheWay': 'Wir melden uns, sobald du es hören kannst.',
 	'portal.hint.notFound': 'Wir suchen jeden Tag weiter, du musst nichts tun.',
 	'portal.hint.slow': 'Das dauert gerade etwas länger, du musst nichts tun.',
+	'portal.hint.queued': 'Der Download wartet in der Warteschlange, du musst nichts tun.',
+	'portal.hint.paused': 'Der Download ist gerade pausiert.',
+	'portal.hint.waitingTurn': 'Gefunden, der Download startet später. Du musst nichts tun.',
 	'portal.hint.adminChecking': 'Ein Admin schaut sich das an.',
 	'portal.hint.ready': 'Öffnet die App Audiobookshelf.',
 	/** On a request whose messages the person switched off: no "Wir melden uns". */

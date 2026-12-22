@@ -140,7 +140,8 @@ nicht. Bestätigbare Probleme kann der Nutzer mit `accept` freigeben, die andere
 | Code | Bedeutung | bestätigbar |
 | --- | --- | --- |
 | `forbidden_file`, `symlink`, `archive`, `incomplete_download` | siehe Analyse | nein |
-| `unreadable_audio`, `video_content`, `no_audio`, `source_missing` | Download nicht nutzbar | nein |
+| `unreadable_audio`, `video_content`, `no_audio` | Download nicht nutzbar | nein |
+| `source_missing`, `source_unreadable` | Download nicht am gemeldeten Ort oder keine Leserechte. Das Release wird **nicht** gesperrt, der Import wartet und lässt sich neu ausführen | nein |
 | `unknown_file_type`, `mixed_formats`, `nested_folders` | Download ungewöhnlich | ja |
 | `order_unclear`, `order_conflict`, `missing_parts` | Reihenfolge oder Vollständigkeit zweifelhaft | ja |
 | `title_missing`, `author_missing`, `language_missing`, `position_missing` | Katalog unvollständig | nein |
@@ -204,6 +205,10 @@ Ordner liegt.
 **Wiederholbar:** Findet ein zweiter Lauf den Buchordner mit genau den geplanten Audiodateien
 (gleicher Inode oder gleicher Inhalt), meldet er `already_present` und ändert nichts. Ein
 Ordner mit anderem Inhalt wird nie angefasst (`target_exists`).
+
+**Unterbrochen:** Bricht ein Neustart oder ein Update den Import mitten drin ab, läuft er nach
+dem Start noch einmal von vorn, auch wenn er schon beim Übertragen war. Gibt der Auftrag nach
+drei Versuchen auf, endet der Import als „fehlgeschlagen“ und lässt sich neu ausführen.
 
 **Rechte:** Neue Ordner bekommen `folder_mode`, neue Dateien `file_mode`. Verlinkte Dateien
 behalten ihre Rechte, denn ein Hardlink teilt sie mit der Datei im Download. Ist eine solche

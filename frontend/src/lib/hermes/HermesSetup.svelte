@@ -45,6 +45,7 @@
 	}
 
 	async function removeToken(): Promise<void> {
+		if (!window.confirm(t('hermes.token.deleteConfirm'))) return;
 		busy = true;
 		tokenError = '';
 		try {

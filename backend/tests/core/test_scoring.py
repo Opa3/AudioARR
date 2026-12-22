@@ -342,3 +342,53 @@ def test_without_a_wished_narrator_another_one_is_no_reason_to_reject() -> None:
 )
 def test_same_person(one: str, other: str, same: bool) -> None:
     assert same_person(one, other) is same
+
+
+def _wanted(title: str, series: str | None = None, position: str | None = None) -> WantedBook:
+    return WantedBook(
+        title=title,
+        authors=("Nora Feld",),
+        language=Language.DE,
+        series=series,
+        position=position,
+    )
+
+
+@pytest.mark.parametrize(
+    ("wanted", "name"),
+    [
+        (_wanted("Der Leuchtturm", "Der Leuchtturm", "1"), "Die Rache der Leuchtturm"),
+        (_wanted("Der Leuchtturm", "Der Leuchtturm", "1"), "Der Leuchtturm Trilogie"),
+        (_wanted("Nordlicht"), "Nordlicht Erwachen"),
+        (_wanted("Nordlicht"), "Nordlicht 2.0"),
+        (_wanted("Leise sterben"), "Das Kind in mir will leise sterben"),
+        (_wanted("Aschenfeuer", "Aschenfeuer", "1"), "Aschenfeuer - Der Auftrag des Ältesten"),
+    ],
+)
+def test_a_title_with_further_words_is_never_sure(wanted: WantedBook, name: str) -> None:
+    result = _score(f"{name} by Nora Feld [GER / M4B]", wanted)
+
+    assert result.accepted
+    assert not result.sure
+    assert result.confidence == 0.7
+    assert any(part.reason.startswith("Weitere Wörter im Titel:") for part in result.parts)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Nora Feld - Die Küstenchronik 01 - Der Leuchtturm [GER]",
+        "Die Küstenchronik - Der Leuchtturm - Roman - Hörbuch - 2021 by Nora Feld [GER]",
+        "Nora Feld - Der Leuchtturm. Psychothriller - gesprochen von Jan Holm [GER]",
+        "Der Leuchtturm: Eine Winternacht by Nora Feld [GER / M4B]",
+    ],
+)
+def test_series_tags_and_subtitle_do_not_count_as_further_words(name: str) -> None:
+    wanted = replace(
+        _wanted("Der Leuchtturm", "Die Küstenchronik", "1"),
+        other_titles=frozenset({"Eine Winternacht"}),
+    )
+
+    result = _score(name, wanted)
+
+    assert result.sure

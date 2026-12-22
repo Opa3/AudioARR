@@ -216,7 +216,7 @@ async def test_connection_test_names_missing_fields(client: httpx.AsyncClient) -
 
     assert result == {
         "ok": False,
-        "message": "Keycloak: issuer_url, client_id missing",
+        "message": "Keycloak: es fehlt issuer_url, client_id",
         "version": None,
     }
 

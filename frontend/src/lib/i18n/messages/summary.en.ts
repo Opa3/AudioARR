@@ -11,6 +11,7 @@ export const summaryEn = {
 	'summary.sendNow': 'Send one now',
 	'summary.sendNowHelp': 'To try it out, with what was saved last.',
 	'summary.sent': 'Weekly summary sent.',
+	'summary.nothing': 'Nothing was sent.',
 	'summary.noWay':
 		'There is no way to reach you right now: switch on push on a device or choose e-mail as the way.',
 	'summary.noChannel': 'No channel is switched on. Switch on e-mail, Matrix, ntfy or a webhook.',

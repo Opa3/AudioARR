@@ -125,7 +125,7 @@ async def test_json_switched_off_is_explained() -> None:
 
 async def test_with_a_key_a_403_may_also_be_the_proxy() -> None:
     async with client(answering(httpx.Response(403), []), api_key=KEY) as search:
-        with pytest.raises(IntegrationAuthError, match="proxy rejected the key"):
+        with pytest.raises(IntegrationAuthError, match="Proxy hat den Schlüssel abgelehnt"):
             await search.search("x")
 
 
@@ -142,7 +142,7 @@ async def test_the_limiter_is_named_on_429() -> None:
 @pytest.mark.parametrize("payload", [{"answers": []}, ["results"], {"results": "none"}])
 async def test_an_unexpected_answer_is_an_error(payload: object) -> None:
     async with client(answering(httpx.Response(200, json=payload), [])) as search:
-        with pytest.raises(IntegrationResponseError, match="unexpected answer"):
+        with pytest.raises(IntegrationResponseError, match="unerwartete Antwort"):
             await search.search("x")
 
 
@@ -153,9 +153,9 @@ async def test_connection_test_counts_results_and_warns_without_any() -> None:
         empty = await search.test()
 
     assert found.ok is True
-    assert "2 results" in found.message
+    assert "2 Treffer" in found.message
     assert empty.ok is True
-    assert "no results" in empty.message
+    assert "findet nichts" in empty.message
 
 
 async def test_unreachable_server() -> None:
@@ -163,7 +163,7 @@ async def test_unreachable_server() -> None:
         raise httpx.ConnectError("refused", request=request)
 
     async with client(refuse) as search:
-        with pytest.raises(IntegrationUnavailableError, match="not reachable"):
+        with pytest.raises(IntegrationUnavailableError, match="nicht erreichbar"):
             await search.search("x")
 
 
@@ -185,8 +185,8 @@ async def test_a_test_without_results_names_the_engines_that_did_not_answer() ->
 
     assert result.ok is True
     assert result.message == (
-        "SearXNG: reachable, JSON enabled, but no results for a test search (engines not "
-        "answering: brave (HTTP connection error), duckduckgo (Suspended: CAPTCHA), google, a, "
+        "SearXNG: erreichbar, JSON an, aber die Testsuche findet nichts (keine Antwort von: "
+        "brave (HTTP connection error), duckduckgo (Suspended: CAPTCHA), google, a, "
         "b (timeout) and 2 more)"
     )
 
@@ -199,7 +199,7 @@ async def test_ping_asks_no_engine_and_reads_400_as_json_switched_on() -> None:
         result = await search.ping()
 
     assert result.ok is True
-    assert result.message == "SearXNG: reachable, JSON enabled"
+    assert result.message == "SearXNG: erreichbar, JSON an"
     assert seen[0].url.path == "/search"
     assert "q" not in seen[0].url.params
     assert seen[0].url.params["format"] == "json"
@@ -210,8 +210,8 @@ async def test_ping_asks_no_engine_and_reads_400_as_json_switched_on() -> None:
     [
         (httpx.Response(403, text="Forbidden"), "search.formats"),
         (httpx.Response(429), "server.limiter"),
-        (httpx.Response(502), "server error (HTTP 502)"),
-        (httpx.Response(404), "unexpected HTTP 404"),
+        (httpx.Response(502), "Serverfehler (HTTP 502)"),
+        (httpx.Response(404), "unerwarteter Status HTTP 404"),
     ],
 )
 async def test_ping_explains_what_is_wrong(response: httpx.Response, message: str) -> None:
@@ -230,7 +230,7 @@ async def test_ping_unreachable() -> None:
         result = await search.ping()
 
     assert result.ok is False
-    assert result.message == "SearXNG: not reachable"
+    assert result.message == "SearXNG: nicht erreichbar"
 
 
 def test_the_default_address_is_the_service_of_the_example_compose() -> None:

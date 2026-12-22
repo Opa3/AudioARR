@@ -257,7 +257,9 @@ async def register(
             customer_name=_text((success.get("extensions") or {}).get("customer_info"), "name"),
         )
     except (KeyError, TypeError):
-        raise IntegrationResponseError("Audible: registration answer is incomplete") from None
+        raise IntegrationResponseError(
+            "Audible: die Antwort zur Anmeldung ist unvollständig"
+        ) from None
     device.register_secrets()
     return device
 
@@ -293,7 +295,7 @@ async def deregister(
         )
         access = token.get("access_token") if isinstance(token, Mapping) else None
         if not access:
-            raise IntegrationResponseError("Audible: no access token to deregister with")
+            raise IntegrationResponseError("Audible: kein Zugriffstoken zum Abmelden")
         register_secret(str(access))
         await request(
             client,
@@ -316,7 +318,7 @@ def sign(
     data = f"{method}\n{path}\n{stamp}\n{body.decode('utf-8')}\n{device.adp_token}"
     key = serialization.load_pem_private_key(device.private_key.encode(), password=None)
     if not isinstance(key, rsa.RSAPrivateKey):
-        raise IntegrationResponseError("Audible: the device key is no RSA key")
+        raise IntegrationResponseError("Audible: der Geräteschlüssel ist kein RSA-Schlüssel")
     signature = key.sign(data.encode(), padding.PKCS1v15(), hashes.SHA256())
     return {
         "x-adp-token": device.adp_token,

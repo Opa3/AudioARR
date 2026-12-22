@@ -7,6 +7,7 @@ audio file. Everything that speaks against an automatic import ends up in ``prob
 It blocks on disk and on ffprobe. Call it through ``asyncio.to_thread`` from async code.
 """
 
+import errno
 import os
 import stat
 from functools import partial
@@ -47,9 +48,19 @@ _REJECTED = {
 
 
 class _Entry:
-    __slots__ = ("header", "kind", "path", "rel_path", "size")
+    __slots__ = ("header", "kind", "path", "rel_path", "size", "unreadable")
 
-    def __init__(self, path: Path, rel_path: str, kind: FileKind, size: int, header: bytes):
+    def __init__(
+        self,
+        path: Path,
+        rel_path: str,
+        kind: FileKind,
+        size: int,
+        header: bytes,
+        *,
+        unreadable: bool = False,
+    ):
+        self.unreadable = unreadable
         self.path = path
         self.rel_path = rel_path
         self.kind = kind
@@ -71,8 +82,11 @@ def analyze(
 
     try:
         info = source.lstat()
-    except OSError:
-        return _empty(source, ProblemCode.SOURCE_MISSING, problems)
+    except (FileNotFoundError, NotADirectoryError):
+        return _empty(source, ProblemCode.SOURCE_MISSING, problems, detail=str(source))
+    except OSError as exc:
+        detail = exc.strerror or str(source)
+        return _empty(source, ProblemCode.SOURCE_UNREADABLE, problems, detail=detail)
     if stat.S_ISLNK(info.st_mode):
         return _empty(source, ProblemCode.SYMLINK, problems)
 
@@ -84,6 +98,12 @@ def analyze(
     else:
         return _empty(source, ProblemCode.FORBIDDEN_FILE, problems)
 
+    for entry in entries:
+        if entry.unreadable:
+            problems.append(
+                ImportProblem(code=ProblemCode.SOURCE_UNREADABLE, rel_path=entry.rel_path)
+            )
+    entries = [entry for entry in entries if not entry.unreadable]
     audio_entries = [entry for entry in entries if entry.kind is FileKind.AUDIO]
     if audio_entries and probe is None:
         probe = partial(run_ffprobe, executable=find_ffprobe(ffprobe))
@@ -114,7 +134,10 @@ def analyze(
 
     warnings: list[ImportProblem] = []
     audio_files = _probe_all(audio_entries, probe, problems)
-    if not audio_entries:
+    # With files or folders nobody could look into, "no audio" would say nothing.
+    if not audio_entries and not any(
+        found.code is ProblemCode.SOURCE_UNREADABLE for found in problems
+    ):
         problems.append(ImportProblem(code=ProblemCode.NO_AUDIO))
 
     ordered = order_audio_files(
@@ -150,8 +173,10 @@ def analyze(
     )
 
 
-def _empty(source: Path, code: ProblemCode, problems: list[ImportProblem]) -> SourceAnalysis:
-    problems.append(ImportProblem(code=code))
+def _empty(
+    source: Path, code: ProblemCode, problems: list[ImportProblem], *, detail: str = ""
+) -> SourceAnalysis:
+    problems.append(ImportProblem(code=code, detail=detail))
     return SourceAnalysis(
         source=source,
         is_single_file=False,
@@ -172,18 +197,22 @@ def _walk(
         with os.scandir(directory) as iterator:
             children = sorted(iterator, key=lambda item: natural_key(item.name))
     except OSError as exc:
-        problems.append(
-            ImportProblem(
-                code=ProblemCode.SOURCE_MISSING, rel_path=rel_dir, detail=exc.strerror or ""
-            )
+        code = (
+            ProblemCode.SOURCE_MISSING
+            if isinstance(exc, FileNotFoundError)
+            else ProblemCode.SOURCE_UNREADABLE
         )
+        problems.append(ImportProblem(code=code, rel_path=rel_dir, detail=exc.strerror or ""))
         return
 
     for child in children:
         rel_path = f"{rel_dir}/{child.name}" if rel_dir else child.name
         try:
             info = child.stat(follow_symlinks=False)
+        except FileNotFoundError:
+            continue
         except OSError:
+            problems.append(ImportProblem(code=ProblemCode.SOURCE_UNREADABLE, rel_path=rel_path))
             continue
         if stat.S_ISLNK(info.st_mode):
             # Links are never followed: they could point anywhere, also into the library.
@@ -208,8 +237,11 @@ def _read_entry(path: Path, rel_path: str, info: os.stat_result) -> _Entry:
         try:
             # O_NOFOLLOW: if the file was swapped for a link since the listing, refuse it.
             fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
-        except OSError:
-            return _Entry(path, rel_path, FileKind.SYMLINK, info.st_size, b"")
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                return _Entry(path, rel_path, FileKind.SYMLINK, info.st_size, b"")
+            kind = classify(name, b"")
+            return _Entry(path, rel_path, kind, info.st_size, b"", unreadable=True)
         try:
             header = os.read(fd, HEADER_BYTES)
         except OSError:

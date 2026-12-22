@@ -163,10 +163,50 @@ export const eventLabel: Partial<Record<string, MessageKey>> = {
 	'mam.hit_and_run': 'history.event.mamHitAndRun',
 	'mam.session_invalid': 'history.event.mamSessionInvalid',
 	'chapters.repaired': 'history.event.chaptersRepaired',
-	'chapters.restored': 'history.event.chaptersRestored'
+	'chapters.restored': 'history.event.chaptersRestored',
+	'author.monitored': 'history.event.authorMonitored',
+	'author.unmonitored': 'history.event.authorUnmonitored',
+	'series.monitored': 'history.event.seriesMonitored',
+	'series.unmonitored': 'history.event.seriesUnmonitored',
+	'series.position_changed': 'history.event.seriesPositionChanged',
+	'series.positions_filled': 'history.event.seriesPositionsFilled',
+	'book.edited': 'history.event.bookEdited',
+	'download_client.unreachable': 'history.event.clientUnreachable',
+	'download_client.reachable': 'history.event.clientReachable',
+	'download_client.disconnected': 'history.event.clientDisconnected',
+	'download_client.connected': 'history.event.clientConnected',
+	'import.replaced': 'history.event.importReplaced',
+	'library.moved': 'history.event.libraryMoved',
+	'list.failed': 'history.event.listFailed',
+	'm4b.started': 'history.event.m4bStarted',
+	'm4b.review': 'history.event.m4bReview',
+	'm4b.fallback': 'history.event.m4bFallback',
+	'm4b.seed_changed': 'history.event.m4bSeedChanged',
+	'm4b.completed': 'history.event.m4bCompleted',
+	'm4b.failed': 'history.event.m4bFailed',
+	'm4b.cancelled': 'history.event.m4bCancelled',
+	'system.backup': 'history.event.systemBackup',
+	'system.backup_uploaded': 'history.event.systemBackupUploaded',
+	'system.package': 'history.event.systemPackage',
+	'system.restart': 'history.event.systemRestart',
+	'system.restore_planned': 'history.event.systemRestorePlanned',
+	'system.restored': 'history.event.systemRestored',
+	'system.restore_failed': 'history.event.systemRestoreFailed',
+	'user.abs_linked': 'history.event.userAbsLinked',
+	'user.abs_limited': 'history.event.userAbsLimited',
+	'user.abs_freed': 'history.event.userAbsFreed',
+	'watchlist.released': 'history.event.watchlistReleased',
+	'wish.asked': 'history.event.wishAsked',
+	'wish.answered': 'history.event.wishAnswered',
+	'wish.answer_undone': 'history.event.wishAnswerUndone',
+	'wish.question_changed': 'history.event.wishQuestionChanged',
+	'wish.question_reminded': 'history.event.wishQuestionReminded',
+	'wish.question_withdrawn': 'history.event.wishQuestionWithdrawn',
+	'wish.restored': 'history.event.wishRestored',
+	'wish.settled': 'history.event.wishSettled'
 };
 
-/** Events of the MyAnonamouse protection (docs/mam.md) that the suffix rules below miss. */
+/** Events that the suffix rules below miss, most of them of the MyAnonamouse protection. */
 const SEED_EVENT_TONE: Partial<Record<string, Tone>> = {
 	'download.seed_satisfied': 'ok',
 	'download.seed_safe': 'ok',
@@ -176,7 +216,16 @@ const SEED_EVENT_TONE: Partial<Record<string, Tone>> = {
 	'seeding.offline': 'warn',
 	'mam.unsatisfied_limit': 'warn',
 	'mam.ratio_low': 'warn',
-	'mam.bonus_cap': 'warn'
+	'mam.bonus_cap': 'warn',
+	'download_client.unreachable': 'warn',
+	'download_client.disconnected': 'warn',
+	'download_client.reachable': 'ok',
+	'download_client.connected': 'ok',
+	'm4b.fallback': 'warn',
+	'm4b.seed_changed': 'danger',
+	'system.restored': 'ok',
+	'system.restore_failed': 'danger',
+	'wish.settled': 'ok'
 };
 
 export function eventTone(eventType: string): Tone {

@@ -5,6 +5,12 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+### Neu
+
+- **Wie groß die Hörbücher sind.** Die Karte „Speicher“ der Übersicht zeigt neben dem belegten
+  Platz, wie viele GB die Hörbücher haben und wie viel Prozent der Festplatte das sind. Dasselbe
+  steht auf der Seite „Statistik“ bei „Größe der Hörbücher“.
+
 ### Geändert
 
 - **Öffentliches Repository.** Der Update-Hinweis braucht kein GitHub-Token mehr (es bleibt
@@ -20,12 +26,6 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
   Der Aufruf `POST /api/v1/library/duplicates/resolve` nimmt dafür `keep_item_ids` (Liste) statt
   `keep_item_id` ([docs/bibliothek.md](docs/bibliothek.md#doppelte-hörbücher)).
 
-### Neu
-
-- **Wie groß die Hörbücher sind.** Die Karte „Speicher“ der Übersicht zeigt neben dem belegten
-  Platz, wie viele GB die Hörbücher haben und wie viel Prozent der Festplatte das sind. Dasselbe
-  steht auf der Seite „Statistik“ bei „Größe der Hörbücher“.
-
 ### Behoben
 
 - **„Erscheint am 01.01.2200“.** Bände, die ein Verlag erst plant, führt Audible als Platzhalter
@@ -33,6 +33,20 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
   „Demnächst“, „Mehr von …“ und „Weiter in der Serie“; überall sonst steht „Noch kein Termin“.
   Erscheint der Band, übernimmt das Buch Tag und Titel der echten Ausgabe, und eine wartende
   Anfrage wird dann gesucht. Bisher hätte sie bis 2200 gewartet.
+- **Suche.** Ein Treffer mit Wörtern, die weder Buch noch Reihe, Autor, Sprecher oder die
+  üblichen Zusätze erklären (Fortsetzung, Parodie), gilt nicht mehr als sicher; ein Mensch
+  entscheidet.
+- **Import.** Ein Neustart mitten im Import lässt ihn nicht mehr für immer hängen. Ein falscher
+  Pfad oder fehlende Rechte sperren das Release nicht mehr, sondern halten den Import an.
+- **Downloads.** Ein fertiger Download ohne Import hält seinen Wunsch nicht mehr fest. Ein
+  Download, der in eine andere Kategorie verschoben wurde, wird weiter verfolgt statt nach zehn
+  Minuten gesperrt. Ein wartender oder pausierter Download sagt, worauf er wartet.
+- **Oberfläche.** „Jetzt suchen“ wirkt auf der offenen Wunschseite. Alle Einträge im Verlauf
+  haben Namen. Die Verwaltungsseiten passen auf ein Telefon, Rückmeldungen stehen neben dem
+  Knopf. Meldungen der Dienste und Verbindungstests sind deutsch. Das Löschen von API-Schlüssel
+  und Hermes-Token fragt nach.
+- **Einrichtung prüfen** erkennt zwei Einhängepunkte derselben Platte, über die keine Hardlinks
+  gehen.
 
 ## 0.14.0 – 2026-12-16
 

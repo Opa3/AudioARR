@@ -2,11 +2,13 @@
 
 from datetime import timedelta
 
+import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from audioarr.core.catalog import add_edition, add_series
+from audioarr.core.downloads import FOUND_WAITING
 from audioarr.core.library.links import author_link, series_link, web_base
 from audioarr.core.progress import (
     Hint,
@@ -364,3 +366,37 @@ async def test_no_series_link_before_a_scan(session: AsyncSession) -> None:
     assert series is not None
 
     assert await series_link(session, ABS, series) is None
+
+
+@pytest.mark.parametrize(
+    ("stage", "hint"),
+    [(DownloadStage.QUEUED, Hint.QUEUED), (DownloadStage.PAUSED, Hint.PAUSED)],
+)
+async def test_waiting_in_the_queue_or_paused_is_no_standstill(
+    session: AsyncSession, stage: DownloadStage, hint: Hint
+) -> None:
+    wish = await _wish(session, WishStatus.DOWNLOADING)
+    session.add(
+        Download(
+            wish_id=wish.id,
+            name="x",
+            stage=stage,
+            progress=0.0,
+            progress_changed_at=NOW - timedelta(days=1),
+        )
+    )
+    await session.flush()
+
+    progress = await _progress(session, wish)
+
+    assert (progress.stage, progress.hint) == (Stage.DOWNLOADING, hint)
+
+
+async def test_a_found_release_that_has_to_wait_says_so(session: AsyncSession) -> None:
+    wish = await _wish(
+        session, WishStatus.PENDING, status_message=f"{FOUND_WAITING}Tagesgrenze erreicht"
+    )
+
+    progress = await _progress(session, wish)
+
+    assert (progress.stage, progress.hint) == (Stage.SEARCHING, Hint.WAITING_TURN)

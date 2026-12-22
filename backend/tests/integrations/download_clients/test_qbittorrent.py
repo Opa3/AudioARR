@@ -133,7 +133,7 @@ async def test_wrong_api_key_fails_with_a_hint(fake: FakeQBittorrent) -> None:
         result = await wrong.test()
 
     assert not result.ok
-    assert "access denied" in result.message
+    assert "Zugriff verweigert" in result.message
     assert "5.2.0" in result.message
     assert "qbt_wrong" not in result.message
 
@@ -185,7 +185,7 @@ async def test_unreachable_server_fails_the_connection_test() -> None:
             await unreachable.list(category=CATEGORY)
 
     assert not result.ok
-    assert result.message == "qBittorrent: not reachable"
+    assert result.message == "qBittorrent: nicht erreichbar"
 
 
 async def test_another_web_service_is_not_mistaken_for_qbittorrent() -> None:
@@ -548,7 +548,7 @@ async def test_add_gives_up_on_a_redirect_loop(
 ) -> None:
     fake.sources[TORRENT_PATH] = httpx.Response(302, headers={"location": TORRENT_PATH})
 
-    with pytest.raises(IntegrationResponseError, match="redirects"):
+    with pytest.raises(IntegrationResponseError, match="Weiterleitungen"):
         await client.add(AddDownload(source=TORRENT_URL, category=CATEGORY))
 
     assert not fake.calls_to("/api/v2/torrents/add")
@@ -587,7 +587,7 @@ async def test_add_does_not_take_over_a_foreign_download(
     async with QBittorrentClient(
         QBITTORRENT_URL, username=fake.username, password=fake.password, transport=fake.transport
     ) as qbittorrent_client:
-        with pytest.raises(IntegrationResponseError, match="outside of the category"):
+        with pytest.raises(IntegrationResponseError, match="außerhalb der Kategorie"):
             await qbittorrent_client.add(AddDownload(source=TORRENT_URL, category=CATEGORY))
         assert await qbittorrent_client.get(info_hash, category=CATEGORY) is None
 
@@ -649,8 +649,8 @@ def test_state_mapping(state: str, expected: DownloadState) -> None:
 @pytest.mark.parametrize(
     ("state", "message"),
     [
-        ("error", "reports an error"),
-        ("missingFiles", "missing"),
+        ("error", "steht in qBittorrent"),
+        ("missingFiles", "fehlen im Download-Ordner"),
         ("stateOfTheFuture", "stateOfTheFuture"),
     ],
 )
@@ -803,3 +803,11 @@ async def test_resume_starts_a_stopped_download(fake: FakeQBittorrent, legacy: b
     torrent = fake.torrent(STOPPED)
     assert torrent is not None
     assert torrent["state"] == "uploading"
+
+
+async def test_find_answers_for_own_downloads_in_any_category(client: QBittorrentClient) -> None:
+    found = await client.find([DOWNLOADING, FOREIGN, "6" * 40, "all"])
+
+    assert sorted(found) == sorted([DOWNLOADING, FOREIGN])
+    assert found[DOWNLOADING].category == CATEGORY
+    assert found[FOREIGN].category == "tv"

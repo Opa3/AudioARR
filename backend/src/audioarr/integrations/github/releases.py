@@ -86,13 +86,13 @@ class GithubReleases:
         )
         if response.is_redirect:
             raise IntegrationResponseError(
-                f"{SYSTEM}: the repository moved (HTTP {response.status_code})",
+                f"{SYSTEM}: das Repository ist umgezogen (HTTP {response.status_code})",
                 status_code=response.status_code,
             )
         try:
             body = response.json()
         except ValueError as exc:
-            raise IntegrationResponseError(f"{SYSTEM}: response is not valid JSON") from exc
+            raise IntegrationResponseError(f"{SYSTEM}: die Antwort ist kein gültiges JSON") from exc
         if not isinstance(body, list):
             raise IntegrationResponseError(f"{SYSTEM}: the answer is not a list of releases")
         return [entry for entry in body if isinstance(entry, dict)]

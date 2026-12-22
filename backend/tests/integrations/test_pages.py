@@ -116,7 +116,7 @@ async def test_addresses_outside_the_public_web_are_refused(url: str, reason: st
 
 async def test_unknown_host_is_unavailable() -> None:
     async with reader(recording(html(), [])) as fetcher:
-        with pytest.raises(IntegrationUnavailableError, match="host name not found"):
+        with pytest.raises(IntegrationUnavailableError, match="Rechnername nicht gefunden"):
             await fetcher.fetch("https://gibtsnicht.test/")
 
 
@@ -141,7 +141,7 @@ async def test_endless_redirects_stop() -> None:
         return httpx.Response(302, headers={"Location": "/wieder"})
 
     async with reader(handle) as fetcher:
-        with pytest.raises(IntegrationResponseError, match="more than 3 redirects"):
+        with pytest.raises(IntegrationResponseError, match="mehr als 3 Weiterleitungen"):
             await fetcher.fetch("https://buch.test/")
 
 
@@ -160,7 +160,7 @@ async def test_error_statuses() -> None:
     async with reader(handle) as fetcher:
         with pytest.raises(IntegrationResponseError, match="HTTP 404"):
             await fetcher.fetch("https://buch.test/404")
-        with pytest.raises(IntegrationUnavailableError, match="server error"):
+        with pytest.raises(IntegrationUnavailableError, match="Serverfehler"):
             await fetcher.fetch("https://buch.test/503")
 
 

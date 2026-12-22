@@ -5,7 +5,7 @@
 	import { formatDateTime, formatRelative } from '#lib/format.ts';
 	import { hasMessage, i18n, t } from '#lib/i18n/index.svelte.ts';
 	import StatusBadge from '#lib/wishes/StatusBadge.svelte';
-	import { importStatusLabel, importStatusTone, problemText, stepText } from './labels';
+	import { detailText, importStatusLabel, importStatusTone, problemText, stepText } from './labels';
 
 	let {
 		job,
@@ -47,10 +47,6 @@
 	function codeText(code: string): string {
 		const key = `import.problem.${code}`;
 		return hasMessage(key) ? t(key) : code;
-	}
-
-	function where(entry: ImportProblem): string {
-		return entry.detail || entry.rel_path;
 	}
 
 	async function run(): Promise<void> {
@@ -126,8 +122,8 @@
 							/>
 							<span class="grid gap-0.5">
 								<span>{codeText(group.code)}</span>
-								{#each group.problems.filter(where) as entry, index (index)}
-									<span class="text-xs break-all text-fg-muted">{where(entry)}</span>
+								{#each group.problems.filter(detailText) as entry, index (index)}
+									<span class="text-xs break-all text-fg-muted">{detailText(entry)}</span>
 								{/each}
 							</span>
 						</label>

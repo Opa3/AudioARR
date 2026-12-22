@@ -1245,7 +1245,7 @@ Link nach Audiobookshelf ([Ein Hörbuch](#ein-hörbuch)).
 | Wort | Punkt | Wann |
 | --- | --- | --- |
 | Wartet auf Freigabe | blau | Ein Admin muss die Anfrage noch freigeben. |
-| Wird besorgt | blau | AudioARR sucht, lädt, importiert oder wandelt um. Muss ein Admin eingreifen oder schlug etwas fehl, steht dabei „Ein Admin schaut sich das an.“ |
+| Wird besorgt | blau | AudioARR sucht, lädt, importiert oder wandelt um. Muss ein Admin eingreifen oder schlug etwas fehl, steht dabei „Ein Admin schaut sich das an.“ Wartet der Download, steht dabei, worauf: „wartet in der Warteschlange“, „ist pausiert“ oder „Gefunden, der Download startet später“ (Tagesgrenze, Seed-Schutz, Download-Programm nicht erreichbar). |
 | Noch nicht gefunden | blau | Nichts Passendes gefunden, dazu „Wir suchen jeden Tag weiter, du musst nichts tun.“ Auch eine Serie, deren offene Bände alle nichts gefunden haben. |
 | Erscheint am … | blau | Ein angekündigtes Buch wartet auf seinen Tag; die Anfrage sucht ab dann. |
 | Bereit zum Hören | grün | In der Bibliothek, mit „Jetzt hören“ (öffnet Audiobookshelf). Auch während Audiobookshelf noch eine M4B daraus macht; „Jetzt hören“ kommt dann, sobald die Bibliothek das Buch verlinkt. |

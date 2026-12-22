@@ -254,7 +254,7 @@ async def test_mail_login_refused_is_an_auth_error(fake_smtp: type[FakeSmtp]) ->
     mailer = SmtpMailer(
         "mail.lan", 465, security="tls", sender="a@example.org", username="u", password="pw"
     )
-    with pytest.raises(IntegrationAuthError, match="refused the login"):
+    with pytest.raises(IntegrationAuthError, match="Anmeldung abgelehnt"):
         await mailer.send_mail(["b@example.org"], "s", "b")
     result = await mailer.test()
     assert not result.ok
@@ -266,7 +266,7 @@ async def test_unreachable_mail_server(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(smtplib, "SMTP", refuse)
     mailer = SmtpMailer("mail.lan", 587, security="starttls", sender="a@example.org")
-    with pytest.raises(IntegrationUnavailableError, match="not reachable"):
+    with pytest.raises(IntegrationUnavailableError, match="nicht erreichbar"):
         await mailer.send_mail(["b@example.org"], "s", "b")
 
 

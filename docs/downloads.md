@@ -51,8 +51,9 @@ eingestellt.
 | Sicherer Treffer, automatisches Laden aus | `not_found` | „Passendes Release gefunden, automatisches Laden ist aus“ |
 | Nur die Ausgabe in der [Ausweichsprache](wuensche.md#ausweichsprache) hat einen sicheren Treffer, automatisches Laden aus | `not_found` | „Passendes Release der englischen Ausgabe „Dune“ gefunden, automatisches Laden ist aus“ |
 | Die KI schlägt eine Ausgabe zum Ausweichen vor | `not_found` | „Kein passendes Release gefunden, es wird später erneut gesucht. Vorschlag: auf die englische Ausgabe „The Martian“ ausweichen.“ |
-| Tagesgrenze erreicht | `not_found` | „Passendes Release gefunden, Download nicht möglich: Tagesgrenze …“ |
+| Tagesgrenze erreicht, Seed-Schutz oder Download-Programm nicht erreichbar | `pending` | „Gefunden, wartet: Tagesgrenze …“; wer kein Admin ist, liest „Gefunden, der Download startet später“ |
 | Lädt | `downloading` | „Lädt (40 %): …“, nach `stalled_hours` ohne Fortschritt „Hängt bei 40 % seit über 24 Stunden“ |
+| In der Warteschlange oder pausiert | `downloading` | „Wartet in der Warteschlange (0 %): …“ oder „Pausiert (40 %): …“ |
 | Hing über `heal_after_hours` (nur mit „Hängende Downloads selbst ersetzen“) | `not_found` | „Der Download hing über 48 Stunden bei 40 %. Das Release ist gesperrt, es wird erneut gesucht.“ ([Abschnitt](#hängende-downloads-selbst-ersetzen)) |
 | qBittorrent ohne Netz (VPN getrennt) | `downloading` | „Wartet: qBittorrent hat keine Verbindung (VPN getrennt?). Stand 40 %: …“ |
 | qBittorrent über 5 Minuten nicht erreichbar | `downloading` | „Wartet: qBittorrent ist seit 12 Minuten nicht erreichbar. Letzter Stand 40 %: …“ |
@@ -72,7 +73,7 @@ eingestellt.
   Eine Auswahl von Hand zählt nicht und darf auch abgelehnte Treffer nehmen.
 - Vor jedem Download von MyAnonamouse prüft `MamGuard` die Grenze unbefriedigter Torrents und
   die Ratio und setzt, wo eingestellt, einen Freeleech-Wedge ein ([mam.md](mam.md)). Ein
-  automatischer Download, der warten muss, lässt den Wunsch offen („Wartet: …“).
+  automatischer Download, der warten muss, lässt den Wunsch offen („Gefunden, wartet: …“).
 - AudioARR legt die Kategorie an (mit `save_path`, wenn gesetzt), fügt den Download mit dem
   Tag `audioarr` hinzu und gibt die Seed-Grenzen an qBittorrent weiter.
 - Frühere Downloads desselben Wunschs mit Fehler werden dabei samt Dateien entfernt und ihr
@@ -122,6 +123,7 @@ AudioARR sieht nur seine eigene Kategorie und nur Downloads, die es selbst gesta
 | Download verschwunden, bevor er fertig war | Nach 10 Minuten ohne den Download (`MISSING_GRACE`): Release gesperrt („Gesperrt nach einem Fehlversuch“), Wunsch `not_found`, neue Suche |
 | Download verschwunden, nachdem er fertig war | Nur als `missing` vermerkt; der Import hat die Dateien schon oder bekommt sie aus dem Ordner |
 | Wunsch abgebrochen, Download nicht fertig | Download samt Dateien entfernt |
+| Download liegt in einer anderen Kategorie (Einstellung geändert oder von Hand verschoben) | Er wird dort weiterverfolgt und importiert, gilt also nicht als verschwunden. Entfernt wird er von dort nie |
 
 ## Fehlerfälle (AP-054)
 

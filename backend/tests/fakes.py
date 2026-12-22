@@ -454,6 +454,14 @@ class FakeDownloadClient:
             if client_id in self.downloads
         }
 
+    async def find(self, client_ids: Sequence[str]) -> dict[str, DownloadStatus]:
+        self._reachable()
+        return {
+            client_id: self.downloads[client_id]
+            for client_id in client_ids
+            if client_id in self.downloads
+        }
+
     async def add(self, download: AddDownload) -> str:
         self._reachable()
         self.added.append(download)

@@ -201,6 +201,12 @@ class GrabLimitReachedError(GrabError):
     pass
 
 
+FOUND_WAITING = "Gefunden, wartet: "
+"""How a wish begins to say that a release is there but its download cannot start yet (daily
+limit, seed protection, client down). People without admin rights get the hint
+``waiting_turn`` from it (core/progress.py)."""
+
+
 async def grabs_today(session: AsyncSession, now: datetime) -> int:
     """Automatic downloads in the last 24 hours."""
     count = await session.scalar(
@@ -209,6 +215,51 @@ async def grabs_today(session: AsyncSession, now: datetime) -> int:
         .where(Download.automatic.is_(True), Download.created_at >= now - timedelta(days=1))
     )
     return count or 0
+
+
+_ENDED_WITHOUT_SUCCESS = frozenset({ImportStatus.FAILED, ImportStatus.CANCELLED})
+
+
+async def let_go_of_dead_downloads(
+    session: AsyncSession, wish: Wish, *, keep_release: int | None = None
+) -> None:
+    """Detach finished downloads of the wish whose imports all ended without success.
+
+    Nothing comes of them any more, and while one counts as the wish's download, no search
+    takes anything else. Its release is blocked, so that the next search does not pick it
+    again. The files stay in the client; the download poll removes them like those of any
+    download without a wish.
+    """
+    finished = await session.scalars(
+        select(Download).where(
+            Download.wish_id == wish.id,
+            Download.stage.in_(COMPLETE_STAGES),
+            Download.removed_at.is_(None),
+        )
+    )
+    for download in list(finished):
+        if download.release_id is not None and download.release_id == keep_release:
+            continue
+        statuses = set(
+            await session.scalars(
+                select(ImportJob.status).where(
+                    ImportJob.download_id == download.id, ImportJob.wish_id == wish.id
+                )
+            )
+        )
+        if not statuses or statuses - _ENDED_WITHOUT_SUCCESS:
+            continue
+        download.wish_id = None
+        await block_download(session, download, "Aus dem Download wurde kein Import")
+        record(
+            session,
+            "download.replaced",
+            f"Fertiger Download ohne Import vom Wunsch gelöst: {download.name}",
+            wish_id=wish.id,
+            book_id=wish.book_id,
+            download_id=download.id,
+        )
+    await session.flush()
 
 
 async def active_download(session: AsyncSession, wish_id: int) -> Download | None:
@@ -268,6 +319,7 @@ async def grab(
         raise GrabError("Nur Wünsche für einzelne Bücher werden geladen")
     if release.wish_id != wish.id:
         raise GrabError("Das Release gehört zu einem anderen Wunsch")
+    await let_go_of_dead_downloads(session, wish, keep_release=release.id)
     running = await active_download(session, wish.id)
     replaced: Download | None = None
     if running is not None:
@@ -576,11 +628,19 @@ async def poll_downloads(
     if not downloads:
         return result
     statuses = {status.client_id: status for status in await client.list(category=category)}
+    # Not in the category any more (the setting changed, or someone moved them): followed
+    # where they are now, instead of being taken for gone.
+    strays = [d.client_id for d in downloads if d.client_id and d.client_id not in statuses]
+    elsewhere = await client.find(strays) if strays else {}
 
     for download in downloads:
         try:
             wish = await session.get(Wish, download.wish_id) if download.wish_id else None
             status = statuses.get(download.client_id or "")
+            moved = None
+            if status is None and (found := elsewhere.get(download.client_id or "")) is not None:
+                status, moved = found, found.category or ""
+            here = category if moved is None else moved
             result.updated += 1
             away = (
                 download.last_checked_at is not None and now - download.last_checked_at > UNOBSERVED
@@ -605,7 +665,8 @@ async def poll_downloads(
             cancelled = wish is not None and wish.status is WishStatus.CANCELLED
             if cancelled and not was_complete and download.stage not in COMPLETE_STAGES:
                 # Nothing to seed yet: the incomplete files in AudioARR's own folder go too.
-                await client.remove(download.client_id or "", category=category, delete_files=True)
+                if here:
+                    await client.remove(download.client_id or "", category=here, delete_files=True)
                 download.stage = DownloadStage.REMOVED
                 download.removed_at = now
                 result.removed.append(download.id)
@@ -634,8 +695,10 @@ async def poll_downloads(
                 _offline(download, wish, setup, now)
             elif download.stage in ACTIVE_STAGES:
                 _check_stalled(download, wish, settings, now)
-                if wish is not None and await _heal(
-                    session, client, download, wish, setup, settings, now
+                if (
+                    wish is not None
+                    and moved is None
+                    and await _heal(session, client, download, wish, setup, settings, now)
                 ):
                     result.healed.append(wish.id)
                     continue
@@ -644,7 +707,7 @@ async def poll_downloads(
                     result.removed.append(download.id)
                     continue
 
-            if setup.seeds:
+            if setup.seeds and here:
                 release = (
                     await session.get(Release, download.release_id) if download.release_id else None
                 )
@@ -653,7 +716,7 @@ async def poll_downloads(
                     download,
                     status,
                     client,
-                    category=category,
+                    category=here,
                     release=release,
                     settings=settings,
                     mam=mam,
@@ -661,6 +724,9 @@ async def poll_downloads(
                 )
 
             if download.stage not in COMPLETE_STAGES:
+                continue
+            if moved is not None:
+                # Whoever moved it may want to keep it: it is never removed from there.
                 continue
             if setup.seeds and await _done_seeding(session, download, settings):
                 await client.remove(download.client_id or "", category=category, delete_files=True)
@@ -875,7 +941,11 @@ def _check_stalled(
     if wish is None or wish.status is not WishStatus.DOWNLOADING:
         return
     percent = int(download.progress * 100)
-    if stuck:
+    if download.stage is DownloadStage.QUEUED:
+        wish.status_message = f"Wartet in der Warteschlange ({percent} %): {download.name}"
+    elif download.stage is DownloadStage.PAUSED:
+        wish.status_message = f"Pausiert ({percent} %): {download.name}"
+    elif stuck:
         wish.status_message = (
             f"Hängt bei {percent} % seit über {settings.stalled_hours} Stunden: {download.name}"
         )

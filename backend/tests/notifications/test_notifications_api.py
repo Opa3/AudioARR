@@ -98,7 +98,7 @@ async def test_ntfy_test_sends_the_form_values(client: httpx.AsyncClient, app: F
 
     assert response.json() == {
         "ok": True,
-        "message": "ntfy: test message sent",
+        "message": "ntfy: Testnachricht gesendet",
         "version": None,
         "missing": [],
     }
@@ -130,7 +130,7 @@ async def test_a_failing_channel_reports_why(client: httpx.AsyncClient, app: Fas
     )
 
     assert response.json()["ok"] is False
-    assert response.json()["message"] == "Webhook: access denied (HTTP 401)"
+    assert response.json()["message"] == "Webhook: Zugriff verweigert (HTTP 401)"
 
 
 async def test_email_test_mails_the_admins(

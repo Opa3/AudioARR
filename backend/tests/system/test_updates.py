@@ -233,7 +233,7 @@ async def test_a_private_repository_without_a_token_asks_for_one(
     state = await checker_for(store, adapters, clock).state()
 
     assert state.status == "needs_token"
-    assert state.message is not None and "private" in state.message
+    assert state.message is not None and "privat" in state.message
     assert "authorization" not in adapters.fake_github.requests[0].headers
 
 
@@ -297,7 +297,7 @@ async def test_github_not_reachable(
     state = await checker_for(store, adapters, clock).state()
 
     assert state.status == "unreachable"
-    assert state.message == "GitHub: not reachable"
+    assert state.message == "GitHub: nicht erreichbar"
 
 
 async def test_an_answer_that_is_no_list_is_invalid(
@@ -481,10 +481,10 @@ async def test_the_token_is_tested_without_saving_it(
     )
 
     assert without.json()["ok"] is False
-    assert "private" in without.json()["message"]
+    assert "privat" in without.json()["message"]
     assert right.json() == {
         "ok": True,
-        "message": "GitHub: Opa3/AudioARR found, newest release 0.14.0",
+        "message": "GitHub: Opa3/AudioARR gefunden, neueste Version 0.14.0",
         "version": "0.14.0",
         "missing": [],
     }

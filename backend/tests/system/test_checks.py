@@ -226,14 +226,14 @@ async def test_filmarr_is_optional_so_a_problem_only_warns(
     adapters.fake_filmarr.down = True
     report = await health.report(force=True)
 
-    assert _by_name(report)["filmarr"] == (CheckStatus.WARNING, "Filmarr: not reachable")
+    assert _by_name(report)["filmarr"] == (CheckStatus.WARNING, "Filmarr: nicht erreichbar")
     assert report.status is CheckStatus.WARNING  # backups warn too, nothing is an error
 
     adapters.fake_filmarr.down = False
     await store.update("filmarr", {"api_key": "wrong-key-0123456789abcdef"})
     checks = _by_name(await health.report(force=True))
 
-    assert checks["filmarr"] == (CheckStatus.WARNING, "Filmarr: access denied (HTTP 401)")
+    assert checks["filmarr"] == (CheckStatus.WARNING, "Filmarr: Zugriff verweigert (HTTP 401)")
 
 
 async def test_slow_connection_times_out(

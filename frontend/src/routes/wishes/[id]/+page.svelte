@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { can, isAdmin } from '#lib/api/auth.ts';
@@ -44,7 +45,15 @@
 	import { ArrowLeft } from '@lucide/svelte';
 
 	const id = $derived(Number(page.params.id));
-	const autoSearch = page.url.searchParams.get('search') === '1';
+	const autoSearch = $derived(page.url.searchParams.get('search') === '1');
+
+	/** The search was started: without the parameter "Jetzt suchen" works a second time. */
+	function forgetSearch(): void {
+		void goto(resolve('/wishes/[id]', { id: String(id) }), {
+			replace: true,
+			reset: false
+		});
+	}
 	// Portal users see the wish and its volumes; releases, downloads, imports and the history
 	// are for admins (the API refuses them anyway).
 	const admin = $derived(isAdmin(page.data.auth?.user));
@@ -345,6 +354,7 @@
 					{canSearch}
 					{canGrab}
 					{autoSearch}
+					onautosearch={forgetSearch}
 					{blockedIds}
 					{blockVersion}
 					{advice}

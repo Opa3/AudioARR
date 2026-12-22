@@ -194,8 +194,8 @@ class AudnexusProvider:
         except IntegrationError as exc:
             return ConnectionTestResult(ok=False, message=str(exc))
         if not isinstance(health, Mapping) or health.get("status") != "healthy":
-            return ConnectionTestResult(ok=False, message="Audnexus: reports unhealthy")
-        return ConnectionTestResult(ok=True, message="Audible catalog and Audnexus reachable")
+            return ConnectionTestResult(ok=False, message="Audnexus: meldet sich als gestört")
+        return ConnectionTestResult(ok=True, message="Audible-Katalog und Audnexus erreichbar")
 
     async def search(
         self, query: str, *, language: Language | None = None, limit: int = 20

@@ -6,34 +6,37 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from audioarr.connections import Adapters
 from audioarr.core.catalog import add_edition
 from audioarr.core.crypto import SecretCipher
-from audioarr.core.importer import ProblemCode, analyze
+from audioarr.core.importer import ImportProblem, ProblemCode, analyze
 from audioarr.core.importer.executor import RECYCLE_FOLDER
 from audioarr.core.imports import (
     ImportDecisionError,
     choose_folder,
     folder_choices,
     load_import,
+    problem_text,
     restart_import,
 )
 from audioarr.core.search import SearchBudget
 from audioarr.core.settings import SettingsStore
 from audioarr.core.upgrades import wish_upgrade
-from audioarr.core.wishes import cancel_wish, wish_book
+from audioarr.core.wishes import cancel_wish, retry_wish, wish_book
 from audioarr.db.base import utcnow
 from audioarr.db.models import (
     AudioFormat,
     Author,
     Book,
+    Download,
     HistoryEvent,
     ImportJob,
     ImportStatus,
     Job,
+    JobStatus,
     LibraryItem,
     QualityProfile,
     Release,
@@ -714,3 +717,140 @@ async def test_an_import_by_hand_without_a_wish_fulfils_the_waiting_one(setup: S
     wish = await _wish(setup, wish_id)
     assert wish.status is WishStatus.FULFILLED
     assert wish.status_message == f"Schon in der Bibliothek: {TARGET}"
+
+
+async def _set_import(setup: Setup, status: ImportStatus) -> int:
+    async with setup.sessions() as session:
+        job: ImportJob | None = await session.scalar(select(ImportJob))
+        assert job is not None
+        job.status = status
+        await session.commit()
+        return job.id
+
+
+async def test_an_import_interrupted_during_the_transfer_is_carried_out_again(
+    setup: Setup,
+) -> None:
+    await _downloaded(setup)
+    await _set_import(setup, ImportStatus.IMPORTING)
+
+    assert (await _run(setup))["status"] == "verifying"
+    assert (setup.library / TARGET / "Die Jagd beginnt.mp3").is_file()
+
+
+async def test_an_import_left_half_way_without_a_job_is_queued_again_at_start(
+    setup: Setup,
+) -> None:
+    await _downloaded(setup)
+    import_id = await _set_import(setup, ImportStatus.IMPORTING)
+    async with setup.sessions() as session:
+        await session.execute(delete(Job).where(Job.kind == IMPORT_RUN))
+        await session.commit()
+
+    await setup.runner.resume_interrupted()
+
+    assert await _queued(setup, IMPORT_RUN) == [{"import_job_id": import_id}]
+
+
+async def test_an_import_whose_job_gave_up_is_ended_at_start(setup: Setup) -> None:
+    wish_id = await _downloaded(setup)
+    await _set_import(setup, ImportStatus.IMPORTING)
+    async with setup.sessions() as session:
+        for job in await session.scalars(select(Job).where(Job.kind == IMPORT_RUN)):
+            job.status = JobStatus.FAILED
+        await session.commit()
+
+    await setup.runner.resume_interrupted()
+
+    assert (await _import_job(setup)).status is ImportStatus.FAILED
+    assert (await _wish(setup, wish_id)).status is WishStatus.NEEDS_ATTENTION
+
+
+async def test_an_unexpected_error_on_the_last_attempt_does_not_leave_the_import_running(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _downloaded(setup)
+    job = await _import_job(setup)
+
+    def broken(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr("audioarr.jobs.importing.execute_import", broken)
+    last = JobContext(
+        job_id=1, kind=IMPORT_RUN, payload={"import_job_id": job.id}, attempt=3, max_attempts=3
+    )
+
+    with pytest.raises(RuntimeError):
+        await setup.runner.run(last)
+
+    assert (await _import_job(setup)).status is ImportStatus.FAILED
+
+
+NEXT = mam_hit("Die Jagd beginnt by Robert Jordan [GER / MP3 v2]", filetypes=("mp3",))
+
+
+async def _download_rows(setup: Setup) -> list[Download]:
+    async with setup.sessions() as session:
+        return list(await session.scalars(select(Download).order_by(Download.id)))
+
+
+async def test_after_an_unusable_download_the_next_release_is_loaded(setup: Setup) -> None:
+    setup.adapters.fake_indexer.hits = {QUERY: [GOOD]}
+    wish_id = await _downloaded(
+        setup, {"Die Jagd beginnt.mp3": b"ID3" + b"\x01" * 200, "setup.exe": b"MZ" + b"\x00" * 50}
+    )
+    await _run(setup)
+    setup.adapters.fake_indexer.hits = {QUERY: [GOOD, NEXT]}
+
+    await setup.pipeline.search_wish(_context(SEARCH_WISH, {"wish_id": wish_id}))
+
+    first, second = await _download_rows(setup)
+    assert first.wish_id is None
+    assert second.wish_id == wish_id
+    assert (await _wish(setup, wish_id)).status is WishStatus.DOWNLOADING
+
+
+async def test_a_retried_wish_is_not_held_by_the_download_of_its_cancelled_import(
+    setup: Setup,
+) -> None:
+    setup.probe.default = audio_result(600.0)
+    wish_id = await _downloaded(setup)
+    await _run(setup)
+    async with setup.sessions() as session:
+        wish = await session.get(Wish, wish_id)
+        assert wish is not None
+        await cancel_wish(session, wish)
+        await retry_wish(session, wish)
+        await session.commit()
+    setup.adapters.fake_indexer.hits = {QUERY: [GOOD, NEXT]}
+
+    await setup.pipeline.search_wish(_context(SEARCH_WISH, {"wish_id": wish_id}))
+
+    first, second = await _download_rows(setup)
+    assert first.wish_id is None
+    assert second.wish_id == wish_id
+
+
+async def test_a_download_at_the_wrong_path_does_not_block_its_release(setup: Setup) -> None:
+    wish_id = await _downloaded(setup)
+    async with setup.sessions() as session:
+        job = await session.scalar(select(ImportJob))
+        assert job is not None
+        job.source_path = str(setup.downloads / "somewhere else")
+        await session.commit()
+
+    result = await _run(setup)
+
+    assert result == {"status": "needs_attention", "search_again": False}
+    assert (await _wish(setup, wish_id)).status is WishStatus.NEEDS_ATTENTION
+    async with setup.sessions() as session:
+        release = await session.scalar(select(Release))
+        assert release is not None and not release.attributes.get("blocked")
+
+
+def test_the_fixed_details_of_the_importer_are_worded_in_german() -> None:
+    empty = ImportProblem(code=ProblemCode.UNREADABLE_AUDIO, detail="empty", rel_path="01.mp3")
+    taken = ImportProblem(code=ProblemCode.TARGET_EXISTS, detail="folder is not empty")
+
+    assert problem_text(empty).endswith("(01.mp3: leere Datei)")
+    assert problem_text(taken).endswith("(der Ordner ist nicht leer)")
