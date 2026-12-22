@@ -689,8 +689,10 @@ async def poll_downloads(
                 _offline(download, wish, setup, now)
             elif download.stage in ACTIVE_STAGES:
                 _check_stalled(download, wish, settings, now)
-                if wish is not None and moved is None and await _heal(
-                    session, client, download, wish, setup, settings, now
+                if (
+                    wish is not None
+                    and moved is None
+                    and await _heal(session, client, download, wish, setup, settings, now)
                 ):
                     result.healed.append(wish.id)
                     continue

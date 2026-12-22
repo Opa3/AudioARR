@@ -721,3 +721,17 @@ async def test_a_library_folder_with_little_room_is_a_warning(
 
     assert found["path.library"].status is CheckStatus.WARNING
     assert "nur noch" in found["path.library"].message
+
+
+def test_two_mounts_of_one_disk_are_told_apart(tmp_path: Path) -> None:
+    table = tmp_path / "mountinfo"
+    table.write_text(
+        "22 1 8:1 / / rw - ext4 /dev/sda1 rw\n"
+        "31 22 8:1 /media/books /books rw - ext4 /dev/sda1 rw\n"
+        "32 22 8:1 /media/downloads /down\\040loads rw - ext4 /dev/sda1 rw\n",
+        encoding="utf-8",
+    )
+
+    assert module._mount_point("/books/Author", str(table)) == "/books"
+    assert module._mount_point("/down loads", str(table)) == "/down loads"
+    assert module._mount_point("/booksellers", str(table)) == "/"

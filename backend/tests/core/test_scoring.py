@@ -392,4 +392,3 @@ def test_series_tags_and_subtitle_do_not_count_as_further_words(name: str) -> No
     result = _score(name, wanted)
 
     assert result.sure
-

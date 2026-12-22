@@ -24,6 +24,7 @@ import asyncio
 import logging
 import os
 import posixpath
+import re
 import shutil
 from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
@@ -895,8 +896,9 @@ def _same_disk(
                 Area.PATHS,
                 subject,
                 CheckStatus.WARNING,
-                "Bibliothek und Downloads liegen auf verschiedenen Laufwerken. Ein Hardlink geht "
-                "dort nicht, AudioARR kopiert die Dateien und braucht den Platz doppelt.",
+                "Bibliothek und Downloads liegen auf verschiedenen Laufwerken oder sind getrennt "
+                "eingebunden. Ein Hardlink geht dort nicht, AudioARR kopiert die Dateien und "
+                "braucht den Platz doppelt.",
                 hint="Beide Ordner unter einem gemeinsamen Ordner einhängen (zum Beispiel /data "
                 "mit /data/downloads und /data/books), oder in den Einstellungen Kopieren wählen.",
                 link=link,
@@ -922,11 +924,36 @@ def _can_use(path: Path) -> bool:
     return os.access(path, os.R_OK | os.W_OK | os.X_OK)
 
 
-def _device(path: str) -> int | None:
+def _device(path: str) -> tuple[int, str] | None:
+    """What a hardlink cannot cross: the device and the mount point of ``path``.
+
+    ``link()`` fails between two mounts even when both show the same disk, as two volumes of a
+    container do, so the device number alone says too much.
+    """
     try:
-        return Path(path).stat().st_dev
+        device = Path(path).stat().st_dev
     except OSError:
         return None
+    return device, _mount_point(os.path.realpath(path))
+
+
+def _mount_point(path: str, mountinfo: str = "/proc/self/mountinfo") -> str:
+    """The mount point ``path`` is under, "" where the system does not say (not Linux)."""
+    try:
+        text = Path(mountinfo).read_text(encoding="utf-8", errors="surrogateescape")
+    except OSError:
+        return ""
+    best = ""
+    for line in text.splitlines():
+        fields = line.split()
+        if len(fields) < 5:
+            continue
+        # Spaces and the like are written as octal escapes (``\040``).
+        point = re.sub(r"\\([0-7]{3})", lambda code: chr(int(code.group(1), 8)), fields[4])
+        inside = path == point or path.startswith(point.rstrip("/") + "/")
+        if inside and len(point) > len(best):
+            best = point
+    return best
 
 
 def _gib(size: float) -> str:
