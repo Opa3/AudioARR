@@ -507,7 +507,7 @@
 {#if adding}
 	<section
 		id="wish-add"
-		class="mb-6 grid gap-3 rounded-lg border border-border bg-surface-raised p-4"
+		class="mb-6 grid grid-cols-1 gap-3 rounded-lg border border-border bg-surface-raised p-4"
 		aria-labelledby="catalog-title"
 	>
 		<h2 id="catalog-title" class="sr-only">{t('catalog.title')}</h2>

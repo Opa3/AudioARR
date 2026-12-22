@@ -62,7 +62,7 @@
 	}
 </script>
 
-<li class="flex gap-3 px-4 py-3">
+<li class="flex flex-wrap gap-3 px-4 py-3 sm:flex-nowrap">
 	<Cover url={book.cover_url} size="sm" />
 	<div class="grid min-w-0 flex-1 content-start gap-0.5">
 		<p class="font-medium">
@@ -113,7 +113,7 @@
 		{#if note}<p class="text-sm text-fg-muted">{note}</p>{/if}
 		{#if problem}<p class="text-sm text-danger" role="alert">{problem}</p>{/if}
 	</div>
-	<div class="flex shrink-0 items-start">
+	<div class="flex w-full items-start justify-end empty:hidden sm:w-auto sm:shrink-0">
 		{#if bookState === 'owned'}
 			<div class="flex flex-wrap items-center justify-end gap-2">
 				{#if book.library_url}<LibraryLink href={book.library_url} />{/if}

@@ -11,6 +11,7 @@ export const summaryDe = {
 	'summary.sendNow': 'Jetzt eine senden',
 	'summary.sendNowHelp': 'Zum Ausprobieren, mit dem, was zuletzt gespeichert wurde.',
 	'summary.sent': 'Wochenübersicht gesendet.',
+	'summary.nothing': 'Es wurde nichts verschickt.',
 	'summary.noWay':
 		'Es gibt gerade keinen Weg zu dir: Schalte Push auf einem Gerät ein oder wähle E-Mail als Weg.',
 	'summary.noChannel':

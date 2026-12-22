@@ -47,6 +47,6 @@
 	{/each}
 </nav>
 
-<div class="grid max-w-3xl gap-6">
+<div class="grid max-w-3xl grid-cols-1 gap-6">
 	{@render children()}
 </div>

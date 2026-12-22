@@ -267,11 +267,11 @@
 {:else if !settings}
 	<p class="text-fg-muted">{t('common.loading')}</p>
 {:else}
-	<div class="grid max-w-3xl gap-6">
+	<div class="grid max-w-3xl grid-cols-1 gap-6">
 		<!-- Keycloak -->
 		<section id="security-oidc" class="rounded-lg border border-border bg-surface-raised">
 			{@render card('security.oidc.title', t('security.oidc.text'))}
-			<form novalidate onsubmit={saveOidc} class="grid gap-4 px-4 py-4">
+			<form novalidate onsubmit={saveOidc} class="grid grid-cols-1 gap-4 px-4 py-4">
 				<label class="flex items-center gap-2 text-sm font-medium">
 					<input type="checkbox" bind:checked={oidc.enabled} class="size-4 accent-accent" />
 					{t('security.oidc.enabled')}
@@ -310,7 +310,7 @@
 					bind:removed={secretRemoved}
 				/>
 
-				<div class="grid gap-1">
+				<div class="grid grid-cols-1 gap-1">
 					<span class="text-sm font-medium">{t('security.oidc.redirectUri')}</span>
 					<div class="flex gap-2">
 						<code
@@ -329,7 +329,7 @@
 				</div>
 
 				{#if settings.oidc.app_redirect_uri}
-					<div class="grid gap-1">
+					<div class="grid grid-cols-1 gap-1">
 						<span class="text-sm font-medium">{t('security.oidc.appRedirectUri')}</span>
 						<div class="flex gap-2">
 							<code
@@ -445,7 +445,7 @@
 				'security.account.title',
 				t('security.account.text', { name: settings.admin_username })
 			)}
-			<form onsubmit={submitPassword} class="grid gap-4 px-4 py-4">
+			<form onsubmit={submitPassword} class="grid grid-cols-1 gap-4 px-4 py-4">
 				{#if needsCurrent}
 					<div class="grid gap-1">
 						<label for="pw-current" class="text-sm font-medium"
@@ -503,12 +503,12 @@
 		<!-- API key -->
 		<section id="security-api-key" class="rounded-lg border border-border bg-surface-raised">
 			{@render card('security.apiKey.title', t('security.apiKey.text'))}
-			<div class="grid gap-4 px-4 py-4">
+			<div class="grid grid-cols-1 gap-4 px-4 py-4">
 				<p class="text-sm">
 					{settings.api_key_set ? t('security.apiKey.set') : t('security.apiKey.none')}
 				</p>
 				{#if newKey}
-					<div class="grid gap-1">
+					<div class="grid grid-cols-1 gap-1">
 						<p class="text-sm text-warn">{t('security.apiKey.created')}</p>
 						<div class="flex gap-2">
 							<input
