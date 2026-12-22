@@ -12,6 +12,7 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from audioarr import __version__
 from audioarr.api.health import router as health_router
+from audioarr.api.limits import BodyLimitMiddleware
 from audioarr.api.mcp import McpEndpoint, agent_connections, mount_mcp
 from audioarr.api.metrics import router as metrics_router
 from audioarr.api.security import AuthMiddleware, PeerMiddleware
@@ -428,6 +429,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
+    app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(AuthMiddleware)
     # In front of the login: X-Forwarded-For from FORWARDED_ALLOW_IPS, and before that the
     # address of the connection itself, for the login via proxy header (api.security).

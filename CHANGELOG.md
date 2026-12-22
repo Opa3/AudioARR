@@ -26,6 +26,8 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 - Die Statistik zählt auch gescheiterte Downloads, die inzwischen entfernt sind.
 - Discord-Meldungen erwähnen niemanden und zeigen keine verdeckten Links.
 - Die letzten englischen Fehlermeldungen der Dienste sind deutsch.
+- Anfragen über 1 MB werden abgewiesen, bevor sie den Speicher füllen; Sicherungen und
+  Goodreads-Dateien haben weiter ihre eigenen Grenzen.
 
 ## 0.15.0 – 2026-12-22
 
