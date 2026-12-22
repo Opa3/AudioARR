@@ -30,6 +30,10 @@ class ProblemCode(StrEnum):
 
     # Source files
     SOURCE_MISSING = "source_missing"
+    """There is nothing at the reported path: moved, or the client and AudioARR see the folders
+    under different paths."""
+    SOURCE_UNREADABLE = "source_unreadable"
+    """The download, or a part of it, may not be read (permissions, a failing drive)."""
     SYMLINK = "symlink"
     FORBIDDEN_FILE = "forbidden_file"
     """An executable or a file that is no regular file."""

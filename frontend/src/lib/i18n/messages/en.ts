@@ -649,7 +649,9 @@ export const en: Messages = {
 	'existing.started': 'Import as “{title}” started.',
 	'existing.toActivity': 'To the activity',
 	'existing.importedTo': 'In the library: {target}',
-	'import.problem.source_missing': 'The download is gone',
+	'import.problem.source_missing':
+		'The download is not at the reported path (check the save path or container paths)',
+	'import.problem.source_unreadable': 'AudioARR may not read the download (check permissions)',
 	'import.problem.symlink': 'The download contains links',
 	'import.problem.forbidden_file': 'The download contains a program',
 	'import.problem.archive': 'The download contains an archive',

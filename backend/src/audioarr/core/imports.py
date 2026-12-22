@@ -65,7 +65,6 @@ ACTIVE_IMPORT_STATUSES = frozenset(
 
 SOURCE_UNUSABLE = frozenset(
     {
-        ProblemCode.SOURCE_MISSING,
         ProblemCode.SYMLINK,
         ProblemCode.FORBIDDEN_FILE,
         ProblemCode.ARCHIVE,
@@ -77,8 +76,13 @@ SOURCE_UNUSABLE = frozenset(
 )
 """The download itself is unusable: its release is blocked and the wish searched again."""
 
+SOURCE_OUT_OF_REACH = frozenset({ProblemCode.SOURCE_MISSING, ProblemCode.SOURCE_UNREADABLE})
+"""A wrong path or missing permissions say nothing about the release: a person looks, and the
+import can be run again."""
+
 PROBLEM_TEXT: dict[ProblemCode, str] = {
-    ProblemCode.SOURCE_MISSING: "Der Download ist nicht mehr da",
+    ProblemCode.SOURCE_MISSING: "Der Download liegt nicht am gemeldeten Ort",
+    ProblemCode.SOURCE_UNREADABLE: "AudioARR darf den Download nicht lesen",
     ProblemCode.SYMLINK: "Der Download enthält Verknüpfungen",
     ProblemCode.FORBIDDEN_FILE: "Der Download enthält ein Programm",
     ProblemCode.ARCHIVE: "Der Download enthält ein Archiv",
@@ -477,7 +481,8 @@ async def stop_for_problems(
     """
     _set_result(job, plan=_stored_plan(plan))
     texts = "; ".join(problem_text(problem) for problem in blocking)
-    if any(problem.code in SOURCE_UNUSABLE for problem in blocking):
+    codes = {problem.code for problem in blocking}
+    if codes & SOURCE_UNUSABLE and not codes & SOURCE_OUT_OF_REACH:
         job.status = ImportStatus.FAILED
         job.error = texts
         job.finished_at = utcnow()

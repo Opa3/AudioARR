@@ -140,7 +140,8 @@ nicht. Bestätigbare Probleme kann der Nutzer mit `accept` freigeben, die andere
 | Code | Bedeutung | bestätigbar |
 | --- | --- | --- |
 | `forbidden_file`, `symlink`, `archive`, `incomplete_download` | siehe Analyse | nein |
-| `unreadable_audio`, `video_content`, `no_audio`, `source_missing` | Download nicht nutzbar | nein |
+| `unreadable_audio`, `video_content`, `no_audio` | Download nicht nutzbar | nein |
+| `source_missing`, `source_unreadable` | Download nicht am gemeldeten Ort oder keine Leserechte. Das Release wird **nicht** gesperrt, der Import wartet und lässt sich neu ausführen | nein |
 | `unknown_file_type`, `mixed_formats`, `nested_folders` | Download ungewöhnlich | ja |
 | `order_unclear`, `order_conflict`, `missing_parts` | Reihenfolge oder Vollständigkeit zweifelhaft | ja |
 | `title_missing`, `author_missing`, `language_missing`, `position_missing` | Katalog unvollständig | nein |

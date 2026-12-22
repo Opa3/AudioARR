@@ -828,3 +828,20 @@ async def test_a_retried_wish_is_not_held_by_the_download_of_its_cancelled_impor
     first, second = await _download_rows(setup)
     assert first.wish_id is None
     assert second.wish_id == wish_id
+
+
+async def test_a_download_at_the_wrong_path_does_not_block_its_release(setup: Setup) -> None:
+    wish_id = await _downloaded(setup)
+    async with setup.sessions() as session:
+        job = await session.scalar(select(ImportJob))
+        assert job is not None
+        job.source_path = str(setup.downloads / "somewhere else")
+        await session.commit()
+
+    result = await _run(setup)
+
+    assert result == {"status": "needs_attention", "search_again": False}
+    assert (await _wish(setup, wish_id)).status is WishStatus.NEEDS_ATTENTION
+    async with setup.sessions() as session:
+        release = await session.scalar(select(Release))
+        assert release is not None and not release.attributes.get("blocked")

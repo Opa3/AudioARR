@@ -654,7 +654,9 @@ export const de = {
 	'existing.started': 'Import als „{title}“ gestartet.',
 	'existing.toActivity': 'Zur Aktivität',
 	'existing.importedTo': 'In der Bibliothek: {target}',
-	'import.problem.source_missing': 'Der Download ist nicht mehr da',
+	'import.problem.source_missing':
+		'Der Download liegt nicht am gemeldeten Ort (Speicherpfad oder Container-Pfade prüfen)',
+	'import.problem.source_unreadable': 'AudioARR darf den Download nicht lesen (Rechte prüfen)',
 	'import.problem.symlink': 'Der Download enthält Verknüpfungen',
 	'import.problem.forbidden_file': 'Der Download enthält ein Programm',
 	'import.problem.archive': 'Der Download enthält ein Archiv',
