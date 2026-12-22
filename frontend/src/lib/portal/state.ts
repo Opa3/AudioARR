@@ -9,7 +9,7 @@
  */
 import type { WishRef, WishStatus } from '#lib/api/catalog.ts';
 import type { RequestProgress, VolumeCounts, Wish } from '#lib/api/wishes.ts';
-import { formatDate } from '#lib/format.ts';
+import { formatDate, isUndated } from '#lib/format.ts';
 import type { MessageKey, Params } from '#lib/i18n/translate.ts';
 
 type Translate = (key: MessageKey, params?: Params) => string;
@@ -122,6 +122,12 @@ const ADMIN: MessageKey = 'portal.hint.adminChecking';
 /** Statuses in which the backend's progress waits for the release day of a book not out yet. */
 const SEARCH_STATUSES: ReadonlySet<WishStatus> = new Set(['pending', 'searching', 'not_found']);
 
+/** Waiting for the release day; an announced book without one says just that. */
+function release(day: string, locale: string): Standing {
+	if (!isUndated(day)) return make('release', ON_THE_WAY, 2, { date: formatDate(day, locale) });
+	return { ...make('release', ON_THE_WAY, 2), word: 'portal.state.releaseOpen' };
+}
+
 /** Today in UTC, YYYY-MM-DD, as the backend and the covers compare release days. */
 function today(): string {
 	return new Date().toISOString().slice(0, 10);
@@ -130,7 +136,7 @@ function today(): string {
 /** By the status alone, where no progress came with it (a hit just asked for, a volume). */
 function byStatus(status: WishStatus, releaseDate: string | null, locale: string): Standing | null {
 	if (SEARCH_STATUSES.has(status) && releaseDate !== null && releaseDate > today()) {
-		return make('release', ON_THE_WAY, 2, { date: formatDate(releaseDate, locale) });
+		return release(releaseDate, locale);
 	}
 	switch (status) {
 		case 'awaiting_approval':
@@ -174,7 +180,7 @@ function byProgress(
 	switch (progress.hint) {
 		case 'waiting_for_release':
 			return progress.release_date
-				? make('release', ON_THE_WAY, 2, { date: formatDate(progress.release_date, locale) })
+				? release(progress.release_date, locale)
 				: make('on_the_way', ON_THE_WAY, 2);
 		case 'not_found':
 			return make('not_found', 'portal.hint.notFound', 2);

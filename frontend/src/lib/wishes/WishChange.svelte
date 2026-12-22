@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { releaseYear } from '#lib/format.ts';
 	import { searchCatalog, type CatalogHit, type Language } from '#lib/api/catalog.ts';
 	import { problemOf } from '#lib/api/problems.ts';
 	import {
@@ -66,7 +67,7 @@
 					? t('edition.unabridged')
 					: null,
 			edition.narrators.length > 0 ? edition.narrators.join(', ') : null,
-			edition.release_date?.slice(0, 4) ?? null,
+			releaseYear(edition.release_date),
 			t(`settings.language.${edition.language}`)
 		]
 			.filter(Boolean)
@@ -267,7 +268,7 @@
 										hit.authors.join(', '),
 										hit.kind ? t(kindLabel[hit.kind]) : null,
 										hit.abridged === true ? t('edition.abridged') : null,
-										hit.release_date?.slice(0, 4)
+										releaseYear(hit.release_date)
 									]
 										.filter(Boolean)
 										.join(' · ')}

@@ -101,6 +101,13 @@ Ein Buch mit Erscheinungstag in der Zukunft lässt sich schon wünschen (`core/r
   also etwa einmal am Tag geprüft. Bände überwachter und gefolgter Serien und Bücher
   überwachter Autoren kommen über deren eigene Prüfung, Serien in der Bibliothek über den
   wöchentlichen Abgleich der Bibliothek.
+- **Noch ohne Termin.** Geplante Bände führt Audible als Platzhalter („ZZZ - Series Advisor
+  Placeholder“, ohne Cover, Sprecher und Laufzeit) mit dem Tag 01.01.2200. Jeder Tag ab 2100
+  heißt „angekündigt, noch ohne Termin“ (`UNKNOWN_DAY_FROM`, `core/types.py`): Er wird nie
+  angezeigt, und gesucht wird nicht. Die Ausgabe, die dann erscheint, hat eine eigene ASIN und
+  dieselbe Bandnummer; sie gehört zum selben Buch, und das Buch übernimmt ihren Tag und ihren
+  Titel (ein von Hand korrigierter Titel bleibt). Damit `monitor.check` sie findet, fragt es
+  Serien mit so einem Band, auf den jemand wartet, einmal am Tag ab.
 - Was wann erscheint, zeigen der Kalender der Request-App
   ([entdecken.md](entdecken.md#kalender)) und der des Admin-Bereichs
   ([oberflaeche.md](oberflaeche.md#kalender-calendar-nur-admins)).

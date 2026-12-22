@@ -10,7 +10,7 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import LanguageBadge from '#lib/components/LanguageBadge.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import { formatDate, formatDateTime } from '#lib/format.ts';
+	import { formatDate, formatDateTime, isUndated } from '#lib/format.ts';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import BookRow from '#lib/library/BookRow.svelte';
 	import StatusBadge from '#lib/wishes/StatusBadge.svelte';
@@ -81,6 +81,7 @@
 
 	function searchNote(entry: WantedEntry): string {
 		if (entry.waiting_for_release && entry.release_date) {
+			if (isUndated(entry.release_date)) return t('calendar.waitsForReleaseOpen');
 			return t('calendar.waitsForRelease', { date: day(entry.release_date) });
 		}
 		const parts = [];
