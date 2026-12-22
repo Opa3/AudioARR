@@ -954,3 +954,21 @@ async def test_a_moved_download_is_never_removed_from_where_it_is(
     await _poll(session, client, settings)
 
     assert client.removed == []
+
+
+@pytest.mark.parametrize("category", ["elsewhere", "*"])
+async def test_cancelling_leaves_a_moved_download_where_it_is(
+    session: AsyncSession, cipher: SecretCipher, category: str
+) -> None:
+    wish, releases = await _searched(session, cipher)
+    client = FakeDownloadClient()
+    download = await _grab(session, cipher, client, wish, releases[0])
+    assert download.client_id is not None
+    client.update(download.client_id, category=category, state=DownloadState.DOWNLOADING)
+    wish.status = WishStatus.CANCELLED
+
+    result = await _poll(session, client)
+
+    assert client.removed == []
+    assert result.removed == [download.id]
+    assert download.stage is DownloadStage.REMOVED
