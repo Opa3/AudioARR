@@ -1,5 +1,6 @@
-"""Size of request bodies (``api.limits``)."""
+"""Size of request bodies (``api.limits``) and the page ``/api/docs`` (``api.docs``)."""
 
+import re
 from collections.abc import AsyncIterator
 
 import httpx
@@ -58,3 +59,17 @@ async def test_a_file_larger_than_the_limit_reaches_its_route(client: httpx.Asyn
         "/api/v1/system/backups/upload", content=b"x" * (MAX_BODY_BYTES + 1)
     )
     assert response.status_code != 413  # not a backup, which the route itself says
+
+
+async def test_the_docs_page_takes_only_the_swagger_ui_it_knows(client: httpx.AsyncClient) -> None:
+    response = await client.get("/api/docs")
+    assert response.status_code == 200
+    loaded = re.findall(
+        r'<(?:script|link rel="stylesheet")[^>]*(?:src|href)="(http[^"]+)"'
+        r'\s+integrity="sha384-[A-Za-z0-9+/]{64}"',
+        response.text,
+    )
+    assert [url.rsplit("/", 1)[1] for url in loaded] == ["swagger-ui.css", "swagger-ui-bundle.js"]
+    assert all(re.search(r"/swagger-ui-dist@\d+\.\d+\.\d+/", url) for url in loaded)
+    assert response.text.count("https://") == len(loaded)
+    assert (await client.get("/docs/oauth2-redirect")).status_code == 404

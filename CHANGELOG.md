@@ -28,6 +28,7 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 - Die letzten englischen Fehlermeldungen der Dienste sind deutsch.
 - Anfragen über 1 MB werden abgewiesen, bevor sie den Speicher füllen; Sicherungen und
   Goodreads-Dateien haben weiter ihre eigenen Grenzen.
+- Die Seite `/api/docs` lädt Swagger UI in fester Version und nur mit passender Prüfsumme.
 
 ## 0.15.0 – 2026-12-22
 

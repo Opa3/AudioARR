@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from audioarr import __version__
+from audioarr.api.docs import mount_docs
 from audioarr.api.health import router as health_router
 from audioarr.api.limits import BodyLimitMiddleware
 from audioarr.api.mcp import McpEndpoint, agent_connections, mount_mcp
@@ -425,7 +426,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title="AudioARR",
         version=__version__,
         lifespan=lifespan,
-        docs_url="/api/docs",
+        docs_url=None,  # our own page, see api.docs
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
@@ -439,5 +440,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(metrics_router)
     app.include_router(api_v1_router, prefix="/api/v1")
     mount_mcp(app)
+    mount_docs(app)
     mount_spa(app, settings.static_dir)
     return app
