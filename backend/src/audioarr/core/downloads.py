@@ -211,6 +211,51 @@ async def grabs_today(session: AsyncSession, now: datetime) -> int:
     return count or 0
 
 
+_ENDED_WITHOUT_SUCCESS = frozenset({ImportStatus.FAILED, ImportStatus.CANCELLED})
+
+
+async def let_go_of_dead_downloads(
+    session: AsyncSession, wish: Wish, *, keep_release: int | None = None
+) -> None:
+    """Detach finished downloads of the wish whose imports all ended without success.
+
+    Nothing comes of them any more, and while one counts as the wish's download, no search
+    takes anything else. Its release is blocked, so that the next search does not pick it
+    again. The files stay in the client; the download poll removes them like those of any
+    download without a wish.
+    """
+    finished = await session.scalars(
+        select(Download).where(
+            Download.wish_id == wish.id,
+            Download.stage.in_(COMPLETE_STAGES),
+            Download.removed_at.is_(None),
+        )
+    )
+    for download in list(finished):
+        if download.release_id is not None and download.release_id == keep_release:
+            continue
+        statuses = set(
+            await session.scalars(
+                select(ImportJob.status).where(
+                    ImportJob.download_id == download.id, ImportJob.wish_id == wish.id
+                )
+            )
+        )
+        if not statuses or statuses - _ENDED_WITHOUT_SUCCESS:
+            continue
+        download.wish_id = None
+        await block_download(session, download, "Aus dem Download wurde kein Import")
+        record(
+            session,
+            "download.replaced",
+            f"Fertiger Download ohne Import vom Wunsch gelöst: {download.name}",
+            wish_id=wish.id,
+            book_id=wish.book_id,
+            download_id=download.id,
+        )
+    await session.flush()
+
+
 async def active_download(session: AsyncSession, wish_id: int) -> Download | None:
     return await session.scalar(
         select(Download)
@@ -268,6 +313,7 @@ async def grab(
         raise GrabError("Nur Wünsche für einzelne Bücher werden geladen")
     if release.wish_id != wish.id:
         raise GrabError("Das Release gehört zu einem anderen Wunsch")
+    await let_go_of_dead_downloads(session, wish, keep_release=release.id)
     running = await active_download(session, wish.id)
     replaced: Download | None = None
     if running is not None:

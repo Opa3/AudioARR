@@ -24,12 +24,13 @@ from audioarr.core.imports import (
 from audioarr.core.search import SearchBudget
 from audioarr.core.settings import SettingsStore
 from audioarr.core.upgrades import wish_upgrade
-from audioarr.core.wishes import cancel_wish, wish_book
+from audioarr.core.wishes import cancel_wish, retry_wish, wish_book
 from audioarr.db.base import utcnow
 from audioarr.db.models import (
     AudioFormat,
     Author,
     Book,
+    Download,
     HistoryEvent,
     ImportJob,
     ImportStatus,
@@ -782,3 +783,48 @@ async def test_an_unexpected_error_on_the_last_attempt_does_not_leave_the_import
         await setup.runner.run(last)
 
     assert (await _import_job(setup)).status is ImportStatus.FAILED
+
+
+NEXT = mam_hit("Die Jagd beginnt by Robert Jordan [GER / MP3 v2]", filetypes=("mp3",))
+
+
+async def _download_rows(setup: Setup) -> list[Download]:
+    async with setup.sessions() as session:
+        return list(await session.scalars(select(Download).order_by(Download.id)))
+
+
+async def test_after_an_unusable_download_the_next_release_is_loaded(setup: Setup) -> None:
+    setup.adapters.fake_indexer.hits = {QUERY: [GOOD]}
+    wish_id = await _downloaded(
+        setup, {"Die Jagd beginnt.mp3": b"ID3" + b"\x01" * 200, "setup.exe": b"MZ" + b"\x00" * 50}
+    )
+    await _run(setup)
+    setup.adapters.fake_indexer.hits = {QUERY: [GOOD, NEXT]}
+
+    await setup.pipeline.search_wish(_context(SEARCH_WISH, {"wish_id": wish_id}))
+
+    first, second = await _download_rows(setup)
+    assert first.wish_id is None
+    assert second.wish_id == wish_id
+    assert (await _wish(setup, wish_id)).status is WishStatus.DOWNLOADING
+
+
+async def test_a_retried_wish_is_not_held_by_the_download_of_its_cancelled_import(
+    setup: Setup,
+) -> None:
+    setup.probe.default = audio_result(600.0)
+    wish_id = await _downloaded(setup)
+    await _run(setup)
+    async with setup.sessions() as session:
+        wish = await session.get(Wish, wish_id)
+        assert wish is not None
+        await cancel_wish(session, wish)
+        await retry_wish(session, wish)
+        await session.commit()
+    setup.adapters.fake_indexer.hits = {QUERY: [GOOD, NEXT]}
+
+    await setup.pipeline.search_wish(_context(SEARCH_WISH, {"wish_id": wish_id}))
+
+    first, second = await _download_rows(setup)
+    assert first.wish_id is None
+    assert second.wish_id == wish_id

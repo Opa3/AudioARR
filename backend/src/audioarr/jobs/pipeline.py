@@ -55,6 +55,7 @@ from audioarr.core.downloads import (
     GrabError,
     SeedProtectionRefusal,
     grab,
+    let_go_of_dead_downloads,
     poll_downloads,
     release_protocol,
 )
@@ -261,6 +262,9 @@ class WishPipeline:
                     record(session, "wish.settled", done, wish_id=wish.id, book_id=wish.book_id)
                 await session.commit()
                 return {"skipped": "done", "reason": done}
+            if not presearch:
+                # Before the search, so that its release does not count as a hit again.
+                await let_go_of_dead_downloads(session, wish)
             pack = await covering_download(session, wish, ACTIVE_STAGES)
             if pack is not None:
                 if presearch:
