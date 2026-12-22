@@ -1,0 +1,50 @@
+from audioarr.core.auth.throttle import LoginThrottle
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def test_blocks_after_too_many_failures_until_the_window_has_passed() -> None:
+    clock = Clock()
+    throttle = LoginThrottle(max_failures=3, window=60, clock=clock)
+
+    for _ in range(3):
+        assert throttle.retry_after("10.0.0.1") is None
+        throttle.record_failure("10.0.0.1")
+        clock.now += 1
+
+    assert throttle.retry_after("10.0.0.1") == 57
+    assert throttle.retry_after("10.0.0.2") is None, "other clients are not affected"
+
+    clock.now += 57
+    assert throttle.retry_after("10.0.0.1") is None
+
+
+def test_success_clears_the_failures_of_that_client() -> None:
+    throttle = LoginThrottle(max_failures=2, window=60, clock=Clock())
+    throttle.record_failure("a")
+    throttle.record_success("a")
+    throttle.record_failure("a")
+
+    assert throttle.retry_after("a") is None
+
+
+def test_total_limit_stops_guessing_from_many_addresses() -> None:
+    throttle = LoginThrottle(max_failures=5, max_total_failures=4, window=60, clock=Clock())
+    for client in ("a", "b", "c", "d"):
+        throttle.record_failure(client)
+
+    assert throttle.retry_after("e") is not None
+
+
+def test_memory_stays_bounded() -> None:
+    throttle = LoginThrottle(max_clients=10, clock=Clock())
+    for number in range(100):
+        throttle.record_failure(f"client-{number}")
+
+    assert len(throttle._failures) <= 10

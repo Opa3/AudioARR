@@ -1,0 +1,44 @@
+{
+  "users": [
+    {
+      "id": "root",
+      "username": "root",
+      "email": null,
+      "type": "root",
+      "token": "fixture-root-token-not-real",
+      "isActive": true,
+      "isLocked": false,
+      "lastSeen": 1763218800000,
+      "createdAt": 1750000000000,
+      "permissions": {"download": true, "update": true, "delete": true, "upload": true},
+      "librariesAccessible": [],
+      "itemTagsSelected": [],
+      "hasOpenIDLink": false
+    },
+    {
+      "id": "3f1c2d4e-0000-4000-8000-000000000002",
+      "username": "Anna",
+      "email": "anna@example.org",
+      "type": "user",
+      "token": "fixture-anna-token-not-real",
+      "accessToken": "fixture-anna-access-token-not-real",
+      "isActive": true,
+      "isLocked": false,
+      "lastSeen": 1763218800000,
+      "createdAt": 1750000000000,
+      "permissions": {"download": true, "update": false, "delete": false, "upload": false},
+      "librariesAccessible": [],
+      "itemTagsSelected": [],
+      "hasOpenIDLink": true
+    },
+    {
+      "id": "3f1c2d4e-0000-4000-8000-000000000003",
+      "username": "gast",
+      "email": "",
+      "type": "guest",
+      "isActive": false,
+      "isLocked": true,
+      "createdAt": 1750000000000
+    }
+  ]
+}

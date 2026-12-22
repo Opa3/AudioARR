@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/">
+  <channel>
+    <atom:link rel="self" type="application/rss+xml" />
+    <title>Prowlarr</title>
+    <item>
+      <title>Mara Fielding - Die Nebelmoor-Chroniken 02 - Stadt der Nebel</title>
+      <description />
+      <guid>https://usenet.example/details/51c0d2</guid>
+      <prowlarrindexer id="9" type="private">Example Usenet</prowlarrindexer>
+      <comments>https://usenet.example/details/51c0d2</comments>
+      <category>3000</category>
+      <category>3050</category>
+      <link>http://prowlarr.test:9696/9/download?apikey=REDACTED&amp;link=REDACTED&amp;file=Stadt+der+Nebel</link>
+      <enclosure url="http://prowlarr.test:9696/9/download?apikey=REDACTED&amp;link=REDACTED&amp;file=Stadt+der+Nebel" length="1395864371" type="application/x-nzb" />
+      <newznab:attr name="category" value="3000" />
+      <newznab:attr name="category" value="3050" />
+      <newznab:attr name="size" value="1395864371" />
+      <newznab:attr name="usenetdate" value="Mon, 01 Jul 2024 18:02:11 +0200" />
+    </item>
+    <item>
+      <title>Die verborgene Stadt-Folge 1 Der Thron der Nebel-16BIT-44kHz</title>
+      <description />
+      <guid>https://usenet.example/details/51c0d3</guid>
+      <prowlarrindexer id="9" type="private">Example Usenet</prowlarrindexer>
+      <category>3040</category>
+      <link>http://prowlarr.test:9696/9/download?apikey=REDACTED&amp;link=REDACTED&amp;file=Die+verborgene+Stadt</link>
+      <newznab:attr name="category" value="3040" />
+      <newznab:attr name="size" value="268015616" />
+    </item>
+    <item>
+      <title>Falk Jonas - Stadt der Nebel 01 - Nebelkoenig</title>
+      <description />
+      <guid>https://usenet.example/details/51c0d4</guid>
+      <prowlarrindexer id="9" type="private">Example Usenet</prowlarrindexer>
+      <category>3000</category>
+      <link>http://prowlarr.test:9696/9/download?apikey=REDACTED&amp;link=REDACTED&amp;file=Nebelkoenig</link>
+      <newznab:attr name="category" value="3000" />
+      <newznab:attr name="size" value="88080384" />
+    </item>
+    <item>
+      <title>Fielding Mara Nebelmoor 02 Stadt der Nebel Neuauflage</title>
+      <description />
+      <guid>https://usenet.example/details/51c0d5</guid>
+      <prowlarrindexer id="9" type="private">Example Usenet</prowlarrindexer>
+      <category>7000</category>
+      <category>7020</category>
+      <link>http://prowlarr.test:9696/9/download?apikey=REDACTED&amp;link=REDACTED&amp;file=Neuauflage</link>
+      <newznab:attr name="category" value="7020" />
+      <newznab:attr name="size" value="5452595" />
+    </item>
+    <item>
+      <title>Nebelstadt Live 2023 1080p</title>
+      <description />
+      <guid>https://usenet.example/details/51c0d6</guid>
+      <prowlarrindexer id="9" type="private">Example Usenet</prowlarrindexer>
+      <category>3000</category>
+      <category>3020</category>
+      <link>http://prowlarr.test:9696/9/download?apikey=REDACTED&amp;link=REDACTED&amp;file=Live</link>
+      <newznab:attr name="category" value="3020" />
+      <newznab:attr name="size" value="4294967296" />
+    </item>
+  </channel>
+</rss>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/">
+  <channel>
+    <atom:link rel="self" type="application/rss+xml" />
+    <title>Prowlarr</title>
+    <item>
+      <title>Frank.Schaetzing-Der.Schwarm.Ungekuerzt.GERMAN.M4B</title>
+      <description />
+      <guid>https://usenet.example/details/7a1c2b</guid>
+      <prowlarrindexer id="4" type="private">Usenet audiobooks</prowlarrindexer>
+      <comments>https://usenet.example/details/7a1c2b</comments>
+      <category>3030</category>
+      <link>http://prowlarr.test:9696/4/download?apikey=REDACTED&amp;link=REDACTED&amp;file=Der+Schwarm</link>
+      <enclosure url="http://prowlarr.test:9696/4/download?apikey=REDACTED&amp;link=REDACTED&amp;file=Der+Schwarm" length="1288490188" type="application/x-nzb" />
+      <newznab:attr name="category" value="3030" />
+      <newznab:attr name="size" value="1288490188" />
+      <newznab:attr name="grabs" value="17" />
+      <newznab:attr name="group" value="alt.binaries.audiobooks" />
+      <newznab:attr name="poster" value="poster@example.invalid" />
+      <newznab:attr name="usenetdate" value="Sat, 14 Mar 2026 17:10:42 +0100" />
+    </item>
+  </channel>
+</rss>

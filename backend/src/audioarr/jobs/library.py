@@ -1,0 +1,388 @@
+"""Read the existing library and find gaps in series as a job (AP-060, AP-061).
+
+library.sync:  folder scan ──> library_items ──> link to catalog ──> look up unknown ASINs
+               + Audiobookshelf                                  └─> fetch all volumes of
+                                                                      owned series (gaps)
+library.lookup: the ASINs the sync did not get to, all of them, in batches; links after each
+               batch. Queued by the sync when more remain, or from the page "Ordner ohne Buch".
+
+Runs at start, every six hours and when asked through the API. Reads the library only: the
+scan lists folders and reads ``metadata.json``, Audiobookshelf is only asked, never told. With
+the setting ``library.auto_sort_new`` it queues a run of ``library.move`` for new folders whose
+place is certain (UP-25); the moving happens there.
+"""
+
+import asyncio
+import logging
+from collections.abc import Callable
+from contextlib import aclosing
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from audioarr.connections import Adapters, NotConfiguredError
+from audioarr.core.catalog import CatalogError, add_edition, add_series
+from audioarr.core.hardcover import check_series
+from audioarr.core.history import record
+from audioarr.core.library import inventory, sorting, wrong_asin
+from audioarr.core.library.review import check_library
+from audioarr.core.library.scanner import LibraryScanError, ScanResult, scan_library
+from audioarr.core.settings import SettingsStore
+from audioarr.core.settings.schema import AudiobookshelfSettings, LibrarySettings
+from audioarr.db.base import utcnow
+from audioarr.db.models import Job, LibraryItem, Series, SeriesBook
+from audioarr.integrations.base import IntegrationError
+from audioarr.integrations.library.base import LibraryItem as ServerItem
+from audioarr.integrations.metadata.base import EditionMetadata, MetadataProvider
+from audioarr.jobs.kinds import LIBRARY_LOOKUP, LIBRARY_SYNC, queue_moves, queue_request_tags
+from audioarr.jobs.queue import JobQueue
+from audioarr.jobs.registry import JobContext, JobRegistry, JobResult, PermanentJobError
+
+logger = logging.getLogger(__name__)
+
+__all__ = ["LIBRARY_LOOKUP", "LIBRARY_SYNC", "LibrarySync"]
+
+SYNC_EVERY = timedelta(hours=6)
+LOOKUPS_PER_RUN = 25
+"""ASINs looked up at the metadata provider per batch. The sync does one batch, the rest
+follows right away in ``library.lookup``; the provider's own rate limiter paces the requests."""
+SERIES_PER_RUN = 10
+SERIES_RECHECK = timedelta(days=7)
+"""How long the volume list of a series counts as fresh. New volumes appear rarely."""
+
+type Scanner = Callable[[Path], ScanResult]
+
+
+async def _rows_with_asin(session: AsyncSession, asin: str) -> list[LibraryItem]:
+    """Present rows without a book whose folder names ``asin``."""
+    rows = await session.scalars(
+        select(LibraryItem).where(LibraryItem.book_id.is_(None), LibraryItem.is_missing.is_(False))
+    )
+    return [row for row in rows if inventory.folder_asin(row) == asin]
+
+
+class LibrarySync:
+    def __init__(
+        self,
+        *,
+        session_factory: async_sessionmaker[AsyncSession],
+        settings_store: SettingsStore,
+        adapters: Adapters,
+        metadata: MetadataProvider,
+        queue: JobQueue,
+        scanner: Scanner = scan_library,
+        lock: asyncio.Lock | None = None,
+    ) -> None:
+        self._sessions = session_factory
+        self._store = settings_store
+        self._adapters = adapters
+        self._metadata = metadata
+        self._queue = queue
+        self._scan = scanner
+        self._lock = lock or asyncio.Lock()
+        """Shared with ``library.move``: no scan while folders are being moved."""
+
+    def register(self, registry: JobRegistry) -> None:
+        registry.register(LIBRARY_SYNC, self.run, max_attempts=2, concurrency=1)
+        registry.register(LIBRARY_LOOKUP, self.look_up, max_attempts=2, concurrency=1)
+        registry.add_recurring(LIBRARY_SYNC, LIBRARY_SYNC, every=SYNC_EVERY, run_at_start=True)
+
+    async def enqueue(self) -> Job:
+        """Read the library soon. A run that is queued already is returned instead."""
+        return await self._queue.enqueue(LIBRARY_SYNC, {"manual": True}, dedupe_key=LIBRARY_SYNC)
+
+    async def enqueue_lookup(self, *, retry_failed: bool = False) -> Job:
+        """Look up all unknown ASINs soon. ``retry_failed`` also tries those that failed before."""
+        if retry_failed:
+            async with self._sessions() as session:
+                await inventory.clear_lookup_failed(session)
+                await session.commit()
+        return await self._queue.enqueue(LIBRARY_LOOKUP, {}, dedupe_key=LIBRARY_LOOKUP)
+
+    async def run(self, context: JobContext) -> JobResult:
+        settings = self._store.current
+        root = Path(settings.library.root)
+        async with self._lock:
+            try:
+                scan = await asyncio.to_thread(self._scan, root)
+            except LibraryScanError as exc:
+                raise PermanentJobError(f"Der Bibliotheksordner ist nicht lesbar: {exc}") from exc
+            server_items, server_note = await self._server_items(settings.audiobookshelf)
+
+            async with self._sessions() as session:
+                result = await inventory.apply_scan(session, scan, server_items, now=utcnow())
+                await session.commit()
+        looked_up, more, _error = await self._look_up_unknown(set())
+        linked, settled = await self._link()
+        refreshed = await self._refresh_series()
+        if refreshed:
+            # New volumes in the catalog: folders without ASIN may match them now.
+            linked_now, settled_now = await self._link()
+            linked += linked_now
+            settled += settled_now
+
+        summary: dict[str, Any] = {
+            **result.as_dict(),
+            "audiobookshelf": server_note,
+            "looked_up": looked_up,
+            "linked": linked,
+            "wishes_fulfilled": settled,
+            "series_refreshed": refreshed,
+        }
+        if more:
+            # A large library: the other ASINs follow right away, not six hours later.
+            await self.enqueue_lookup()
+            summary["lookup_queued"] = True
+        # Wishes found in the library, folders linked to a book, new items in Audiobookshelf:
+        # tag the books with the people who asked (``jobs/request_tags.py``).
+        await queue_request_tags(self._queue)
+        async with self._sessions() as session:
+            summary["unmatched"] = await _count_unmatched(session)
+        # Where each book belongs by the name templates (UP-24). Only reads the database.
+        async with self._sessions() as session:
+            review = await check_library(session, settings.library, now=utcnow())
+            await session.commit()
+        summary["review"] = review.as_dict()
+        if settings.library.auto_sort_new:
+            summary["auto_sort"] = await self._auto_sort(settings.library)
+        logger.info(
+            "Library read: %d books, %d new, %d missing, %d linked",
+            result.books,
+            result.added,
+            result.missing,
+            linked,
+        )
+        return summary
+
+    async def _link(self) -> tuple[int, list[int]]:
+        """Link rows to the catalog. Returns how many, and the wishes fulfilled by that."""
+        async with self._sessions() as session:
+            linked = await inventory.match_items(session)
+            await inventory.remember_item_folders(session, linked)
+            settled = await inventory.settle_wishes(session, linked)
+            await session.commit()
+        return len(linked), settled
+
+    async def _auto_sort(self, settings: LibrarySettings) -> dict[str, Any]:
+        """Move new folders whose identity is certain (setting ``auto_sort_new``, AP-254)."""
+        async with self._sessions() as session:
+            ids = await sorting.auto_candidates(session, now=utcnow())
+            if not ids:
+                return {"queued": 0}
+            steps = await sorting.plan(session, settings, ids)
+            run_id, rows = await sorting.start_run(
+                session, steps, requested_by="automatisch", auto=True
+            )
+            if rows:
+                await queue_moves(self._queue, run_id, session=session)
+            await session.commit()
+        return {
+            "run_id": run_id if rows else None,
+            "queued": len(rows),
+            "refused": len(steps) - len(rows),
+        }
+
+    async def _server_items(
+        self, settings: AudiobookshelfSettings
+    ) -> tuple[list[ServerItem] | None, str]:
+        """What Audiobookshelf shows, and a note for the result."""
+        try:
+            target_client = self._adapters.library_target(settings)
+            if not settings.library_id:
+                raise NotConfiguredError("Audiobookshelf", ["library_id"])
+        except NotConfiguredError:
+            return None, "nicht eingerichtet"
+        try:
+            async with aclosing(target_client) as target:
+                items = await target.list_items(settings.library_id)
+        except IntegrationError as exc:
+            logger.warning("Audiobookshelf not reachable while reading the library: %s", exc)
+            return None, f"nicht erreichbar: {exc}"
+        return items, "gelesen"
+
+    async def look_up(self, context: JobContext) -> JobResult:
+        """Look up every unknown ASIN of the library, batch by batch, and link the folders."""
+        tried: set[str] = set()
+        looked_up = linked = 0
+        settled: list[int] = []
+        error: str | None = None
+        more = True
+        while more and error is None:
+            done, more, error = await self._look_up_unknown(tried)
+            looked_up += done
+            if done:
+                count, fulfilled = await self._link()
+                linked += count
+                settled += fulfilled
+        if linked:
+            settings = self._store.current
+            async with self._sessions() as session:
+                await check_library(session, settings.library, now=utcnow())
+                await session.commit()
+        if linked:
+            await queue_request_tags(self._queue)
+        async with self._sessions() as session:
+            remaining = len(await inventory.unmatched_asins(session))
+            unmatched = await _count_unmatched(session)
+        logger.info("ASINs looked up: %d, folders linked: %d", looked_up, linked)
+        return {
+            "looked_up": looked_up,
+            "linked": linked,
+            "wishes_fulfilled": settled,
+            "remaining": remaining,
+            "unmatched": unmatched,
+            "stopped": error,
+        }
+
+    async def _look_up_unknown(self, tried: set[str]) -> tuple[int, bool, str | None]:
+        """Take one batch of unknown ASINs into the catalog, skipping ``tried``.
+
+        Returns how many were looked up, whether more are waiting, and why it stopped early.
+        """
+        async with self._sessions() as session:
+            pending = [
+                asin for asin in await inventory.unmatched_asins(session) if asin not in tried
+            ]
+        batch = pending[:LOOKUPS_PER_RUN]
+        done = 0
+        for asin in batch:
+            tried.add(asin)
+            async with self._sessions() as session:
+                try:
+                    found = await self._metadata.get_edition(asin)
+                    await self._take_edition(session, asin, found)
+                except IntegrationError as exc:
+                    await session.rollback()
+                    logger.warning("Lookup of %s failed, trying again next run: %s", asin, exc)
+                    return done, True, str(exc)
+                done += 1
+                await session.commit()
+        return done, len(pending) > len(batch), None
+
+    async def _take_edition(
+        self, session: AsyncSession, asin: str, found: EditionMetadata | None
+    ) -> None:
+        """Put what Audible says about ``asin`` into the catalog, or search instead.
+
+        Folders for which Audible's answer cannot be right (unknown ASIN, another language)
+        are searched by title, author and language. Flushes, does not commit.
+        """
+        rows = await _rows_with_asin(session, asin)
+        wrong = {row.id for row in rows if wrong_asin.contradicts(found, row.detected or {})}
+        if found is not None and len(wrong) < len(rows):
+            try:
+                await add_edition(session, found)
+            except CatalogError as exc:
+                await session.rollback()
+                rows = await _rows_with_asin(session, asin)
+                inventory.mark_lookup_failed(rows, asin, str(exc))
+        for row in rows:
+            if row.id in wrong:
+                await self._search_instead(session, row, asin, found)
+        await session.flush()
+
+    async def _search_instead(
+        self,
+        session: AsyncSession,
+        row: LibraryItem,
+        asin: str,
+        found: EditionMetadata | None,
+    ) -> None:
+        detected = row.detected or {}
+        query = wrong_asin.search_query(detected)
+        replacement = None
+        if query is not None:
+            results = await self._metadata.search(
+                query,
+                language=wrong_asin.folder_language(detected),
+                limit=wrong_asin.SEARCH_LIMIT,
+            )
+            replacement = wrong_asin.pick_replacement(results, detected, asin)
+        if replacement is not None:
+            await add_edition(session, replacement)
+            record(
+                session,
+                "library.asin_replaced",
+                f"Falsche ASIN {asin} in {row.path}"
+                + (f" („{found.title}“)" if found is not None else "")
+                + f", stattdessen „{replacement.title}“ "
+                + f"({replacement.asin or replacement.provider_id})",
+                data={"library_item_id": row.id, "wrong": asin},
+            )
+        row.detected = inventory.with_lookup_revision(
+            wrong_asin.note(detected, asin, found, replacement)
+        )
+
+    async def _refresh_series(self) -> int:
+        """Fetch all volumes of owned series not checked lately. Returns how many."""
+        now = utcnow()
+        async with self._sessions() as session:
+            ids = await inventory.owned_series_ids(session)
+            due = list(
+                await session.scalars(
+                    select(Series)
+                    .where(Series.id.in_(ids), Series.audible_id.is_not(None))
+                    .order_by(Series.volumes_checked_at.is_not(None), Series.volumes_checked_at)
+                )
+            )
+            work = [
+                (series.id, series.audible_id or "", series.language)
+                for series in due
+                if series.volumes_checked_at is None
+                or now - series.volumes_checked_at >= SERIES_RECHECK
+            ][:SERIES_PER_RUN]
+        done = 0
+        for series_id, audible_id, language in work:
+            try:
+                found = await self._metadata.get_series(audible_id, language=language)
+            except IntegrationError as exc:
+                logger.warning("Volumes of series %s not fetched: %s", audible_id, exc)
+                break
+            async with self._sessions() as session:
+                if found is not None and found.language in {None, language}:
+                    try:
+                        await add_series(session, found)
+                    except CatalogError as exc:
+                        await session.rollback()
+                        logger.info("Volumes of series %s not taken over: %s", audible_id, exc)
+                await self._fill_positions(session, series_id)
+                series = await session.get(Series, series_id)
+                if series is not None:
+                    series.volumes_checked_at = now
+                await session.commit()
+            done += 1
+        return done
+
+    async def _fill_positions(self, session: AsyncSession, series_id: int) -> None:
+        """Volumes Audible lists without a position get Hardcover's, if Hardcover is on."""
+        settings = self._store.current.hardcover
+        if not settings.enabled:
+            return
+        unnumbered = await session.scalar(
+            select(SeriesBook.book_id)
+            .where(
+                SeriesBook.series_id == series_id,
+                SeriesBook.position.is_(None),
+                SeriesBook.position_locked.is_(False),
+            )
+            .limit(1)
+        )
+        if unnumbered is None:
+            return
+        try:
+            async with self._adapters.hardcover(settings) as client:
+                await check_series(session, series_id, client, works=False)
+        except (NotConfiguredError, IntegrationError) as exc:
+            logger.info("Series %s not compared with Hardcover: %s", series_id, exc)
+
+
+async def _count_unmatched(session: AsyncSession) -> int:
+    rows = await session.scalars(
+        select(LibraryItem.id).where(
+            LibraryItem.book_id.is_(None), LibraryItem.is_missing.is_(False)
+        )
+    )
+    return len(list(rows))

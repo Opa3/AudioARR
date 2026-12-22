@@ -1,0 +1,148 @@
+name: CI
+
+# Runs on GitHub-hosted runners only (docs/ci.md): this repository is public, and a runner of
+# our own must never run code from the pull requests of strangers.
+#   - pull requests, also from forks, only check and test, with a read-only token and no secrets
+#   - only pushes to main and version tags of this repository publish the image
+#   - everything runs inside Docker builds or containers
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CI_NAME: audioarr-ci-${{ github.run_id }}-${{ github.run_attempt }}
+
+jobs:
+  check:
+    name: Prüfen und Testen
+    runs-on: ubuntu-latest
+    # The backend tests alone take about 19 minutes when nothing is cached, and GitHub's runners
+    # keep no Docker cache between runs.
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Formatierung, Linting, Typprüfung und Tests
+        run: docker build --progress=plain --target check --tag "${CI_NAME}-check" .
+
+      - name: Aufräumen (nur eigene Objekte)
+        if: always()
+        run: docker image rm --force "${CI_NAME}-check" 2>/dev/null || true
+
+  image:
+    name: Image bauen und starten
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Image bauen
+        run: docker build --progress=plain --tag "${CI_NAME}" .
+
+      - name: Start- und Health-Test
+        run: scripts/smoke-test.sh "${CI_NAME}" "${CI_NAME}"
+
+      - name: Aufräumen (nur eigene Objekte)
+        if: always()
+        run: |
+          docker rm --force --volumes "${CI_NAME}" 2>/dev/null || true
+          docker image rm --force "${CI_NAME}" 2>/dev/null || true
+
+  publish:
+    name: Veröffentlichen nach GHCR
+    # Only what landed on main and release tags of this repository. Never pull requests, never
+    # by hand, never from a fork.
+    needs: image
+    if: >-
+      github.repository == 'Opa3/AudioARR' &&
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The only job that may write packages.
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/opa3/audioarr
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Tags bestimmen
+        id: tags
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' backend/pyproject.toml | head -n 1)"
+          tags=("${IMAGE}:sha-${GITHUB_SHA::12}")
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            release="${GITHUB_REF#refs/tags/v}"
+            if [[ "${release}" != "${version}" ]]; then
+              echo "::error::Tag v${release} passt nicht zu version = \"${version}\" in backend/pyproject.toml"
+              exit 1
+            fi
+            tags+=("${IMAGE}:${release}")
+            # 1.2.3 also moves 1.2; pre-releases (1.2.3-rc.1) get only their own tag.
+            if [[ "${release}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              tags+=("${IMAGE}:${release%.*}")
+            fi
+          else
+            tags+=("${IMAGE}:main")
+          fi
+          printf '%s\n' "${tags[@]}" > "${RUNNER_TEMP}/${CI_NAME}-tags"
+          printf 'Tags:\n'; cat "${RUNNER_TEMP}/${CI_NAME}-tags"
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
+      - name: Image bauen
+        env:
+          VERSION: ${{ steps.tags.outputs.version }}
+        run: |
+          args=()
+          while read -r tag; do args+=(--tag "${tag}"); done < "${RUNNER_TEMP}/${CI_NAME}-tags"
+          docker build --progress=plain \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.version=${VERSION}" \
+            --label "org.opencontainers.image.title=AudioARR" \
+            "${args[@]}" .
+
+      - name: Hochladen
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Own Docker config for this run: the login never lands in the runner's default one.
+          export DOCKER_CONFIG="${RUNNER_TEMP}/${CI_NAME}-docker"
+          mkdir -p "${DOCKER_CONFIG}"
+          printf '%s' "${GHCR_TOKEN}" | docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin
+          while read -r tag; do docker push "${tag}"; done < "${RUNNER_TEMP}/${CI_NAME}-tags"
+          docker logout ghcr.io
+
+      - name: Aufräumen (nur eigene Objekte)
+        if: always()
+        run: |
+          rm -rf "${RUNNER_TEMP}/${CI_NAME}-docker"
+          if [ -f "${RUNNER_TEMP}/${CI_NAME}-tags" ]; then
+            while read -r tag; do docker image rm "${tag}" 2>/dev/null || true; done \
+              < "${RUNNER_TEMP}/${CI_NAME}-tags"
+            rm -f "${RUNNER_TEMP}/${CI_NAME}-tags"
+          fi

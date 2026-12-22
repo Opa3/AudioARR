@@ -1,0 +1,10 @@
+{
+  "tv": {
+    "name": "tv",
+    "savePath": "/data/downloads/torrents/tv"
+  },
+  "movies": {
+    "name": "movies",
+    "savePath": "/data/downloads/torrents/movies"
+  }
+}

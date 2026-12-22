@@ -1,0 +1,9 @@
+{
+  "status": "healthy",
+  "timestamp": "2026-11-15T15:00:00.000Z",
+  "checks": {
+    "server": true,
+    "database": true,
+    "redis": true
+  }
+}

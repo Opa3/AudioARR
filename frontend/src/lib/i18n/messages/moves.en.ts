@@ -1,0 +1,72 @@
+import type { movesDe } from './moves.de';
+
+/** Sorting the library: dry run, runs, undo (UP-25). */
+export const movesEn: Record<keyof typeof movesDe, string> = {
+	'moves.title': 'Sort library',
+	'moves.link': 'Show runs',
+	'moves.help':
+		'Folders are only ever renamed on the same file system, never copied. Hardlinks of downloads that are still seeding stay intact, and Audiobookshelf keeps its books and listening progress. Every run can be undone.',
+	'moves.select': 'Select for moving',
+	'moves.selectSure': 'Select all certain ones',
+	'moves.selectNone': 'Clear selection',
+	'moves.selected': '{count} selected',
+	'moves.dryRun': 'Dry run',
+	'moves.dryRunning': 'Dry run …',
+
+	'moves.plan.title': 'Dry run',
+	'moves.plan.help': 'Nothing has been moved yet. This is what would happen:',
+	'moves.plan.summary': '{movable} of {total} books can be moved.',
+	'moves.plan.start': 'Move now ({count})',
+	'moves.plan.starting': 'Starting …',
+	'moves.plan.cancel': 'Cancel',
+	'moves.plan.ok': 'Can be moved',
+	'moves.plan.refused': 'Will not be moved',
+	'moves.plan.create': 'New folders: {folders}',
+	'moves.plan.files': '{count} files',
+	'moves.started': 'Run started: {count} books are being moved.',
+	'moves.showRun': 'Show run',
+
+	'moves.code.source_missing': 'The book folder is gone',
+	'moves.code.target_exists': 'Something is at the target already',
+	'moves.code.unsafe_path': 'Unsafe path',
+	'moves.code.other_filesystem':
+		'The target is on another file system. Only renaming is allowed, never copying.',
+	'moves.code.no_permission': 'AudioARR may not change the folder',
+	'moves.code.busy': 'Being worked on right now',
+	'moves.code.duplicate_target': 'Another book goes to the same target',
+	'moves.code.not_proposed': 'No other place proposed',
+	'moves.code.io_error': 'Error accessing the disk',
+	'moves.warning.linked_files':
+		'{detail} files are hardlinks, e.g. of a download that is still seeding. Renaming leaves them unchanged.',
+	'moves.warning.unsure': 'Not identified for certain: please check the target',
+	'moves.warning.ignored': 'Was set to "leave as it is"',
+
+	'moves.status.pending': 'Waiting',
+	'moves.status.moving': 'Moving',
+	'moves.status.done': 'Moved',
+	'moves.status.failed': 'Failed',
+	'moves.status.undone': 'Moved back',
+	'moves.abs.scan': 'Audiobookshelf: scan follows',
+	'moves.abs.waiting': 'Audiobookshelf: looking …',
+	'moves.abs.kept': 'Audiobookshelf: same book, listening progress stays',
+	'moves.abs.found': 'Audiobookshelf: found',
+	'moves.abs.new_item': 'Audiobookshelf: added as a new book, please check listening progress',
+	'moves.abs.not_found': 'Audiobookshelf: not found at the new place',
+	'moves.abs.not_checked': 'Audiobookshelf: not checked',
+	'moves.createdDirs': 'Created: {folders}',
+	'moves.removedDirs': 'Empty afterwards and removed: {folders}',
+
+	'moves.runs.title': 'Runs',
+	'moves.runs.empty': 'No runs yet.',
+	'moves.runs.by': 'by {name}',
+	'moves.runs.auto': 'automatic',
+	'moves.runs.undo': 'Undo run',
+	'moves.runs.open': 'running',
+	'moves.runs.total': '{count} books',
+	'moves.runs.details': 'Details',
+	'moves.undo': 'Undo',
+	'moves.undoConfirm': 'Yes, move {count} books back',
+	'moves.undoStarted': 'Undo run started.',
+	'moves.refresh': 'Refresh',
+	'moves.back': 'Check library'
+};

@@ -1,0 +1,924 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens of the look "Graphit": a neutral graphite frame with paper-white text, flat
+ * surfaces and no decorative gradients; the covers bring the colour. Components use the semantic
+ * colours below (bg-surface, text-fg, ...) and never raw palette colours, so light and dark mode
+ * need no per-component styles.
+ *
+ * The accent is the main action and the active entry. It is paper-white on graphite and ink on
+ * paper, so it never competes with a cover. States have their own colours: ok (there), warn
+ * (waits on a person), info (AudioARR is working), danger (a problem). The avatar is the one warm
+ * spot of the frame and the same in both modes; where a list names several people, each initial
+ * takes one of four person colours (the first is the avatar's). A scrim darkens a cover under
+ * what lies on it: covers are pictures and do not change with the mode, so neither does what lies
+ * on them. A card that takes its colour from a cover (a stage) starts on the stage colour and keeps
+ * it when the colour cannot be read; such a card is dark in both modes, so the states on it keep
+ * the colours of the dark mode (class on-cover). Nothing is blurred: surfaces are flat.
+ *
+ * The request app (data-area="app" on the root, set in app.html before the first paint) follows
+ * the portal prototype: "paper" is fg and accent, "ink" is accent-fg, "ground" is surface, "line"
+ * is border. Dark is the same in both areas; in light mode the request app takes the prototype's
+ * paper. Its states: ok (green) is ready to listen, info (blue) waits or is on the way, warn
+ * (amber) is a question to the person; the portal shows no danger.
+ */
+:root {
+	color-scheme: light;
+	--surface: #f5f4ef;
+	--surface-raised: #ffffff;
+	--surface-sunken: #edebe5;
+	--surface-hover: #e8e6df;
+	--border: #dfddd5;
+	--border-strong: #c9c6bc;
+	--fg: #18191a;
+	--fg-muted: #5a5955;
+	--fg-faint: #6b6964;
+	--accent: #18191a;
+	--accent-fg: #f5f4ef;
+	--accent-soft: #e8e6df;
+	--ok: #15803d;
+	--warn: #b45309;
+	--info: #1d63b8;
+	--danger: #b91c1c;
+	--avatar: #b3562f;
+	--avatar-fg: #ffffff;
+	--person-1: #b3562f;
+	--person-2: #3b7b67;
+	--person-3: #a2557f;
+	--person-4: #566fae;
+	--scrim: rgb(15 16 17 / 0.6);
+	--scrim-fg: #ffffff;
+	--scrim-ink: #111111;
+	--stage: #26282b;
+	--on-stage: rgb(255 255 255 / 0.86);
+	/* Behind the story "Seit deinem letzten Besuch": the view darkened, the same in both modes. */
+	--backdrop: rgb(0 0 0 / 0.82);
+	accent-color: var(--accent);
+}
+
+/*
+ * The light paper of the request app. ok and info keep the values above: the prototype's
+ * #1f8a4c and #1f6fd1 reach only 4.0:1 and 4.5:1 on this ground, too little for text.
+ */
+:root[data-area='app'] {
+	--surface: #f6f4ef;
+	--surface-raised: #ffffff;
+	--border: #e2dfd6;
+	--fg: #141516;
+	--fg-muted: #5c5b57;
+	--fg-faint: #6f6d67;
+	--accent: #141516;
+	--accent-fg: #f6f4ef;
+	--warn: #855c00;
+}
+
+/*
+ * The timing of every movement of the request app (`MOTION` in #lib/motion.ts, which a test
+ * holds equal to this block): `--motion-<name>` is how long it takes, `--motion-<name>-delay` how
+ * long it waits, `--motion-ease-<curve>` its curve. Components write `duration-(--motion-press)
+ * ease-(--motion-ease-answer)`; the admin area has none of them.
+ */
+:root[data-area='app'] {
+	--motion-press: 120ms;
+	--motion-hover: 120ms;
+	--motion-sheet-in: 440ms;
+	--motion-sheet-out: 320ms;
+	--motion-page-in: 360ms;
+	--motion-page-out: 220ms;
+	--motion-scrim-in: 260ms;
+	--motion-scrim-out: 240ms;
+	--motion-cover-in: 460ms;
+	--motion-swipe-back: 200ms;
+	--motion-label: 140ms;
+	--motion-spin: 700ms;
+	--motion-check: 360ms;
+	--motion-check-delay: 60ms;
+	--motion-done: 240ms;
+	--motion-rail: 480ms;
+	--motion-rail-delay: 200ms;
+	--motion-step: 240ms;
+	--motion-to-tab: 720ms;
+	--motion-tab-pulse: 360ms;
+	--motion-toast-in: 360ms;
+	--motion-toast-out: 240ms;
+	--motion-hero-swap: 260ms;
+	--motion-hero-colour: 600ms;
+	--motion-hero-dots: 240ms;
+	--motion-circle-seen: 240ms;
+	--motion-chevron: 200ms;
+	--motion-story-open: 320ms;
+	--motion-story-colour: 420ms;
+	--motion-story-rise: 420ms;
+	--motion-intro-rise: 360ms;
+	--motion-intro-fan: 600ms;
+	--motion-intro-dots: 240ms;
+	--motion-ease-answer: cubic-bezier(0.2, 0.8, 0.2, 1);
+	--motion-ease-travel: cubic-bezier(0.65, 0, 0.35, 1);
+	--motion-ease-leave: cubic-bezier(0.4, 0, 1, 1);
+	--motion-ease-standard: ease;
+	--motion-ease-linear: linear;
+}
+
+:root[data-theme='dark'] {
+	color-scheme: dark;
+	--surface: #141516;
+	--surface-raised: #1c1d1f;
+	--surface-sunken: #0f1011;
+	--surface-hover: #282a2d;
+	--border: #2a2c2f;
+	--border-strong: #3c3f43;
+	--fg: #f1efe9;
+	--fg-muted: #a8a69f;
+	--fg-faint: #8f8e88;
+	--accent: #f1efe9;
+	--accent-fg: #141516;
+	--accent-soft: #282a2d;
+	--ok: #3fcf7b;
+	--warn: #f2c230;
+	--info: #4f9ff5;
+	--danger: #f0584c;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) {
+		color-scheme: dark;
+		--surface: #141516;
+		--surface-raised: #1c1d1f;
+		--surface-sunken: #0f1011;
+		--surface-hover: #282a2d;
+		--border: #2a2c2f;
+		--border-strong: #3c3f43;
+		--fg: #f1efe9;
+		--fg-muted: #a8a69f;
+		--fg-faint: #8f8e88;
+		--accent: #f1efe9;
+		--accent-fg: #141516;
+		--accent-soft: #282a2d;
+		--ok: #3fcf7b;
+		--warn: #f2c230;
+		--info: #4f9ff5;
+		--danger: #f0584c;
+	}
+}
+
+/*
+ * Colour themes: each has a light and a dark variant and replaces the tokens above, nothing
+ * else (`data-palette` on the root; Graphit, the look above, has none). A theme in the light mode
+ * and in the dark mode is chosen apart from "Hell, Dunkel, Wie mein Gerät". The colours are
+ * flat, no gradients; the accent is the theme's own colour. Every pair of text and ground was
+ * checked against WCAG (palettes.spec.ts holds the ratios: text 7:1, quiet text, accent and
+ * states 4.5:1 on every ground). The dark block is written twice, as above: for the chosen dark
+ * mode and for the device's.
+ * `--stage` is the dark ground of a card in the colour of a cover, tinted for the theme.
+ */
+
+/* espresso: Flame "espresso" (#21211f, #d1b59a) for dark; Coolors "coffee" (#ede0d4 #e6ccb2 #ddb892 #b08968 #7f5539) for light */
+:root[data-palette='espresso'] {
+	--surface: #f6eee6;
+	--surface-raised: #fffaf5;
+	--surface-sunken: #ede0d4;
+	--surface-hover: #e8d6c3;
+	--border: #e6ccb2;
+	--border-strong: #d3b08a;
+	--fg: #2b1d14;
+	--fg-muted: #664c39;
+	--fg-faint: #755944;
+	--accent: #7f5539;
+	--accent-fg: #fffaf5;
+	--accent-soft: #ede0d4;
+	--ok: #116932;
+	--warn: #934407;
+	--info: #1b5aa8;
+	--danger: #b21b1b;
+	--stage: #353531;
+}
+
+:root[data-palette='espresso'][data-theme='dark'] {
+	--surface: #21211f;
+	--surface-raised: #2a2a27;
+	--surface-sunken: #1a1a18;
+	--surface-hover: #353531;
+	--border: #3a3935;
+	--border-strong: #55524a;
+	--fg: #efe5d8;
+	--fg-muted: #bdb0a0;
+	--fg-faint: #a69b8e;
+	--accent: #d1b59a;
+	--accent-fg: #21211f;
+	--accent-soft: #37332d;
+	--ok: #3fcf7b;
+	--warn: #f2c230;
+	--info: #5da6f6;
+	--danger: #f48077;
+}
+
+/* hermes: Hermes dashboard "Hermes Teal" (#041c1c, #ffe6cb, gold #ffbd38) for dark; Coolors teal and cream for light */
+:root[data-palette='hermes'] {
+	--surface: #f7f0e4;
+	--surface-raised: #fffcf6;
+	--surface-sunken: #efe5d3;
+	--surface-hover: #e7dcc7;
+	--border: #e0d4bc;
+	--border-strong: #c9b998;
+	--fg: #0a2e2e;
+	--fg-muted: #3d5c5a;
+	--fg-faint: #4f6663;
+	--accent: #0b6460;
+	--accent-fg: #fffcf6;
+	--accent-soft: #dfeadf;
+	--ok: #126b33;
+	--warn: #974608;
+	--info: #1b5dad;
+	--danger: #b71c1c;
+	--stage: #123636;
+}
+
+:root[data-palette='hermes'][data-theme='dark'] {
+	--surface: #041c1c;
+	--surface-raised: #0a2828;
+	--surface-sunken: #021414;
+	--surface-hover: #123636;
+	--border: #14403f;
+	--border-strong: #215a57;
+	--fg: #ffe6cb;
+	--fg-muted: #b5c4b8;
+	--fg-faint: #8fa89f;
+	--accent: #ffbd38;
+	--accent-fg: #041c1c;
+	--accent-soft: #123636;
+	--ok: #3fcf7b;
+	--warn: #f2c230;
+	--info: #53a1f5;
+	--danger: #f3786e;
+}
+
+/* nous: Hermes "Nous Blue" (#e8f2fd, #0053fd) for light; GitHub dark chrome with Nous blue #4a84fe for dark */
+:root[data-palette='nous'] {
+	--surface: #eaf3fd;
+	--surface-raised: #ffffff;
+	--surface-sunken: #dde9f7;
+	--surface-hover: #d3e2f4;
+	--border: #cddcee;
+	--border-strong: #aec4e0;
+	--fg: #101826;
+	--fg-muted: #43536b;
+	--fg-faint: #54657f;
+	--accent: #0053fd;
+	--accent-fg: #ffffff;
+	--accent-soft: #dae6f6;
+	--ok: #126e35;
+	--warn: #9b4708;
+	--info: #1c5fb1;
+	--danger: #b91c1c;
+	--stage: #21262d;
+}
+
+:root[data-palette='nous'][data-theme='dark'] {
+	--surface: #0d1117;
+	--surface-raised: #161b22;
+	--surface-sunken: #090c10;
+	--surface-hover: #21262d;
+	--border: #30363d;
+	--border-strong: #484f58;
+	--fg: #e6edf3;
+	--fg-muted: #a3adb9;
+	--fg-faint: #8892a0;
+	--accent: #4a84fe;
+	--accent-fg: #0d1117;
+	--accent-soft: #16223d;
+	--ok: #3fcf7b;
+	--warn: #f2c230;
+	--info: #4f9ff5;
+	--danger: #f16357;
+}
+
+/* midnight: Hermes "Midnight" (#08081c, #ddd6ff, #8b80e8) for dark; Coolors lavender (#dabfff #907ad6 #4f518c #2c2a4a) for light */
+:root[data-palette='midnight'] {
+	--surface: #f4f1fc;
+	--surface-raised: #ffffff;
+	--surface-sunken: #e9e4f7;
+	--surface-hover: #e0daf3;
+	--border: #d8d0ef;
+	--border-strong: #b9aee0;
+	--fg: #1b1a3a;
+	--fg-muted: #4a4a7d;
+	--fg-faint: #5d5d8d;
+	--accent: #5b45d1;
+	--accent-fg: #ffffff;
+	--accent-soft: #e0daf3;
+	--ok: #126b33;
+	--warn: #974608;
+	--info: #1b5dad;
+	--danger: #b71c1c;
+	--stage: #1a1a4a;
+}
+
+:root[data-palette='midnight'][data-theme='dark'] {
+	--surface: #08081c;
+	--surface-raised: #0d0d28;
+	--surface-sunken: #06061a;
+	--surface-hover: #1a1a4a;
+	--border: #1e1e52;
+	--border-strong: #33337a;
+	--fg: #ddd6ff;
+	--fg-muted: #a5a1d6;
+	--fg-faint: #8884c2;
+	--accent: #8b80e8;
+	--accent-fg: #08081c;
+	--accent-soft: #1a1a4a;
+	--ok: #3fcf7b;
+	--warn: #f2c230;
+	--info: #4f9ff5;
+	--danger: #f0584c;
+}
+
+/* ember: Hermes "Ember" (#160800, #ffd8b0, #d97316) for dark; parchment with burnt orange for light */
+:root[data-palette='ember'] {
+	--surface: #fbf1e6;
+	--surface-raised: #fffaf4;
+	--surface-sunken: #f3e3d1;
+	--surface-hover: #ecd6bf;
+	--border: #e8d2ba;
+	--border-strong: #d3b392;
+	--fg: #2a1206;
+	--fg-muted: #6a4630;
+	--fg-faint: #7a5439;
+	--accent: #af450a;
+	--accent-fg: #fffaf4;
+	--accent-soft: #f3e3d1;
+	--ok: #116932;
+	--warn: #934407;
+	--info: #1b5aa8;
+	--danger: #b21b1b;
+	--stage: #2a1408;
+}
+
+:root[data-palette='ember'][data-theme='dark'] {
+	--surface: #160800;
+	--surface-raised: #1e0e04;
+	--surface-sunken: #100600;
+	--surface-hover: #2a1408;
+	--border: #3a1c08;
+	--border-strong: #5a3017;
+	--fg: #ffd8b0;
+	--fg-muted: #cfa27c;
+	--fg-faint: #b0835f;
+	--accent: #d97316;
+	--accent-fg: #160800;
+	--accent-soft: #341800;
+	--ok: #3fcf7b;
+	--warn: #f2c230;
+	--info: #4f9ff5;
+	--danger: #f0584c;
+}
+
+/* rose: Hermes "Rosé" (#1a0f15, #ffd4e1, #f9a8d4) for dark; Coolors pinks (#ffe5ec #ffc2d1) and berry #89023e for light */
+:root[data-palette='rose'] {
+	--surface: #fff4f7;
+	--surface-raised: #ffffff;
+	--surface-sunken: #ffe5ec;
+	--surface-hover: #ffd9e3;
+	--border: #ffc2d1;
+	--border-strong: #f0a3b9;
+	--fg: #2a1019;
+	--fg-muted: #78374f;
+	--fg-faint: #8c4a62;
+	--accent: #89023e;
+	--accent-fg: #ffffff;
+	--accent-soft: #ffe5ec;
+	--ok: #126e35;
+	--warn: #9d4808;
+	--info: #1c60b3;
+	--danger: #b91c1c;
+	--stage: #33202b;
+}
+
+:root[data-palette='rose'][data-theme='dark'] {
+	--surface: #1a0f15;
+	--surface-raised: #241520;
+	--surface-sunken: #140a10;
+	--surface-hover: #33202b;
+	--border: #3a2430;
+	--border-strong: #563646;
+	--fg: #ffd4e1;
+	--fg-muted: #cfa3b5;
+	--fg-faint: #b0869a;
+	--accent: #f9a8d4;
+	--accent-fg: #1a0f15;
+	--accent-soft: #3d2132;
+	--ok: #3fcf7b;
+	--warn: #f2c230;
+	--info: #4f9ff5;
+	--danger: #f16357;
+}
+
+/* wald: Coolors sage (#cad2c5 #84a98c #52796f #354f52 #2f3e46), an own idea */
+:root[data-palette='wald'] {
+	--surface: #f2f5ee;
+	--surface-raised: #fbfcf9;
+	--surface-sunken: #e6ebe0;
+	--surface-hover: #dce4d5;
+	--border: #cad2c5;
+	--border-strong: #a9b6a3;
+	--fg: #1c2b2f;
+	--fg-muted: #41584f;
+	--fg-faint: #53695f;
+	--accent: #3f665c;
+	--accent-fg: #fbfcf9;
+	--accent-soft: #e1e8dc;
+	--ok: #126e35;
+	--warn: #9b4708;
+	--info: #1c5fb1;
+	--danger: #b91c1c;
+	--stage: #2f3e46;
+}
+
+:root[data-palette='wald'][data-theme='dark'] {
+	--surface: #1d292c;
+	--surface-raised: #25343a;
+	--surface-sunken: #172123;
+	--surface-hover: #2f3e46;
+	--border: #354f52;
+	--border-strong: #52796f;
+	--fg: #e1e9d8;
+	--fg-muted: #aebcab;
+	--fg-faint: #99aa9b;
+	--accent: #84a98c;
+	--accent-fg: #16201f;
+	--accent-soft: #2b3940;
+	--ok: #3fcf7b;
+	--warn: #f2c230;
+	--info: #6caff7;
+	--danger: #f59088;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root[data-palette='espresso']:not([data-theme='light']) {
+		--surface: #21211f;
+		--surface-raised: #2a2a27;
+		--surface-sunken: #1a1a18;
+		--surface-hover: #353531;
+		--border: #3a3935;
+		--border-strong: #55524a;
+		--fg: #efe5d8;
+		--fg-muted: #bdb0a0;
+		--fg-faint: #a69b8e;
+		--accent: #d1b59a;
+		--accent-fg: #21211f;
+		--accent-soft: #37332d;
+		--ok: #3fcf7b;
+		--warn: #f2c230;
+		--info: #5da6f6;
+		--danger: #f48077;
+	}
+
+	:root[data-palette='hermes']:not([data-theme='light']) {
+		--surface: #041c1c;
+		--surface-raised: #0a2828;
+		--surface-sunken: #021414;
+		--surface-hover: #123636;
+		--border: #14403f;
+		--border-strong: #215a57;
+		--fg: #ffe6cb;
+		--fg-muted: #b5c4b8;
+		--fg-faint: #8fa89f;
+		--accent: #ffbd38;
+		--accent-fg: #041c1c;
+		--accent-soft: #123636;
+		--ok: #3fcf7b;
+		--warn: #f2c230;
+		--info: #53a1f5;
+		--danger: #f3786e;
+	}
+
+	:root[data-palette='nous']:not([data-theme='light']) {
+		--surface: #0d1117;
+		--surface-raised: #161b22;
+		--surface-sunken: #090c10;
+		--surface-hover: #21262d;
+		--border: #30363d;
+		--border-strong: #484f58;
+		--fg: #e6edf3;
+		--fg-muted: #a3adb9;
+		--fg-faint: #8892a0;
+		--accent: #4a84fe;
+		--accent-fg: #0d1117;
+		--accent-soft: #16223d;
+		--ok: #3fcf7b;
+		--warn: #f2c230;
+		--info: #4f9ff5;
+		--danger: #f16357;
+	}
+
+	:root[data-palette='midnight']:not([data-theme='light']) {
+		--surface: #08081c;
+		--surface-raised: #0d0d28;
+		--surface-sunken: #06061a;
+		--surface-hover: #1a1a4a;
+		--border: #1e1e52;
+		--border-strong: #33337a;
+		--fg: #ddd6ff;
+		--fg-muted: #a5a1d6;
+		--fg-faint: #8884c2;
+		--accent: #8b80e8;
+		--accent-fg: #08081c;
+		--accent-soft: #1a1a4a;
+		--ok: #3fcf7b;
+		--warn: #f2c230;
+		--info: #4f9ff5;
+		--danger: #f0584c;
+	}
+
+	:root[data-palette='ember']:not([data-theme='light']) {
+		--surface: #160800;
+		--surface-raised: #1e0e04;
+		--surface-sunken: #100600;
+		--surface-hover: #2a1408;
+		--border: #3a1c08;
+		--border-strong: #5a3017;
+		--fg: #ffd8b0;
+		--fg-muted: #cfa27c;
+		--fg-faint: #b0835f;
+		--accent: #d97316;
+		--accent-fg: #160800;
+		--accent-soft: #341800;
+		--ok: #3fcf7b;
+		--warn: #f2c230;
+		--info: #4f9ff5;
+		--danger: #f0584c;
+	}
+
+	:root[data-palette='rose']:not([data-theme='light']) {
+		--surface: #1a0f15;
+		--surface-raised: #241520;
+		--surface-sunken: #140a10;
+		--surface-hover: #33202b;
+		--border: #3a2430;
+		--border-strong: #563646;
+		--fg: #ffd4e1;
+		--fg-muted: #cfa3b5;
+		--fg-faint: #b0869a;
+		--accent: #f9a8d4;
+		--accent-fg: #1a0f15;
+		--accent-soft: #3d2132;
+		--ok: #3fcf7b;
+		--warn: #f2c230;
+		--info: #4f9ff5;
+		--danger: #f16357;
+	}
+
+	:root[data-palette='wald']:not([data-theme='light']) {
+		--surface: #1d292c;
+		--surface-raised: #25343a;
+		--surface-sunken: #172123;
+		--surface-hover: #2f3e46;
+		--border: #354f52;
+		--border-strong: #52796f;
+		--fg: #e1e9d8;
+		--fg-muted: #aebcab;
+		--fg-faint: #99aa9b;
+		--accent: #84a98c;
+		--accent-fg: #16201f;
+		--accent-soft: #2b3940;
+		--ok: #3fcf7b;
+		--warn: #f2c230;
+		--info: #6caff7;
+		--danger: #f59088;
+	}
+}
+
+@theme inline {
+	--color-surface: var(--surface);
+	--color-surface-raised: var(--surface-raised);
+	--color-surface-sunken: var(--surface-sunken);
+	--color-surface-hover: var(--surface-hover);
+	--color-border: var(--border);
+	--color-border-strong: var(--border-strong);
+	--color-fg: var(--fg);
+	--color-fg-muted: var(--fg-muted);
+	--color-fg-faint: var(--fg-faint);
+	--color-accent: var(--accent);
+	--color-accent-fg: var(--accent-fg);
+	--color-accent-soft: var(--accent-soft);
+	--color-ok: var(--ok);
+	--color-warn: var(--warn);
+	--color-info: var(--info);
+	--color-danger: var(--danger);
+	--color-avatar: var(--avatar);
+	--color-avatar-fg: var(--avatar-fg);
+	--color-person-1: var(--person-1);
+	--color-person-2: var(--person-2);
+	--color-person-3: var(--person-3);
+	--color-person-4: var(--person-4);
+	--color-scrim: var(--scrim);
+	--color-scrim-fg: var(--scrim-fg);
+	--color-scrim-ink: var(--scrim-ink);
+	--color-stage: var(--stage);
+	--color-on-stage: var(--on-stage);
+	--color-backdrop: var(--backdrop);
+}
+
+/*
+ * On a ground in the colour of a cover (the stage): dark in both modes, so are its paper, its ink
+ * and the colours of the states. Quieter text takes on-stage (white at 86 %): tint.ts makes every
+ * stage dark enough for 7:1 with white, which leaves at least 5.6:1 for it, where a solid grey
+ * like #c9c7c0 drops to 4.1:1. Dialogs never open inside such a ground.
+ */
+.on-cover {
+	--fg: #f1efe9;
+	--fg-muted: var(--on-stage);
+	--fg-faint: #8f8e88;
+	--accent: #f1efe9;
+	--accent-fg: #141516;
+	--border: rgb(255 255 255 / 0.2);
+	--ok: #3fcf7b;
+	--warn: #f2c230;
+	--info: #4f9ff5;
+	--danger: #f0584c;
+}
+
+/* Type, corners and sizes. The font files come with the build (fontsource), never from a font CDN. */
+@theme {
+	--font-sans: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+	/* Book titles and big headings, set like a book, in both areas. */
+	--font-title: 'Newsreader Variable', Georgia, ui-serif, serif;
+	--radius-sm: 0.25rem;
+	--radius-md: 0.375rem;
+	--radius-lg: 0.625rem;
+	--radius-xl: 0.625rem;
+	--radius-2xl: 0.75rem;
+	/* The corners of the request app (prototype): covers, small surfaces, cards, sheets, buttons. */
+	--radius-cover: 0.375rem;
+	--radius-panel: 0.625rem;
+	--radius-card: 1rem;
+	--radius-sheet: 1.25rem;
+	--radius-button: 0.75rem;
+	/* Its buttons: the main action of a view, and everything else one taps. */
+	--spacing-button: 3.25rem;
+	--spacing-button-sm: 2.75rem;
+	/*
+	 * Its breakpoints: from 900px a wide screen (side bar instead of the bar at the bottom), from
+	 * 1200px a wide one with room on both sides. The admin area keeps sm, md and lg.
+	 */
+	--breakpoint-desktop: 56.25rem;
+	--breakpoint-wide: 75rem;
+}
+
+/*
+ * Titles (prototype): Newsreader in medium weight, a little tight. The title of a page, the title of
+ * a book where it is the subject, the title of a section. What one taps or scans stays in Hanken
+ * Grotesk. The request app uses title-page, title-book and title-section, the admin area
+ * title-admin for its pages and title-section for the big sections of the overview.
+ */
+@utility title-page {
+	font-family: var(--font-title);
+	font-size: 2.375rem;
+	font-weight: 500;
+	line-height: 1.02;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+	overflow-wrap: break-word;
+	hyphens: auto;
+
+	@variant desktop {
+		font-size: 4rem;
+	}
+}
+
+@utility title-book {
+	font-family: var(--font-title);
+	font-size: 1.8125rem;
+	font-weight: 500;
+	line-height: 1.02;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+	overflow-wrap: break-word;
+	hyphens: auto;
+
+	@variant desktop {
+		font-size: 2.75rem;
+	}
+}
+
+/*
+ * The title of a page of the admin area (`PageHeader`): smaller than the request app's, since its
+ * pages are dense, and it grows at its own breakpoint `sm`.
+ */
+@utility title-admin {
+	font-family: var(--font-title);
+	font-size: 2.125rem;
+	font-weight: 500;
+	line-height: 1.05;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+	overflow-wrap: break-word;
+	hyphens: auto;
+
+	@variant sm {
+		font-size: 2.5rem;
+	}
+}
+
+/* The title of a card in the story "Seit deinem letzten Besuch": the same size at every width. */
+@utility title-story {
+	font-family: var(--font-title);
+	font-size: 2.375rem;
+	font-weight: 500;
+	line-height: 1.02;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+	overflow-wrap: break-word;
+	hyphens: auto;
+}
+
+/* The heading of a card of the introduction. */
+@utility title-intro {
+	font-family: var(--font-title);
+	font-size: 2.375rem;
+	font-weight: 500;
+	line-height: 1.02;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+	overflow-wrap: break-word;
+	hyphens: auto;
+
+	@variant desktop {
+		font-size: 2.875rem;
+	}
+}
+
+@utility title-section {
+	font-family: var(--font-title);
+	font-size: 1.4375rem;
+	font-weight: 500;
+	line-height: 1.15;
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+
+	@variant desktop {
+		font-size: 1.75rem;
+	}
+}
+
+/*
+ * A link inside text. The accent has the colour of the text, so a link shows by its underline:
+ * quiet at rest, full on hover.
+ */
+@utility link {
+	color: var(--accent);
+	text-decoration-line: underline;
+	text-decoration-color: var(--fg-faint);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
+
+	&:hover {
+		text-decoration-color: currentColor;
+	}
+}
+
+/*
+ * The check of "Angefragt" draws itself (an icon whose one path is shorter than 24). Its end is
+ * the resting style and the drawing runs backwards from the start, so under less motion, where
+ * the rule below takes the animation away, the check simply stands.
+ */
+@utility draw-check {
+	& path {
+		stroke-dasharray: 24;
+		animation: draw-check var(--motion-check) var(--motion-ease-answer) var(--motion-check-delay)
+			backwards;
+	}
+}
+
+@keyframes draw-check {
+	from {
+		stroke-dashoffset: 24;
+	}
+}
+
+/*
+ * A theme chosen in the request app shows at once: while `theming` is on the root (two frames,
+ * #lib/theme.svelte.ts) nothing fades from the old colours to the new.
+ */
+:root[data-area='app'].theming *,
+:root[data-area='app'].theming *::before,
+:root[data-area='app'].theming *::after {
+	transition: none !important;
+}
+
+/*
+ * Motion in the request app only answers what a person does, and not even that when they asked
+ * for less motion. Scripts ask `#lib/motion.ts` for their durations.
+ */
+@media (prefers-reduced-motion: reduce) {
+	:root[data-area='app'],
+	:root[data-area='app'] *,
+	:root[data-area='app'] *::before,
+	:root[data-area='app'] *::after {
+		animation: none !important;
+		transition: none !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+@layer base {
+	body {
+		background: var(--surface);
+		color: var(--fg);
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+	}
+
+	/*
+	 * Two faces in both areas: Newsreader for titles (the title-* utilities, `font-title`) and Hanken
+	 * Grotesk for everything else, the smaller headings included, a little tighter than the text.
+	 */
+	h1,
+	h2,
+	h3 {
+		font-family: var(--font-sans);
+		letter-spacing: -0.015em;
+	}
+
+	/*
+	 * Phones: the three tabs lie over the bottom of the view (64px, their rule and the safe area,
+	 * `data-tab-bar` in routes/app/+layout.svelte). Whatever the browser scrolls into view there,
+	 * a focused button or a sentence (`scrollIntoView`), stops above them, with room for the focus
+	 * ring. From 900px there is no bar at the bottom.
+	 */
+	@media (width < 56.25rem) {
+		:root[data-area='app']:has([data-tab-bar]) {
+			scroll-padding-bottom: calc(4rem + 1px + env(safe-area-inset-bottom) + 0.75rem);
+		}
+	}
+
+	/*
+	 * Check boxes are drawn here, so that they look alike everywhere: a quiet box at rest, the
+	 * accent with a tick once chosen, a dash while only a part of a list is chosen.
+	 */
+	input[type='checkbox'] {
+		appearance: none;
+		display: inline-grid;
+		flex: none;
+		width: 1.125rem;
+		height: 1.125rem;
+		border-radius: 0.25rem;
+		box-shadow: inset 0 0 0 1.5px var(--fg-faint);
+		cursor: pointer;
+	}
+
+	input[type='checkbox']::before {
+		content: '';
+		display: block;
+		width: 100%;
+		height: 100%;
+		background: var(--accent-fg);
+		mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+			center / 78% no-repeat;
+		opacity: 0;
+	}
+
+	input[type='checkbox']:is(:checked, :indeterminate) {
+		background: var(--accent);
+		box-shadow: none;
+	}
+
+	input[type='checkbox']:is(:checked, :indeterminate)::before {
+		opacity: 1;
+	}
+
+	input[type='checkbox']:indeterminate::before {
+		mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
+	}
+
+	input[type='checkbox']:disabled {
+		cursor: default;
+		opacity: 0.5;
+	}
+}
+
+/*
+ * The setting a search of the settings took the person to (#lib/settings/search/reveal.ts): a
+ * plain outline that fades out, no glow. Under less motion it stands until the script takes it off.
+ */
+.reveal-mark {
+	outline: 2px solid var(--color-accent);
+	outline-offset: 6px;
+	border-radius: 0.375rem;
+	animation: reveal-fade 2.6s ease-out forwards;
+}
+
+@keyframes reveal-fade {
+	0%,
+	70% {
+		outline-color: var(--color-accent);
+	}
+	100% {
+		outline-color: transparent;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.reveal-mark {
+		animation: none;
+	}
+}

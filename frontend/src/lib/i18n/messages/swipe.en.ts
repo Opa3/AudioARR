@@ -1,0 +1,72 @@
+export const swipeEn = {
+	'swipe.title': 'Swipe',
+	'swipe.link': 'Swipe: decide card by card',
+	'swipe.linkHelp': 'One book per card, checked by the AI first: right to approve, left to keep.',
+	'swipe.help':
+		'One book per card. Right approves the move, left keeps the book where it is. Nothing moves until “Move now”: by renaming only, and every run can be undone.',
+	'swipe.helpShort':
+		'Right: approve the move. Left: leave it. Nothing moves until “Move now”, by renaming only and with undo.',
+	'swipe.back': 'Check library',
+	'swipe.left': 'Still open: {count}',
+	'swipe.keys': 'Keys: → approve · ← keep · S later · ⌫ back',
+
+	'swipe.ai.progress': 'AI: {ready} of {total} checked',
+	'swipe.ai.limit': 'The AI is not checking any further right now. {reason}',
+	'swipe.ai.waiting': 'The AI is looking at the next books …',
+	'swipe.ai.waitingHelp':
+		'Cards appear as soon as the AI has checked them. This continues in the background, even when you close the page.',
+	'swipe.ai.showUnchecked': 'Show unchecked ones anyway',
+	'swipe.ai.hideUnchecked': 'Only show cards the AI has checked',
+	'swipe.ai.none': 'Not checked by the AI yet',
+	'swipe.ai.running': 'The AI is checking this folder …',
+	'swipe.ai.failed': 'AI check failed: {error}',
+	'swipe.ai.ask': 'Check with AI now',
+	'swipe.ai.retry': 'Check again',
+	'swipe.ai.details': 'AI check in detail',
+	'swipe.ai.suggests': 'The AI takes it for: {title}',
+	'swipe.ai.relink': 'Link anew',
+	'swipe.ai.relinking': 'Linking …',
+	'swipe.ai.relinkHelp':
+		'The target is not built from this book. Link it anew first, then the card comes back with the right target.',
+	'swipe.ai.relinked': 'Linked anew. The card comes back with the new target once it is checked.',
+	'swipe.ai.chip.none': 'AI: not checked',
+	'swipe.ai.chip.running': 'AI is checking …',
+	'swipe.ai.chip.failed': 'AI: failed',
+
+	'swipe.card.now': 'Now',
+	'swipe.card.target': 'Target',
+	'swipe.card.why': 'Why',
+	'swipe.card.dryRun': 'Dry run',
+	'swipe.card.movable': 'Can be moved',
+	'swipe.card.files': '{count} files',
+	'swipe.card.blocked': 'Cannot be moved right now',
+	'swipe.card.creates': 'New folders: {folders}',
+	'swipe.card.audible': 'Audible',
+	'swipe.card.audibleSearch': 'Search Audible',
+	'swipe.card.unknownTitle': 'Unknown book',
+	'swipe.card.volume': 'Volume {position}',
+
+	'swipe.approve': 'Approve',
+	'swipe.keep': 'Keep as is',
+	'swipe.later': 'Later',
+	'swipe.undo': 'Back',
+	'swipe.secondLook':
+		'The AI thinks the folder is linked to the wrong book. Better link it anew first. Swipe right once more if the target is right anyway.',
+	'swipe.refused': 'The book cannot be moved right now, the card says why.',
+
+	'swipe.pile': 'Approved: {count}',
+	'swipe.pile.show': 'Show approved',
+	'swipe.pile.takeBack': 'Take back',
+	'swipe.move': 'Move now ({count})',
+	'swipe.moving': 'Starting …',
+	'swipe.moved': 'Run started, books in it: {count}.',
+	'swipe.movedNone': 'None of the approved books could be moved.',
+	'swipe.movedRefused': 'Not moved and back in the deck:',
+
+	'swipe.done.title': 'All decided',
+	'swipe.done.approved': 'To finish, move the approved books.',
+	'swipe.done.empty': 'No cards: all books are where they belong, or already decided.',
+	'swipe.aside': 'Put aside for later: {count}',
+	'swipe.aside.show': 'Look at them now',
+	'swipe.list': 'To the list'
+};

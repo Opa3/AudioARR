@@ -1,0 +1,67 @@
+{
+  "product": {
+    "asin": "B003ZWFO7E",
+    "asset_details": [],
+    "authors": [
+      {
+        "asin": "B001IGFHW6",
+        "name": "Brandon Sanderson"
+      }
+    ],
+    "narrators": [
+      {
+        "name": "Michael Kramer"
+      },
+      {
+        "name": "Kate Reading"
+      }
+    ],
+    "content_delivery_type": "MultiPartBook",
+    "content_type": "Product",
+    "format_type": "unabridged",
+    "has_children": true,
+    "is_adult_product": false,
+    "is_listenable": true,
+    "is_vvab": false,
+    "issue_date": "2010-08-31",
+    "language": "english",
+    "isbn": "9781427209764",
+    "merchandising_summary": "<p>Kurzfassung.</p>",
+    "publisher_summary": "<p>First paragraph.</p><p>Second paragraph.</p>",
+    "product_images": {
+      "500": "https://m.media-amazon.com/images/I/example-way-of-kings._SL500_.jpg",
+      "1024": "https://m.media-amazon.com/images/I/example-way-of-kings._SL1024_.jpg"
+    },
+    "publication_name": "The Stormlight Archive",
+    "publisher_name": "Macmillan Audio",
+    "release_date": "2010-08-31",
+    "runtime_length_min": 2730,
+    "sample_url": "https://samples.audible.com/bk/aren/001117/bk_aren_001117_sample.mp3",
+    "series": [
+      {
+        "asin": "B0DMXTJ8WH",
+        "sequence": "",
+        "title": "The Cosmere",
+        "url": "/pd/The-Cosmere-Audiobook/B0DMXTJ8WH"
+      },
+      {
+        "asin": "B006K1RP8I",
+        "sequence": "1",
+        "title": "The Stormlight Archive",
+        "url": "/pd/The-Stormlight-Archive-Audiobook/B006K1RP8I"
+      }
+    ],
+    "subtitle": "Book One of the Stormlight Archive",
+    "title": "The Way of Kings"
+  },
+  "response_groups": [
+    "product_desc",
+    "always-returned",
+    "product_extended_attrs",
+    "contributors",
+    "series",
+    "media",
+    "product_attrs",
+    "product_details"
+  ]
+}

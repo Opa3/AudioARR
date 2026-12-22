@@ -1,0 +1,162 @@
+# Example: AudioARR and everything around it in one file (docs/installation.md).
+#
+#   mkdir -p /opt/audioarr && cd /opt/audioarr
+#   # this file as compose.yaml, docker/env.example as .env, then adjust .env
+#   docker compose up -d
+#
+# Without profiles only AudioARR starts. COMPOSE_PROFILES in .env switches on the others:
+#   searxng         web search for the AI helpers, set up completely by this file
+#   audiobookshelf  library and player
+#   prowlarr        indexers (MyAnonamouse)
+#   qbittorrent     torrents
+#   sabnzbd         Usenet (optional)
+# A service that already runs elsewhere stays off: AudioARR only needs its address.
+#
+# Logins, API keys and tokens are entered in the web UI of each service and of AudioARR
+# (stored encrypted in /config), never here. .env only holds what a container needs before
+# it starts: SEARXNG_SECRET and, with the VPN below, the keys of gluetun.
+#
+# Needs Docker Compose 2.23.1 or newer (inline `configs`, used for SearXNG).
+
+name: audioarr
+
+x-common: &common
+  restart: unless-stopped
+  environment: &env
+    PUID: "${PUID:-1000}"
+    PGID: "${PGID:-1000}"
+    TZ: "${TZ:-Europe/Berlin}"
+
+services:
+  audioarr:
+    <<: *common
+    image: ghcr.io/opa3/audioarr:${AUDIOARR_VERSION:-0.14.0} # a fixed version, never main
+    container_name: audioarr
+    ports:
+      - "8585:8585"
+    volumes:
+      - ${CONFIG_ROOT:-./config}/audioarr:/config
+      # One media folder for every container, mounted as /data everywhere: downloads and
+      # library are on the same file system, so imports are hardlinks, not copies, and no
+      # path mapping is needed.
+      #   /data/books                  library (Audiobookshelf and AudioARR)
+      #   /data/downloads/torrents     qBittorrent
+      #   /data/downloads/usenet       SABnzbd
+      - ${MEDIA_ROOT:-./media}:/data
+
+  # Web search for the AI helpers (docs/websuche.md). AudioARR reaches it as
+  # http://searxng:8080, the default address in its settings: switch on "KI und Websuche,
+  # SearXNG" in AudioARR and test the connection. Nothing else to set up.
+  searxng:
+    profiles: ["searxng"]
+    image: docker.io/searxng/searxng:latest # SearXNG fixes its engines often: keep it current
+    restart: unless-stopped
+    environment:
+      # The fallback is the placeholder SearXNG refuses to start with: set it in .env.
+      SEARXNG_SECRET: "${SEARXNG_SECRET:-ultrasecretkey}"
+      # IPv4 is enough inside the Docker network and also works on hosts without IPv6.
+      GRANIAN_HOST: "0.0.0.0"
+    configs:
+      - source: searxng_settings
+        target: /etc/searxng/settings.yml
+    volumes:
+      - searxng-config:/etc/searxng
+      - searxng-cache:/var/cache/searxng
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 1m
+      timeout: 5s
+      start_period: 30s
+    # No published port: only AudioARR uses it. To try searches in the browser:
+    # ports:
+    #   - "8888:8080"
+
+  audiobookshelf:
+    <<: *common
+    profiles: ["audiobookshelf"]
+    image: ghcr.io/advplyr/audiobookshelf:latest
+    ports:
+      - "13378:80"
+    volumes:
+      - ${CONFIG_ROOT:-./config}/audiobookshelf/config:/config
+      - ${CONFIG_ROOT:-./config}/audiobookshelf/metadata:/metadata
+      - ${MEDIA_ROOT:-./media}:/data
+
+  prowlarr:
+    <<: *common
+    profiles: ["prowlarr"]
+    image: lscr.io/linuxserver/prowlarr:latest
+    # network_mode: service:gluetun   # with the VPN below; then drop the ports here
+    ports:
+      - "9696:9696"
+    volumes:
+      - ${CONFIG_ROOT:-./config}/prowlarr:/config
+
+  qbittorrent:
+    <<: *common
+    profiles: ["qbittorrent"]
+    image: lscr.io/linuxserver/qbittorrent:latest
+    environment:
+      <<: *env
+      WEBUI_PORT: "8081"
+    # network_mode: service:gluetun   # with the VPN below; then drop the ports here
+    ports:
+      - "8081:8081"
+      - "6881:6881"
+      - "6881:6881/udp"
+    volumes:
+      - ${CONFIG_ROOT:-./config}/qbittorrent:/config
+      - ${MEDIA_ROOT:-./media}:/data
+
+  sabnzbd:
+    <<: *common
+    profiles: ["sabnzbd"]
+    image: lscr.io/linuxserver/sabnzbd:latest
+    ports:
+      - "8080:8080"
+    volumes:
+      - ${CONFIG_ROOT:-./config}/sabnzbd:/config
+      - ${MEDIA_ROOT:-./media}:/data
+
+  # VPN for Prowlarr and qBittorrent (https://github.com/qdm12/gluetun-wiki). MyAnonamouse
+  # binds a session to the IP or ASN it was created from, so AudioARR's own requests to
+  # MyAnonamouse go through the same tunnel: field "Proxy" in AudioARR = http://gluetun:8888
+  # (docs/mam.md). Behind gluetun, AudioARR reaches the two as http://gluetun:9696 and
+  # http://gluetun:8081. Keep SearXNG and AudioARR outside the tunnel.
+  #
+  # gluetun:
+  #   image: qmcgaw/gluetun:latest
+  #   restart: unless-stopped
+  #   cap_add: [NET_ADMIN]
+  #   devices: ["/dev/net/tun:/dev/net/tun"]
+  #   environment:
+  #     VPN_SERVICE_PROVIDER: "${VPN_SERVICE_PROVIDER}"
+  #     VPN_TYPE: wireguard
+  #     WIREGUARD_PRIVATE_KEY: "${WIREGUARD_PRIVATE_KEY}"
+  #     HTTPPROXY: "on"               # http://gluetun:8888 for MyAnonamouse in AudioARR
+  #   ports:
+  #     - "9696:9696"                 # Prowlarr
+  #     - "8081:8081"                 # qBittorrent
+  #     - "6881:6881"
+  #     - "6881:6881/udp"
+
+configs:
+  # Mounted read-only as /etc/searxng/settings.yml, everything else stays SearXNG's default.
+  searxng_settings:
+    content: |
+      use_default_settings: true
+      general:
+        instance_name: "SearXNG for AudioARR"
+      search:
+        safe_search: 0
+        formats:
+          - html
+          - json        # AudioARR asks for JSON; without it SearXNG answers 403
+      server:
+        limiter: false  # only AudioARR asks; the limiter would block it as a bot (429)
+        image_proxy: false
+        public_instance: false
+
+volumes:
+  searxng-config:
+  searxng-cache:

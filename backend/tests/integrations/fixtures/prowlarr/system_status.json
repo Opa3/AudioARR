@@ -1,0 +1,19 @@
+{
+  "appName": "Prowlarr",
+  "instanceName": "Prowlarr",
+  "version": "2.3.0.5236",
+  "isDebug": false,
+  "isProduction": true,
+  "isAdmin": false,
+  "isUserInteractive": false,
+  "osName": "debian",
+  "isLinux": true,
+  "isWindows": false,
+  "isDocker": true,
+  "mode": "console",
+  "branch": "master",
+  "databaseType": "sqLite",
+  "authentication": "forms",
+  "urlBase": "",
+  "runtimeName": ".NET"
+}

@@ -1,0 +1,252 @@
+{
+  "product_filters": [],
+  "products": [
+    {
+      "asin": "B0092PNN4O",
+      "asset_details": [],
+      "authors": [
+        {
+          "name": "Patrick Rothfuss"
+        },
+        {
+          "name": "Jochen Schwarzer - translator"
+        },
+        {
+          "name": "Hans-Ulrich Möhring - translator"
+        }
+      ],
+      "narrators": [
+        {
+          "name": "Stefan Kaminski"
+        }
+      ],
+      "content_delivery_type": "MultiPartBook",
+      "content_type": "Product",
+      "format_type": "unabridged",
+      "has_children": true,
+      "is_adult_product": false,
+      "is_listenable": true,
+      "is_vvab": false,
+      "issue_date": "2012-09-03",
+      "language": "german",
+      "isbn": "9783844508031",
+      "merchandising_summary": "<p>Kurzfassung.</p>",
+      "publisher_summary": "<b>Erster Absatz mit &bdquo;Zitat&ldquo;.</b><br /><br />Zweiter Absatz &amp; mehr.<p>Dritter   Absatz.</p>",
+      "product_images": {
+        "500": "https://m.media-amazon.com/images/I/example-name-des-windes._SL500_.jpg",
+        "1024": "https://m.media-amazon.com/images/I/example-name-des-windes._SL1024_.jpg"
+      },
+      "publication_name": "Die Königsmörder-Chronik",
+      "publisher_name": "der Hörverlag",
+      "release_date": "2012-09-03",
+      "runtime_length_min": 1688,
+      "sample_url": "https://samples.audible.de/bk/example/000001/bk_example_000001_sample.mp3",
+      "series": [
+        {
+          "asin": "B00FYVJ0YM",
+          "sequence": "1",
+          "title": "Die Königsmörder-Chronik",
+          "url": "/pd/Die-Koenigsmoerder-Chronik-Hoerbuch/B00FYVJ0YM"
+        }
+      ],
+      "subtitle": "Die Königsmörder-Chronik 1",
+      "title": "Der Name des Windes"
+    },
+    {
+      "asin": "B00U9KVR94",
+      "asset_details": [],
+      "authors": [
+        {
+          "name": "Beispiel Autorin"
+        }
+      ],
+      "narrators": [
+        {
+          "name": "Beispiel Sprecher"
+        }
+      ],
+      "content_delivery_type": "SinglePartBook",
+      "content_type": "Product",
+      "format_type": "abridged",
+      "has_children": false,
+      "is_adult_product": false,
+      "is_listenable": true,
+      "is_vvab": false,
+      "issue_date": "2015-03-05",
+      "language": "german",
+      "merchandising_summary": "<p>Kurzfassung.</p>",
+      "publisher_summary": "<p>Gekürzte Ausgabe.</p>",
+      "product_images": {
+        "500": "https://m.media-amazon.com/images/I/example-abridged._SL500_.jpg",
+        "1024": "https://m.media-amazon.com/images/I/example-abridged._SL1024_.jpg"
+      },
+      "publisher_name": "Beispiel Verlag",
+      "release_date": "2015-03-05",
+      "runtime_length_min": 75,
+      "title": "Das Phänomen Harry Potter. Das Hörbuch zum Buch"
+    },
+    {
+      "asin": "B0GNSR8BQ9",
+      "asset_details": [],
+      "authors": [
+        {
+          "name": "Anja Jonuleit"
+        }
+      ],
+      "narrators": [
+        {
+          "name": "Ruth Reinecke"
+        },
+        {
+          "name": "Tessa Mittelstaedt"
+        },
+        {
+          "name": "Monika Oschek"
+        }
+      ],
+      "content_delivery_type": "SinglePartBook",
+      "content_type": "Performance",
+      "format_type": "unabridged",
+      "has_children": false,
+      "is_adult_product": false,
+      "is_listenable": true,
+      "is_vvab": false,
+      "issue_date": "2026-03-26",
+      "language": "german",
+      "isbn": "9783742437549",
+      "merchandising_summary": "<p>Kurzfassung.</p>",
+      "publisher_summary": "<p>Beschreibung.</p>",
+      "product_images": {
+        "500": "https://m.media-amazon.com/images/I/example-performance._SL500_.jpg",
+        "1024": "https://m.media-amazon.com/images/I/example-performance._SL1024_.jpg"
+      },
+      "publisher_name": "Der Audio Verlag",
+      "release_date": "2026-03-26",
+      "runtime_length_min": 649,
+      "title": "Wo der Wind die Namen trägt"
+    },
+    {
+      "asin": "B0TESTPOD1",
+      "asset_details": [],
+      "authors": [
+        {
+          "name": "Beispiel Sender"
+        }
+      ],
+      "content_delivery_type": "PodcastParent",
+      "content_type": "Podcast",
+      "format_type": "unabridged",
+      "has_children": false,
+      "is_adult_product": false,
+      "is_listenable": true,
+      "is_vvab": false,
+      "issue_date": "2024-01-01",
+      "language": "german",
+      "merchandising_summary": "<p>Kurzfassung.</p>",
+      "publisher_summary": "<p>Kein Buch.</p>",
+      "publisher_name": "Beispiel Sender",
+      "release_date": "2024-01-01",
+      "runtime_length_min": 0,
+      "title": "Beispiel-Podcast"
+    },
+    {
+      "asin": "B003ZWFO7E",
+      "asset_details": [],
+      "authors": [
+        {
+          "asin": "B001IGFHW6",
+          "name": "Brandon Sanderson"
+        }
+      ],
+      "narrators": [
+        {
+          "name": "Michael Kramer"
+        },
+        {
+          "name": "Kate Reading"
+        }
+      ],
+      "content_delivery_type": "MultiPartBook",
+      "content_type": "Product",
+      "format_type": "unabridged",
+      "has_children": true,
+      "is_adult_product": false,
+      "is_listenable": true,
+      "is_vvab": false,
+      "issue_date": "2010-08-31",
+      "language": "english",
+      "isbn": "9781427209764",
+      "merchandising_summary": "<p>Kurzfassung.</p>",
+      "publisher_summary": "<p>Description.</p>",
+      "product_images": {
+        "500": "https://m.media-amazon.com/images/I/example-way-of-kings._SL500_.jpg",
+        "1024": "https://m.media-amazon.com/images/I/example-way-of-kings._SL1024_.jpg"
+      },
+      "publication_name": "The Stormlight Archive",
+      "publisher_name": "Macmillan Audio",
+      "release_date": "2010-08-31",
+      "runtime_length_min": 2730,
+      "series": [
+        {
+          "asin": "B0DMXTJ8WH",
+          "sequence": "",
+          "title": "The Cosmere",
+          "url": "/pd/The-Cosmere-Audiobook/B0DMXTJ8WH"
+        },
+        {
+          "asin": "B006K1RP8I",
+          "sequence": "1",
+          "title": "The Stormlight Archive",
+          "url": "/pd/The-Stormlight-Archive-Audiobook/B006K1RP8I"
+        }
+      ],
+      "subtitle": "Book One of the Stormlight Archive",
+      "title": "The Way of Kings"
+    },
+    {
+      "asin": "B004V00KXC",
+      "asset_details": [],
+      "authors": [
+        {
+          "name": "Umberto Eco"
+        }
+      ],
+      "narrators": [
+        {
+          "name": "Gert Heidenreich"
+        }
+      ],
+      "content_delivery_type": "MultiPartBook",
+      "content_type": "Product",
+      "format_type": "unabridged",
+      "has_children": true,
+      "is_adult_product": false,
+      "is_listenable": true,
+      "is_vvab": false,
+      "issue_date": "2009-07-27",
+      "language": "german",
+      "isbn": "9783844500431",
+      "merchandising_summary": "<p>Kurzfassung.</p>",
+      "publisher_summary": "<b>Beschreibung.</b>",
+      "product_images": {
+        "500": "https://m.media-amazon.com/images/I/example-name-der-rose._SL500_.jpg",
+        "1024": "https://m.media-amazon.com/images/I/example-name-der-rose._SL1024_.jpg"
+      },
+      "publisher_name": "der Hörverlag",
+      "release_date": "2009-07-27",
+      "runtime_length_min": 1570,
+      "title": "Der Name der Rose"
+    }
+  ],
+  "response_groups": [
+    "product_desc",
+    "always-returned",
+    "product_extended_attrs",
+    "contributors",
+    "series",
+    "media",
+    "product_attrs",
+    "product_details"
+  ],
+  "total_results": 58
+}

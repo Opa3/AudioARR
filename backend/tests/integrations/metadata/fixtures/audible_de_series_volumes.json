@@ -1,0 +1,237 @@
+{
+  "products": [
+    {
+      "asin": "B0B1QMD2X4",
+      "asset_details": [],
+      "authors": [
+        {
+          "name": "H.G. Francis"
+        }
+      ],
+      "content_delivery_type": "SinglePartBook",
+      "content_type": "Performance",
+      "format_type": "unabridged",
+      "has_children": false,
+      "is_adult_product": false,
+      "is_listenable": true,
+      "is_vvab": false,
+      "issue_date": "2022-05-20",
+      "language": "german",
+      "merchandising_summary": "<p>Kurzfassung.</p>",
+      "publisher_summary": "<p>Beschreibung der Folge.</p>",
+      "product_images": {
+        "500": "https://m.media-amazon.com/images/I/example-B0B1QMD2X4._SL500_.jpg"
+      },
+      "publication_name": "Die drei ???",
+      "publisher_name": "EUROPA Logo!",
+      "release_date": "2022-05-20",
+      "runtime_length_min": 62,
+      "series": [
+        {
+          "asin": "B0B25FG9Q2",
+          "sequence": "147",
+          "title": "Die drei ???",
+          "url": "/pd/Die-drei-Hoerbuch/B0B25FG9Q2"
+        }
+      ],
+      "subtitle": "Die drei ??? 147",
+      "title": "Grusel auf Campbell Castle"
+    },
+    {
+      "asin": "B0B1QKF361",
+      "asset_details": [],
+      "authors": [
+        {
+          "name": "H.G. Francis"
+        }
+      ],
+      "content_delivery_type": "SinglePartBook",
+      "content_type": "Performance",
+      "format_type": "unabridged",
+      "has_children": false,
+      "is_adult_product": false,
+      "is_listenable": true,
+      "is_vvab": false,
+      "issue_date": "2022-05-25",
+      "language": "german",
+      "merchandising_summary": "<p>Kurzfassung.</p>",
+      "publisher_summary": "<p>Beschreibung der Folge.</p>",
+      "product_images": {
+        "500": "https://m.media-amazon.com/images/I/example-B0B1QKF361._SL500_.jpg"
+      },
+      "publication_name": "Die drei ???",
+      "publisher_name": "EUROPA Logo!",
+      "release_date": "2022-05-25",
+      "runtime_length_min": 52,
+      "series": [
+        {
+          "asin": "B0B25FG9Q2",
+          "sequence": "1",
+          "title": "Die drei ???",
+          "url": "/pd/Die-drei-Hoerbuch/B0B25FG9Q2"
+        }
+      ],
+      "subtitle": "Die drei ??? 1",
+      "title": "Die drei ??? und der Super-Papagei"
+    },
+    {
+      "asin": "B0B1QN2S1C",
+      "asset_details": [],
+      "authors": [
+        {
+          "name": "H.G. Francis"
+        }
+      ],
+      "content_delivery_type": "SinglePartBook",
+      "content_type": "Performance",
+      "format_type": "unabridged",
+      "has_children": false,
+      "is_adult_product": false,
+      "is_listenable": true,
+      "is_vvab": false,
+      "issue_date": "2022-05-24",
+      "language": "german",
+      "merchandising_summary": "<p>Kurzfassung.</p>",
+      "publisher_summary": "<p>Beschreibung der Folge.</p>",
+      "product_images": {
+        "500": "https://m.media-amazon.com/images/I/example-B0B1QN2S1C._SL500_.jpg"
+      },
+      "publication_name": "Die drei ???",
+      "publisher_name": "EUROPA Logo!",
+      "release_date": "2022-05-24",
+      "runtime_length_min": 72,
+      "series": [
+        {
+          "asin": "B0B25FG9Q2",
+          "sequence": "167",
+          "title": "Die drei ???",
+          "url": "/pd/Die-drei-Hoerbuch/B0B25FG9Q2"
+        }
+      ],
+      "subtitle": "Die drei ??? 167",
+      "title": "Die drei ??? und das blaue Biest"
+    },
+    {
+      "asin": "B0B1QMDR8F",
+      "asset_details": [],
+      "authors": [
+        {
+          "name": "H.G. Francis"
+        }
+      ],
+      "content_delivery_type": "SinglePartBook",
+      "content_type": "Performance",
+      "format_type": "unabridged",
+      "has_children": false,
+      "is_adult_product": false,
+      "is_listenable": true,
+      "is_vvab": false,
+      "issue_date": "2022-05-25",
+      "language": "german",
+      "merchandising_summary": "<p>Kurzfassung.</p>",
+      "publisher_summary": "<p>Beschreibung der Folge.</p>",
+      "product_images": {
+        "500": "https://m.media-amazon.com/images/I/example-B0B1QMDR8F._SL500_.jpg"
+      },
+      "publication_name": "Die drei ???",
+      "publisher_name": "EUROPA Logo!",
+      "release_date": "2022-05-25",
+      "runtime_length_min": 68,
+      "series": [
+        {
+          "asin": "B0B25FG9Q2",
+          "sequence": "215",
+          "title": "Die drei ???",
+          "url": "/pd/Die-drei-Hoerbuch/B0B25FG9Q2"
+        }
+      ],
+      "subtitle": "Die drei ??? 215",
+      "title": "Die drei ??? und die verlorene Zeit"
+    },
+    {
+      "asin": "B0B1QKFC9R",
+      "asset_details": [],
+      "authors": [
+        {
+          "name": "H.G. Francis"
+        }
+      ],
+      "content_delivery_type": "SinglePartBook",
+      "content_type": "Performance",
+      "format_type": "unabridged",
+      "has_children": false,
+      "is_adult_product": false,
+      "is_listenable": true,
+      "is_vvab": false,
+      "issue_date": "2022-05-25",
+      "language": "german",
+      "merchandising_summary": "<p>Kurzfassung.</p>",
+      "publisher_summary": "<p>Beschreibung der Folge.</p>",
+      "product_images": {
+        "500": "https://m.media-amazon.com/images/I/example-B0B1QKFC9R._SL500_.jpg"
+      },
+      "publication_name": "Die drei ???",
+      "publisher_name": "EUROPA Logo!",
+      "release_date": "2022-05-25",
+      "runtime_length_min": 45,
+      "series": [
+        {
+          "asin": "B0B25FG9Q2",
+          "sequence": "3",
+          "title": "Die drei ???",
+          "url": "/pd/Die-drei-Hoerbuch/B0B25FG9Q2"
+        }
+      ],
+      "subtitle": "Die drei ??? 3",
+      "title": "Die drei ??? und der Karpatenhund"
+    },
+    {
+      "asin": "B0B1QL5B3Y",
+      "asset_details": [],
+      "authors": [
+        {
+          "name": "H.G. Francis"
+        }
+      ],
+      "content_delivery_type": "SinglePartBook",
+      "content_type": "Performance",
+      "format_type": "unabridged",
+      "has_children": false,
+      "is_adult_product": false,
+      "is_listenable": true,
+      "is_vvab": false,
+      "issue_date": "2022-05-20",
+      "language": "german",
+      "merchandising_summary": "<p>Kurzfassung.</p>",
+      "publisher_summary": "<p>Beschreibung der Folge.</p>",
+      "product_images": {
+        "500": "https://m.media-amazon.com/images/I/example-B0B1QL5B3Y._SL500_.jpg"
+      },
+      "publication_name": "Die drei ???",
+      "publisher_name": "EUROPA Logo!",
+      "release_date": "2022-05-20",
+      "runtime_length_min": 42,
+      "series": [
+        {
+          "asin": "B0B25FG9Q2",
+          "sequence": "24",
+          "title": "Die drei ???",
+          "url": "/pd/Die-drei-Hoerbuch/B0B25FG9Q2"
+        }
+      ],
+      "subtitle": "Die drei ??? 24",
+      "title": "Die drei ??? und die silberne Spinne"
+    }
+  ],
+  "response_groups": [
+    "product_desc",
+    "always-returned",
+    "product_extended_attrs",
+    "contributors",
+    "series",
+    "media",
+    "product_attrs",
+    "product_details"
+  ],
+  "total_results": 6
+}

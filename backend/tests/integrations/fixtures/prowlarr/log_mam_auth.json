@@ -1,0 +1,41 @@
+{
+  "page": 1,
+  "pageSize": 100,
+  "sortKey": "time",
+  "sortDirection": "descending",
+  "totalRecords": 4,
+  "records": [
+    {
+      "id": 914,
+      "time": "2026-11-18T13:50:31Z",
+      "level": "warn",
+      "logger": "MyAnonamouse",
+      "message": "Request Limit reached for MAM 2. Disabled for 01:00:00",
+      "exception": "NzbDrone.Core.Indexers.Exceptions.TooManyRequestsException: Request Limit reached",
+      "exceptionType": "NzbDrone.Core.Indexers.Exceptions.TooManyRequestsException"
+    },
+    {
+      "id": 913,
+      "time": "2026-11-18T13:50:29Z",
+      "level": "warn",
+      "logger": "MyAnonamouse",
+      "message": "Invalid Credentials for MAM [https://www.myanonamouse.net/tor/js/loadSearchJSONbasic.php?tor[text]=Dune+Frank+Herbert]",
+      "exception": "[v2.7.0.5723] NzbDrone.Core.Indexers.Exceptions.IndexerAuthException: [403 Forbidden] - mam_id expired or invalid",
+      "exceptionType": "NzbDrone.Core.Indexers.Exceptions.IndexerAuthException"
+    },
+    {
+      "id": 912,
+      "time": "2026-11-18T13:50:29Z",
+      "level": "warn",
+      "logger": "MyAnonamouse",
+      "message": "HTTP Error - Res: HTTP/2.0 [GET] https://www.myanonamouse.net/tor/js/loadSearchJSONbasic.php?tor[text]=Dune+Frank+Herbert: 403.Forbidden (46 bytes)"
+    },
+    {
+      "id": 900,
+      "time": "2026-11-18T12:00:00Z",
+      "level": "warn",
+      "logger": "Cardigann",
+      "message": "Unable to connect to ExampleTracker at [https://tracker.example]. Indexer's server is unavailable. Try again later."
+    }
+  ]
+}

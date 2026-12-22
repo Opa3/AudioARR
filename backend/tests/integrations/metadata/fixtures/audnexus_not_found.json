@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Book with ASIN B000000000 not found",
+    "details": {
+      "asin": "B000000000",
+      "endpoint": "/books"
+    }
+  }
+}

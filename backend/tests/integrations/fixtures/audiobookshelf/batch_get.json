@@ -1,0 +1,430 @@
+{
+  "libraryItems": [
+    {
+      "id": "li-moers",
+      "ino": "1",
+      "libraryId": "lib-books",
+      "folderId": "fol-books",
+      "path": "/media/books/Walter Moers/Die Stadt der Träumenden Bücher",
+      "relPath": "Walter Moers/Die Stadt der Träumenden Bücher",
+      "isFile": false,
+      "mtimeMs": 1750000000000,
+      "ctimeMs": 1750000000000,
+      "birthtimeMs": 0,
+      "addedAt": 1750000000000,
+      "updatedAt": 1750000000000,
+      "lastScan": 1750000000000,
+      "scanVersion": "2.30.0",
+      "isMissing": false,
+      "isInvalid": false,
+      "mediaType": "book",
+      "media": {
+        "libraryItemId": "li-moers",
+        "metadata": {
+          "title": "Die Stadt der Träumenden Bücher",
+          "titleIgnorePrefix": "Die Stadt der Träumenden Bücher",
+          "subtitle": null,
+          "authors": [
+            {
+              "id": "aut-0",
+              "name": "Walter Moers"
+            }
+          ],
+          "narrators": [
+            "Dirk Bach"
+          ],
+          "series": [],
+          "genres": [
+            "Fantasy"
+          ],
+          "publishedYear": null,
+          "publishedDate": null,
+          "publisher": null,
+          "description": null,
+          "isbn": "9783000000000",
+          "asin": null,
+          "language": "de",
+          "explicit": false,
+          "authorName": "Walter Moers",
+          "authorNameLF": "Walter Moers",
+          "narratorName": "Dirk Bach",
+          "seriesName": ""
+        },
+        "coverPath": "/media/books/Walter Moers/Die Stadt der Träumenden Bücher/cover.jpg",
+        "tags": [],
+        "audioFiles": [
+          {
+            "index": 1,
+            "ino": "1001",
+            "metadata": {
+              "filename": "Die Stadt der Träumenden Bücher - 001.m4a",
+              "ext": ".m4a",
+              "path": "/media/books/Walter Moers/Die Stadt der Träumenden Bücher/Die Stadt der Träumenden Bücher - 001.m4a",
+              "relPath": "Die Stadt der Träumenden Bücher - 001.m4a",
+              "size": 4000000,
+              "mtimeMs": 1750000000000,
+              "ctimeMs": 1750000000000,
+              "birthtimeMs": 0
+            },
+            "addedAt": 1750000000000,
+            "updatedAt": 1750000000000,
+            "trackNumFromMeta": 1,
+            "discNumFromMeta": null,
+            "trackNumFromFilename": 1,
+            "discNumFromFilename": null,
+            "manuallyVerified": false,
+            "exclude": false,
+            "error": null,
+            "format": "MP4/M4A",
+            "duration": 930.2,
+            "bitRate": 64000,
+            "language": null,
+            "codec": "aac",
+            "timeBase": "1/44100",
+            "channels": 2,
+            "channelLayout": "stereo",
+            "chapters": [],
+            "embeddedCoverArt": null,
+            "metaTags": {
+              "tagAlbum": "x"
+            }
+          }
+        ],
+        "chapters": [],
+        "duration": 50000.0,
+        "size": 1000,
+        "tracks": [],
+        "ebookFile": null
+      },
+      "libraryFiles": [],
+      "size": 1000
+    },
+    {
+      "id": "li-rad-14",
+      "ino": "1",
+      "libraryId": "lib-books",
+      "folderId": "fol-books",
+      "path": "/media/books/Robert Jordan/Das Rad der Zeit/14 - Stadt des Verderbens",
+      "relPath": "Robert Jordan/Das Rad der Zeit/14 - Stadt des Verderbens",
+      "isFile": false,
+      "mtimeMs": 1750000000000,
+      "ctimeMs": 1750000000000,
+      "birthtimeMs": 0,
+      "addedAt": 1750000000000,
+      "updatedAt": 1750000000000,
+      "lastScan": 1750000000000,
+      "scanVersion": "2.30.0",
+      "isMissing": false,
+      "isInvalid": false,
+      "mediaType": "book",
+      "media": {
+        "libraryItemId": "li-rad-14",
+        "metadata": {
+          "title": "Stadt des Verderbens",
+          "titleIgnorePrefix": "Stadt des Verderbens",
+          "subtitle": "Das Original",
+          "authors": [
+            {
+              "id": "aut-0",
+              "name": "Robert Jordan"
+            },
+            {
+              "id": "aut-1",
+              "name": "Brandon Sanderson"
+            }
+          ],
+          "narrators": [
+            "Helmut Krauss"
+          ],
+          "series": [
+            {
+              "id": "ser-0",
+              "name": "Das Rad der Zeit",
+              "sequence": "14"
+            }
+          ],
+          "genres": [
+            "Fantasy"
+          ],
+          "publishedYear": null,
+          "publishedDate": null,
+          "publisher": null,
+          "description": null,
+          "isbn": null,
+          "asin": "B000000000",
+          "language": "German",
+          "explicit": false,
+          "authorName": "Robert Jordan, Brandon Sanderson",
+          "authorNameLF": "Robert Jordan, Brandon Sanderson",
+          "narratorName": "Helmut Krauss",
+          "seriesName": "Das Rad der Zeit #14"
+        },
+        "coverPath": "/media/books/Robert Jordan/Das Rad der Zeit/14 - Stadt des Verderbens/cover.jpg",
+        "tags": [],
+        "audioFiles": [
+          {
+            "index": 1,
+            "ino": "1001",
+            "metadata": {
+              "filename": "Stadt des Verderbens - 001.m4a",
+              "ext": ".m4a",
+              "path": "/media/books/Robert Jordan/Das Rad der Zeit/14 - Stadt des Verderbens/Stadt des Verderbens - 001.m4a",
+              "relPath": "Stadt des Verderbens - 001.m4a",
+              "size": 4000000,
+              "mtimeMs": 1750000000000,
+              "ctimeMs": 1750000000000,
+              "birthtimeMs": 0
+            },
+            "addedAt": 1750000000000,
+            "updatedAt": 1750000000000,
+            "trackNumFromMeta": 1,
+            "discNumFromMeta": null,
+            "trackNumFromFilename": 1,
+            "discNumFromFilename": null,
+            "manuallyVerified": false,
+            "exclude": false,
+            "error": null,
+            "format": "MP4/M4A",
+            "duration": 930.2,
+            "bitRate": 64000,
+            "language": null,
+            "codec": "aac",
+            "timeBase": "1/44100",
+            "channels": 2,
+            "channelLayout": "stereo",
+            "chapters": [],
+            "embeddedCoverArt": null,
+            "metaTags": {
+              "tagAlbum": "x"
+            }
+          },
+          {
+            "index": 2,
+            "ino": "1002",
+            "metadata": {
+              "filename": "Stadt des Verderbens - 002.m4a",
+              "ext": ".m4a",
+              "path": "/media/books/Robert Jordan/Das Rad der Zeit/14 - Stadt des Verderbens/Stadt des Verderbens - 002.m4a",
+              "relPath": "Stadt des Verderbens - 002.m4a",
+              "size": 4000000,
+              "mtimeMs": 1750000000000,
+              "ctimeMs": 1750000000000,
+              "birthtimeMs": 0
+            },
+            "addedAt": 1750000000000,
+            "updatedAt": 1750000000000,
+            "trackNumFromMeta": 2,
+            "discNumFromMeta": null,
+            "trackNumFromFilename": 2,
+            "discNumFromFilename": null,
+            "manuallyVerified": false,
+            "exclude": false,
+            "error": null,
+            "format": "MP4/M4A",
+            "duration": 930.2,
+            "bitRate": 64000,
+            "language": null,
+            "codec": "aac",
+            "timeBase": "1/44100",
+            "channels": 2,
+            "channelLayout": "stereo",
+            "chapters": [],
+            "embeddedCoverArt": null,
+            "metaTags": {
+              "tagAlbum": "x"
+            }
+          },
+          {
+            "index": 3,
+            "ino": "1003",
+            "metadata": {
+              "filename": "Stadt des Verderbens - 003.m4a",
+              "ext": ".m4a",
+              "path": "/media/books/Robert Jordan/Das Rad der Zeit/14 - Stadt des Verderbens/Stadt des Verderbens - 003.m4a",
+              "relPath": "Stadt des Verderbens - 003.m4a",
+              "size": 4000000,
+              "mtimeMs": 1750000000000,
+              "ctimeMs": 1750000000000,
+              "birthtimeMs": 0
+            },
+            "addedAt": 1750000000000,
+            "updatedAt": 1750000000000,
+            "trackNumFromMeta": 3,
+            "discNumFromMeta": null,
+            "trackNumFromFilename": 3,
+            "discNumFromFilename": null,
+            "manuallyVerified": false,
+            "exclude": false,
+            "error": null,
+            "format": "MP4/M4A",
+            "duration": 930.2,
+            "bitRate": 64000,
+            "language": null,
+            "codec": "aac",
+            "timeBase": "1/44100",
+            "channels": 2,
+            "channelLayout": "stereo",
+            "chapters": [],
+            "embeddedCoverArt": null,
+            "metaTags": {
+              "tagAlbum": "x"
+            }
+          }
+        ],
+        "chapters": [],
+        "duration": 120000.5,
+        "size": 1000,
+        "tracks": [],
+        "ebookFile": null
+      },
+      "libraryFiles": [],
+      "size": 1000
+    },
+    {
+      "id": "li-percy-1",
+      "ino": "1",
+      "libraryId": "lib-books",
+      "folderId": "fol-books",
+      "path": "/media/books/Rick Riordan/Percy Jackson (DE)/01 - Diebe im Olymp",
+      "relPath": "Rick Riordan/Percy Jackson (DE)/01 - Diebe im Olymp",
+      "isFile": false,
+      "mtimeMs": 1750000000000,
+      "ctimeMs": 1750000000000,
+      "birthtimeMs": 0,
+      "addedAt": 1750000000000,
+      "updatedAt": 1750000000000,
+      "lastScan": 1750000000000,
+      "scanVersion": "2.30.0",
+      "isMissing": false,
+      "isInvalid": false,
+      "mediaType": "book",
+      "media": {
+        "libraryItemId": "li-percy-1",
+        "metadata": {
+          "title": "Diebe im Olymp",
+          "titleIgnorePrefix": "Diebe im Olymp",
+          "subtitle": null,
+          "authors": [
+            {
+              "id": "aut-0",
+              "name": "Rick Riordan"
+            }
+          ],
+          "narrators": [
+            "Marius Clarén"
+          ],
+          "series": [
+            {
+              "id": "ser-0",
+              "name": "Percy Jackson",
+              "sequence": "1"
+            },
+            {
+              "id": "ser-1",
+              "name": "Camp Half-Blood, Die Chroniken",
+              "sequence": "1"
+            }
+          ],
+          "genres": [
+            "Fantasy"
+          ],
+          "publishedYear": null,
+          "publishedDate": null,
+          "publisher": null,
+          "description": null,
+          "isbn": null,
+          "asin": null,
+          "language": null,
+          "explicit": false,
+          "authorName": "Rick Riordan",
+          "authorNameLF": "Rick Riordan",
+          "narratorName": "Marius Clarén",
+          "seriesName": "Percy Jackson #1, Camp Half-Blood, Die Chroniken #1"
+        },
+        "coverPath": "/media/books/Rick Riordan/Percy Jackson (DE)/01 - Diebe im Olymp/cover.jpg",
+        "tags": [],
+        "audioFiles": [
+          {
+            "index": 1,
+            "ino": "1001",
+            "metadata": {
+              "filename": "Diebe im Olymp - 001.m4a",
+              "ext": ".m4a",
+              "path": "/media/books/Rick Riordan/Percy Jackson (DE)/01 - Diebe im Olymp/Diebe im Olymp - 001.m4a",
+              "relPath": "Diebe im Olymp - 001.m4a",
+              "size": 4000000,
+              "mtimeMs": 1750000000000,
+              "ctimeMs": 1750000000000,
+              "birthtimeMs": 0
+            },
+            "addedAt": 1750000000000,
+            "updatedAt": 1750000000000,
+            "trackNumFromMeta": 1,
+            "discNumFromMeta": null,
+            "trackNumFromFilename": 1,
+            "discNumFromFilename": null,
+            "manuallyVerified": false,
+            "exclude": false,
+            "error": null,
+            "format": "MP4/M4A",
+            "duration": 930.2,
+            "bitRate": 64000,
+            "language": null,
+            "codec": "aac",
+            "timeBase": "1/44100",
+            "channels": 2,
+            "channelLayout": "stereo",
+            "chapters": [],
+            "embeddedCoverArt": null,
+            "metaTags": {
+              "tagAlbum": "x"
+            }
+          },
+          {
+            "index": 2,
+            "ino": "1002",
+            "metadata": {
+              "filename": "Diebe im Olymp - 002.m4a",
+              "ext": ".m4a",
+              "path": "/media/books/Rick Riordan/Percy Jackson (DE)/01 - Diebe im Olymp/Diebe im Olymp - 002.m4a",
+              "relPath": "Diebe im Olymp - 002.m4a",
+              "size": 4000000,
+              "mtimeMs": 1750000000000,
+              "ctimeMs": 1750000000000,
+              "birthtimeMs": 0
+            },
+            "addedAt": 1750000000000,
+            "updatedAt": 1750000000000,
+            "trackNumFromMeta": 2,
+            "discNumFromMeta": null,
+            "trackNumFromFilename": 2,
+            "discNumFromFilename": null,
+            "manuallyVerified": false,
+            "exclude": false,
+            "error": null,
+            "format": "MP4/M4A",
+            "duration": 930.2,
+            "bitRate": 64000,
+            "language": null,
+            "codec": "aac",
+            "timeBase": "1/44100",
+            "channels": 2,
+            "channelLayout": "stereo",
+            "chapters": [],
+            "embeddedCoverArt": null,
+            "metaTags": {
+              "tagAlbum": "x"
+            }
+          }
+        ],
+        "chapters": [],
+        "duration": 30000.0,
+        "size": 1000,
+        "tracks": [],
+        "ebookFile": null
+      },
+      "libraryFiles": [],
+      "size": 1000
+    }
+  ]
+}

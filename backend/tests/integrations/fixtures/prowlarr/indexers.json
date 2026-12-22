@@ -1,0 +1,83 @@
+[
+  {
+    "id": 1,
+    "name": "MAM",
+    "definitionName": "MyAnonamouse",
+    "implementationName": "MyAnonamouse",
+    "enable": true,
+    "redirect": false,
+    "supportsRss": true,
+    "supportsSearch": true,
+    "protocol": "torrent",
+    "privacy": "private",
+    "priority": 25,
+    "capabilities": {
+      "limitsMax": 100,
+      "limitsDefault": 100,
+      "categories": [
+        {
+          "id": 3000,
+          "name": "Audio",
+          "subCategories": [{ "id": 3030, "name": "Audio/Audiobook", "subCategories": [] }]
+        },
+        {
+          "id": 7000,
+          "name": "Books",
+          "subCategories": [{ "id": 7020, "name": "Books/EBook", "subCategories": [] }]
+        }
+      ],
+      "supportsRawSearch": false,
+      "searchParams": ["q"],
+      "bookSearchParams": ["q", "title", "author"]
+    },
+    "fields": [
+      { "name": "baseUrl", "value": "https://www.myanonamouse.net/" },
+      { "name": "mamId", "value": "********" }
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Movies only",
+    "definitionName": "ExampleMovies",
+    "enable": true,
+    "protocol": "torrent",
+    "privacy": "public",
+    "capabilities": {
+      "categories": [
+        {
+          "id": 2000,
+          "name": "Movies",
+          "subCategories": [{ "id": 2040, "name": "Movies/HD", "subCategories": [] }]
+        }
+      ]
+    }
+  },
+  {
+    "id": 3,
+    "name": "Disabled audiobooks",
+    "definitionName": "ExampleBooks",
+    "enable": false,
+    "protocol": "torrent",
+    "privacy": "private",
+    "capabilities": {
+      "categories": [
+        {
+          "id": 3000,
+          "name": "Audio",
+          "subCategories": [{ "id": 3030, "name": "Audio/Audiobook", "subCategories": [] }]
+        }
+      ]
+    }
+  },
+  {
+    "id": 4,
+    "name": "Usenet audiobooks",
+    "definitionName": "ExampleUsenet",
+    "enable": true,
+    "protocol": "usenet",
+    "privacy": "private",
+    "capabilities": {
+      "categories": [{ "id": 3030, "name": "Audio/Audiobook", "subCategories": [] }]
+    }
+  }
+]

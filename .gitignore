@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+
+# Built web UI copied into the backend package (created by the Docker build)
+backend/src/audioarr/static/
+
+# Local runtime data
+/config/
+*.db
+*.db-shm
+*.db-wal
+
+# Secrets never belong in the repository
+.env
+.env.*
+!.env.example
+
+# Editors and OS
+.idea/
+.DS_Store
+Thumbs.db
+
+# Test instances from docker/compose.dev.yaml
+/dev-data/

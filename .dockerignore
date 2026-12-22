@@ -1,0 +1,18 @@
+# Keep the build context small and free of local state.
+.git
+.github
+docs
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+frontend/build
+frontend/.svelte-kit
+backend/src/audioarr/static
+**/.env
+**/.env.*
+config
+*.db
+dev-data

@@ -1,0 +1,75 @@
+[project]
+name = "audioarr"
+version = "0.14.0"
+description = "Radarr/Sonarr-style manager for audiobooks with Audiobookshelf integration"
+license = "MIT"
+requires-python = ">=3.13"
+dependencies = [
+    "aiosqlite>=0.22.1",
+    "alembic>=1.20.1",
+    "anthropic>=2.10.0",
+    "cryptography>=50.0.2",
+    "fastapi>=0.163.1",
+    "httpx>=0.28.1",
+    "httpx2>=2.16",
+    "mcp>=2.3.0",
+    "pydantic-settings>=2.16.3",
+    "pyjwt[crypto]>=2.10",
+    "sqlalchemy[asyncio]>=2.1.8",
+    "uvicorn[standard]>=0.54.0",
+    "websockets>=17.0",
+]
+
+[project.scripts]
+audioarr = "audioarr.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.11.32,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W",  # pycodestyle / pyflakes
+    "I",            # import sorting
+    "UP",           # pyupgrade
+    "B",            # bugbear
+    "C4",           # comprehensions
+    "SIM",          # simplifications
+    "ASYNC",        # async pitfalls
+    "S",            # security (bandit)
+    "PTH",          # pathlib
+    "RUF",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+"src/audioarr/db/migrations/**" = ["E501"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["src", "tests"]
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: tests against simulated external APIs (Prowlarr, qBittorrent, Audiobookshelf)",
+    "audio: tests that need ffmpeg/ffprobe and the audio test corpus",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.5",
+]

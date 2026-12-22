@@ -1,0 +1,202 @@
+/** Labels and colors for states the API reports. Colors only via semantic classes. */
+import type { DownloadStage } from '#lib/api/activity.ts';
+import type { EditionKind, WishStatus } from '#lib/api/catalog.ts';
+import type { WishAction } from '#lib/api/wishes.ts';
+import type { MessageKey } from '#lib/i18n/translate.ts';
+
+export type Tone = 'busy' | 'ok' | 'warn' | 'danger' | 'muted';
+
+export const toneText: Record<Tone, string> = {
+	busy: 'text-info',
+	ok: 'text-ok',
+	warn: 'text-warn',
+	danger: 'text-danger',
+	muted: 'text-fg-muted'
+};
+
+/** The dot of a status tag: the state as a colour, next to a label in the text colour. */
+export const toneDot: Record<Tone, string> = {
+	busy: 'bg-info',
+	ok: 'bg-ok',
+	warn: 'bg-warn',
+	danger: 'bg-danger',
+	muted: 'bg-fg-faint'
+};
+
+export const wishStatusLabel: Record<WishStatus, MessageKey> = {
+	awaiting_approval: 'wish.status.awaitingApproval',
+	pending: 'wish.status.pending',
+	searching: 'wish.status.searching',
+	not_found: 'wish.status.notFound',
+	downloading: 'wish.status.downloading',
+	importing: 'wish.status.importing',
+	needs_attention: 'wish.status.needsAttention',
+	converting: 'wish.status.converting',
+	fulfilled: 'wish.status.fulfilled',
+	failed: 'wish.status.failed',
+	cancelled: 'wish.status.cancelled',
+	rejected: 'wish.status.rejected'
+};
+
+export const wishStatusTone: Record<WishStatus, Tone> = {
+	awaiting_approval: 'warn',
+	pending: 'busy',
+	searching: 'busy',
+	not_found: 'warn',
+	downloading: 'busy',
+	importing: 'busy',
+	needs_attention: 'danger',
+	converting: 'busy',
+	fulfilled: 'ok',
+	failed: 'danger',
+	cancelled: 'muted',
+	rejected: 'muted'
+};
+
+/** States in which AudioARR works on its own and the page should refresh. */
+export const busyStatuses: readonly WishStatus[] = [
+	'pending',
+	'searching',
+	'downloading',
+	'importing',
+	'converting'
+];
+
+export const downloadStageLabel: Record<DownloadStage, MessageKey> = {
+	pending: 'download.stage.pending',
+	queued: 'download.stage.queued',
+	downloading: 'download.stage.downloading',
+	stalled: 'download.stage.stalled',
+	paused: 'download.stage.paused',
+	checking: 'download.stage.checking',
+	seeding: 'download.stage.seeding',
+	completed: 'download.stage.completed',
+	error: 'download.stage.error',
+	missing: 'download.stage.missing',
+	removed: 'download.stage.removed'
+};
+
+export const downloadStageTone: Record<DownloadStage, Tone> = {
+	pending: 'busy',
+	queued: 'busy',
+	downloading: 'busy',
+	stalled: 'warn',
+	paused: 'warn',
+	checking: 'busy',
+	seeding: 'ok',
+	completed: 'ok',
+	error: 'danger',
+	missing: 'danger',
+	removed: 'muted'
+};
+
+export const actionLabel: Record<WishAction, MessageKey> = {
+	search: 'wish.action.search',
+	pick_release: 'wish.action.pickRelease',
+	decide: 'wish.action.decide',
+	retry: 'wish.action.retry',
+	cancel: 'wish.action.cancel',
+	approve: 'wish.action.approve',
+	reject: 'wish.action.reject',
+	accept_fallback: 'wish.action.acceptFallback',
+	decline_fallback: 'wish.action.declineFallback'
+};
+
+export const kindLabel: Record<EditionKind, MessageKey> = {
+	reading: 'edition.kind.reading',
+	audio_drama: 'edition.kind.audioDrama'
+};
+
+/** Known kinds of history events. Others show their dotted name. */
+export const eventLabel: Partial<Record<string, MessageKey>> = {
+	'wish.created': 'history.event.wishCreated',
+	'wish.cancelled': 'history.event.wishCancelled',
+	'wish.retried': 'history.event.wishRetried',
+	'wish.found_in_library': 'history.event.wishFoundInLibrary',
+	'wish.approved': 'history.event.wishApproved',
+	'wish.rejected': 'history.event.wishRejected',
+	'wish.changed': 'history.event.wishChanged',
+	'wish.fallback_found': 'history.event.wishFallbackFound',
+	'wish.fallback_accepted': 'history.event.wishFallbackAccepted',
+	'wish.fallback_declined': 'history.event.wishFallbackDeclined',
+	'wish.fell_back': 'history.event.wishFellBack',
+	'wish.fallback_undone': 'history.event.wishFallbackUndone',
+	'wish.not_found': 'history.event.wishNotFound',
+	'hermes.follow': 'history.event.hermesFollow',
+	'book.release_moved': 'history.event.bookReleaseMoved',
+	'library.linked': 'history.event.libraryLinked',
+	'library.asin_replaced': 'history.event.libraryAsinReplaced',
+	'library.trashed': 'history.event.libraryTrashed',
+	'library.restored': 'history.event.libraryRestored',
+	'library.duplicate_trashed': 'history.event.libraryDuplicateTrashed',
+	'release.grabbed': 'history.event.releaseGrabbed',
+	'release.blocked': 'history.event.releaseBlocked',
+	'release.unblocked': 'history.event.releaseUnblocked',
+	'download.completed': 'history.event.downloadCompleted',
+	'download.missing': 'history.event.downloadMissing',
+	'download.failed': 'history.event.downloadFailed',
+	'download.healed': 'history.event.downloadHealed',
+	'download.removed': 'history.event.downloadRemoved',
+	'download.replaced': 'history.event.downloadReplaced',
+	'import.manual': 'history.event.importManual',
+	'import.retried': 'history.event.importRetried',
+	'import.needs_attention': 'history.event.importNeedsAttention',
+	'import.rejected': 'history.event.importRejected',
+	'import.transferred': 'history.event.importTransferred',
+	'import.completed': 'history.event.importCompleted',
+	'import.failed': 'history.event.importFailed',
+	'job.failed': 'history.event.jobFailed',
+	'report.created': 'history.event.reportCreated',
+	'report.replied': 'history.event.reportReplied',
+	'report.commented': 'history.event.reportCommented',
+	'report.resolved': 'history.event.reportResolved',
+	'report.reopened': 'history.event.reportReopened',
+	'report.search_again': 'history.event.reportSearchAgain',
+	'download.seed_satisfied': 'history.event.downloadSeedSatisfied',
+	'download.seed_risk': 'history.event.downloadSeedRisk',
+	'download.seed_safe': 'history.event.downloadSeedSafe',
+	'download.resumed': 'history.event.downloadResumed',
+	'seeding.offline': 'history.event.seedingOffline',
+	'mam.unsatisfied_limit': 'history.event.mamUnsatisfiedLimit',
+	'mam.ratio_low': 'history.event.mamRatioLow',
+	'mam.bonus_cap': 'history.event.mamBonusCap',
+	'mam.hit_and_run': 'history.event.mamHitAndRun',
+	'mam.session_invalid': 'history.event.mamSessionInvalid',
+	'chapters.repaired': 'history.event.chaptersRepaired',
+	'chapters.restored': 'history.event.chaptersRestored'
+};
+
+/** Events of the MyAnonamouse protection (docs/mam.md) that the suffix rules below miss. */
+const SEED_EVENT_TONE: Partial<Record<string, Tone>> = {
+	'download.seed_satisfied': 'ok',
+	'download.seed_safe': 'ok',
+	'download.seed_risk': 'danger',
+	'mam.hit_and_run': 'danger',
+	'mam.session_invalid': 'danger',
+	'seeding.offline': 'warn',
+	'mam.unsatisfied_limit': 'warn',
+	'mam.ratio_low': 'warn',
+	'mam.bonus_cap': 'warn'
+};
+
+export function eventTone(eventType: string): Tone {
+	const seed = SEED_EVENT_TONE[eventType];
+	if (seed) return seed;
+	if (eventType.endsWith('.missing') || eventType.endsWith('.failed')) return 'danger';
+	if (
+		eventType.endsWith('.rejected') ||
+		eventType.endsWith('.needs_attention') ||
+		eventType.endsWith('.blocked')
+	)
+		return 'warn';
+	if (
+		eventType.endsWith('.completed') ||
+		eventType.endsWith('.imported') ||
+		eventType.endsWith('.approved') ||
+		eventType.endsWith('.repaired') ||
+		eventType.endsWith('.found_in_library')
+	)
+		return 'ok';
+	if (eventType.endsWith('.cancelled') || eventType.endsWith('.removed')) return 'muted';
+	return 'busy';
+}

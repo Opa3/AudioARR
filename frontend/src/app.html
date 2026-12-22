@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="text-scale" content="scale" />
+		<meta name="robots" content="noindex" />
+		<!-- Installable as an app (AP-172); the service worker is src/service-worker/. -->
+		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
+		<link rel="apple-touch-icon" href="%sveltekit.assets%/icons/apple-touch-icon.png" />
+		<meta name="theme-color" content="#f5f4ef" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#141516" media="(prefers-color-scheme: dark)" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-title" content="AudioARR" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+		<script>
+			// Apply the theme before first paint to avoid a flash of the wrong one. The same rules as
+			// src/lib/theme.svelte.ts: a stored choice ("system" too) applies in both areas, without
+			// one the request app under /app is dark and the admin area follows the device.
+			(() => {
+				const root = document.documentElement;
+				const path = location.pathname;
+				const area = path === '/app' || path.startsWith('/app/') ? 'app' : 'admin';
+				let stored = null;
+				try {
+					stored = localStorage.getItem('audioarr.theme');
+				} catch {
+					/* storage not available */
+				}
+				const known = stored === 'system' || stored === 'light' || stored === 'dark';
+				const theme = known ? stored : area === 'app' ? 'dark' : 'system';
+				root.dataset.area = area;
+				if (theme !== 'system') root.dataset.theme = theme;
+				// A colour theme (src/lib/palettes.ts) with the ground of its light and its dark variant;
+				// Graphit, the default, has none and nothing is set for it.
+				const grounds = {
+					espresso: ['#f6eee6', '#21211f'],
+					hermes: ['#f7f0e4', '#041c1c'],
+					nous: ['#eaf3fd', '#0d1117'],
+					midnight: ['#f4f1fc', '#08081c'],
+					ember: ['#fbf1e6', '#160800'],
+					rose: ['#fff4f7', '#1a0f15'],
+					wald: ['#f2f5ee', '#1d292c']
+				};
+				let palette = null;
+				try {
+					palette = localStorage.getItem('audioarr.palette');
+				} catch {
+					/* storage not available */
+				}
+				const colours = Object.hasOwn(grounds, palette) ? grounds[palette] : null;
+				if (colours) root.dataset.palette = palette;
+				// The browser's bar takes the ground (--surface) of the theme that applies.
+				for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+					const own = meta.media.includes('dark') ? 'dark' : 'light';
+					const scheme = theme === 'system' ? own : theme;
+					meta.content = colours
+						? colours[scheme === 'dark' ? 1 : 0]
+						: scheme === 'dark'
+							? '#141516'
+							: area === 'app'
+								? '#f6f4ef'
+								: '#f5f4ef';
+				}
+			})();
+		</script>
+		%sveltekit.head%
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>

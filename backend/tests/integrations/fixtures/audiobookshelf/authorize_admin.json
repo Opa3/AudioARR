@@ -1,0 +1,38 @@
+{
+  "user": {
+    "id": "3f1c2d4e-0000-4000-8000-000000000001",
+    "username": "audioarr",
+    "type": "admin",
+    "token": "fixture-legacy-user-token-not-real",
+    "mediaProgress": [],
+    "seriesHideFromContinueListening": [],
+    "bookmarks": [],
+    "isActive": true,
+    "isLocked": false,
+    "lastSeen": 1763218800000,
+    "createdAt": 1750000000000,
+    "permissions": {
+      "download": true,
+      "update": true,
+      "delete": true,
+      "upload": true,
+      "accessAllLibraries": true,
+      "accessAllTags": true,
+      "accessExplicitContent": true
+    },
+    "librariesAccessible": [],
+    "itemTagsAccessible": []
+  },
+  "userDefaultLibraryId": "lib-books",
+  "serverSettings": {
+    "id": "server-settings",
+    "scannerFindCovers": false,
+    "storeCoverWithItem": true,
+    "storeMetadataWithItem": true,
+    "metadataFileFormat": "json",
+    "language": "de",
+    "logLevel": 2,
+    "version": "2.30.0"
+  },
+  "Source": "docker"
+}

@@ -1,0 +1,10 @@
+{
+  "product": {
+    "asin": "B000000000",
+    "asset_details": [],
+    "is_vvab": false
+  },
+  "response_groups": [
+    "always-returned"
+  ]
+}

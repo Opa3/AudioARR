@@ -1,0 +1,325 @@
+# Chat-Agent (Hermes Agent)
+
+Ein Chat-Agent wie [Hermes Agent](https://hermes-agent.nousresearch.com/) sucht und wünscht
+Hörbücher für dich, etwa aus Matrix heraus: „Hol mir Die Jagd beginnt“. AudioARR arbeitet die
+Anfrage wie jeden Wunsch ab und meldet dem Agenten zurück, was daraus wird: fertig, noch nichts
+gefunden, Problem, oder die Rückfrage, ob die Ausgabe in der anderen Sprache recht ist. Die
+Antwort darauf gibst du wieder im Chat. Auf Wunsch beantwortest du über ihn auch, was auf einen
+Admin wartet („Eingriff nötig“): angehaltene Importe, mehrdeutige Treffer oder Ordner,
+Freigaben ([Eingriffe über den Agenten](#eingriffe-über-den-agenten)).
+
+Zwei Richtungen, beide einzeln schaltbar, dazu die Eingriffe:
+
+| Richtung | Wie | Schalter |
+| --- | --- | --- |
+| Agent → AudioARR | AudioARR ist ein MCP-Server unter `/mcp` und bietet dem Agenten Werkzeuge | „Werkzeuge für den Agenten bereitstellen“ (`hermes.enabled`) |
+| AudioARR → Agent | AudioARR schickt signierte Rückmeldungen an einen Webhook des Agenten, der sie in den Chat stellt | „Rückmeldungen senden“ (`hermes.webhook_enabled`) |
+| Eingriffe | Weitere Werkzeuge an derselben Adresse, dazu Rückmeldungen zu allen Anfragen, die auf einen Admin warten | „Eingriffe über den Agenten erlauben“ (`hermes.admin_tools`), aus, bis du ihn einschaltest |
+
+Code: `backend/src/audioarr/core/hermes/` (Werkzeuge in `tools.py`, Eingriffe in
+`decisions.py`, Rückmeldungen in `reports.py`, welche Anfragen der Agent verfolgt in
+`follow.py`, Token in `access.py`),
+`api/mcp.py` (MCP-Adresse), `api/v1/hermes.py` (Token und Stand für die Oberfläche),
+`integrations/notify/hermes.py` (signierter Webhook), `jobs/notify.py` (Versand). Oberfläche:
+Einstellungen → Hermes (`frontend/src/routes/settings/hermes`, `frontend/src/lib/hermes/`).
+
+## Einrichten
+
+### 1. In AudioARR
+
+Einstellungen → Hermes.
+
+1. „Werkzeuge für den Agenten bereitstellen“ einschalten und speichern.
+2. „Token erzeugen“. Das Token steht nur dieses eine Mal da, AudioARR behält nur seine
+   Prüfsumme. Ein neues Token macht das alte ungültig.
+3. „Anfragen laufen unter“: der Login, unter dem die Anfragen des Agenten in AudioARR stehen,
+   etwa dein eigener. Leer heißt `hermes`. Anfragen des Agenten brauchen keine Freigabe und
+   zählen gegen keine Grenze: Wer dem Agenten schreiben darf, entscheidest du in Hermes
+   (`MATRIX_ALLOWED_USERS`).
+
+### 2. AudioARR als MCP-Server in Hermes
+
+In `~/.hermes/config.yaml`. Die Adresse ist die, unter der Hermes AudioARR erreicht, im selben
+Docker-Netz also der Name des Containers. Läuft Hermes auf einem anderen Host, die öffentliche
+Adresse von AudioARR, etwa `https://requests.example.com/mcp`; der Reverse-Proxy muss den
+Kopf `Authorization` dann unverändert weitergeben:
+
+```yaml
+mcp_servers:
+  audioarr:
+    url: "http://audioarr:8585/mcp"
+    headers:
+      Authorization: "Bearer <TOKEN>"
+```
+
+Hermes zeigt die Werkzeuge danach als `mcp_audioarr_<name>`:
+
+| Werkzeug | Zweck | Ändert etwas |
+| --- | --- | --- |
+| `search_audiobooks` | Im Audible-Katalog suchen. Jeder Treffer sagt, ob das Buch schon da ist (`available`; `locked`, solange das Audiobookshelf-Konto der Person aus `hermes.user` es nicht zeigt, dann ohne Link), schon angefragt (`requested`) oder anfragbar (`not_requested`) | nein |
+| `request_audiobook` | Ein Hörbuch (`asin`) oder alle fehlenden Bände einer Serie (`series_asin`) anfragen. `only_this_edition`: genau diese Ausgabe (dieser Sprecher, dieses Hörspiel). Was schon da ist, schaltet das für die Person frei, solange jede Person nur ihre Bücher sieht ([bibliothek.md](bibliothek.md#jede-person-sieht-nur-ihre-bücher)) | ja |
+| `list_requests` | Anfragen mit ihrem Stand: `open`, `problems` oder `all`, auf Wunsch nach Titel, Autor oder Serie gefiltert | nein |
+| `get_request` | Eine Anfrage genau: Stufe, Fortschritt des Downloads, Problem, offene Rückfrage, Link in Audiobookshelf, bei einer Serie jeder Band | nein |
+| `answer_language_question` | Die Rückfrage zur anderen Sprache beantworten (`accept`: ja oder nein) | ja |
+| `answer_question` | Eine andere Frage zu einer Anfrage unter dem Login des Agenten beantworten (`answer`: `yes` oder `no`, bei einer Frage in eigenen Worten `text` zu „yes“). „no“ kann die Anfrage beenden | ja |
+| `cancel_request` | Eine offene Anfrage abbrechen, die über den Agenten kam. Mit Eingriffen über den Agenten jede offene Anfrage, auch einen einzelnen Band einer Serie | ja |
+
+Mit „Eingriffe über den Agenten erlauben“ kommen neun Werkzeuge dazu
+([Eingriffe über den Agenten](#eingriffe-über-den-agenten)). Mehr kann das Token nicht: kein
+Löschen, keine Einstellungen, keine Bibliothek. Der API-Key der Admins gilt an `/mcp` nicht,
+und das Token gilt nicht an `/api`.
+
+### 3. Rückmeldungen: Route in Hermes, Adresse in AudioARR
+
+In `~/.hermes/config.yaml` die Webhook-Plattform einschalten und eine Route anlegen. Das
+Secret wählst du selbst (lang und zufällig):
+
+```yaml
+platforms:
+  webhook:
+    enabled: true
+    extra:
+      port: 8644
+      routes:
+        audioarr:
+          secret: "<SECRET>"
+          signature: generic
+          deliver: matrix
+          deliver_only: true
+          mirror_to_session: true
+          prompt: "{text}"
+```
+
+- `deliver_only: true`: Hermes stellt den fertigen Satz von AudioARR (`{text}`) ohne Umweg
+  über das Sprachmodell in den Chat. Das kostet nichts und kommt sofort an.
+- `mirror_to_session: true`: Die Nachricht steht danach im Gespräch des Agenten. Antwortest du
+  „ja, nimm die englische“, weiß er, welche Anfrage gemeint ist.
+- `deliver: matrix` ohne Raum geht an den Raum aus `MATRIX_HOME_ROOM`. Ein anderer Raum:
+  `deliver_extra: {chat_id: "!raum:example.org"}`.
+- Soll der Agent die Nachricht selbst formulieren, lass `deliver_only` weg und schreib die
+  Aufgabe in `prompt`, etwa `"AudioARR meldet: {text}. Gib das kurz weiter."`. Alle Felder der
+  Rückmeldung stehen als `{feld}` bereit (siehe unten).
+
+Dasselbe ohne Datei: `hermes webhook subscribe audioarr --secret <SECRET> --deliver matrix
+--deliver-only --mirror-to-session --prompt "{text}"`.
+
+Dann in AudioARR unter Einstellungen → Hermes → „Rückmeldungen an den Agenten“:
+
+- „Webhook des Agenten“: `http://<hermes>:8644/webhooks/audioarr`, so wie AudioARR Hermes
+  erreicht. Der Name am Ende ist der Name der Route.
+- „Secret der Route“: dasselbe Secret.
+- „Sprache der Rückmeldungen“: Deutsch oder Englisch.
+- „Rückmeldungen senden“ einschalten, speichern, „Verbindung testen“. Der Test schickt eine
+  echte, signierte Nachricht, die im Chat ankommen muss.
+
+### 4. Skill für den Agenten (empfohlen)
+
+[`hermes/SKILL.md`](hermes/SKILL.md) sagt dem Agenten, wie er mit den Werkzeugen umgeht: erst
+suchen, bei mehreren Treffern fragen, nicht selbst nachhaken, Rückfragen weiterreichen, bei
+Eingriffen nur auf dein ausdrückliches Wort handeln. Nach
+`~/.hermes/skills/media/audioarr/SKILL.md` auf dem Host von Hermes kopieren (läuft Hermes in
+Docker, in den eingebundenen Datenordner, in dem auch `config.yaml` liegt) und im Chat mit
+Hermes `/reset` schicken: Hermes lädt Skills nur für neue Gespräche. Seit Version 1.2.0 kennt
+er die Eingriffe, seit 1.3.0 überlässt er die Wahl zwischen Film und Hörbuch dem Skill
+`medien`; eine ältere Kopie in Hermes ersetzen, nach jedem Update des Skills wieder mit
+`/reset`.
+
+Hängt auch Filmarr an Hermes (Filme und Serien), gehört der gemeinsame Skill `medien` dazu. Er
+liegt im Repository von Filmarr (`docs/hermes/medien/SKILL.md`) und kommt neben den Skill
+`audioarr` nach `~/.hermes/skills/media/medien/SKILL.md`; danach `/reset`. Er entscheidet, ob ein
+Film, eine Serie oder ein Hörbuch gemeint ist; nur wenn ein Titel in beiden Apps passt und beide
+noch angefragt werden können, fragt Hermes, was gemeint ist. Einzelheiten stehen in der
+Hermes-Seite von Filmarr.
+
+## Eingriffe über den Agenten
+
+Einstellungen → Hermes → „Eingriffe über den Agenten erlauben“. Dann darf der Agent
+beantworten, was in AudioARR auf einen Admin wartet, und zwar für alle Anfragen, nicht nur für
+seine eigenen. Er handelt dabei wie ein Admin, im Verlauf steht er als `user:<Login aus
+„Anfragen laufen unter“>`. Deshalb ist der Schalter aus, bis du ihn einschaltest, und gehört
+nur an, wenn allein Admins dem Agenten schreiben können (`MATRIX_ALLOWED_USERS` in Hermes).
+Ausgeschaltet zeigt `/mcp` die Werkzeuge nicht, und ein Aufruf antwortet, dass sie aus sind.
+
+Was wartet (`reason`):
+
+| `reason` | Wann | Möglichkeiten |
+| --- | --- | --- |
+| `import` | Ein Import hielt an oder schlug fehl (Importkonflikt) | trotzdem importieren (bestätigbare Probleme, [import.md](import.md#einsortier-prüfung)), einen der Ordner wählen (mehrdeutiger Autoren- oder Serienordner), erneut versuchen, stattdessen ein anderes Release laden, einen Ordner aus den Downloads importieren, abbrechen |
+| `download` | „Eingriff nötig“ ohne angehaltenen Import, etwa ein Download, den der Client verloren hat | eines der gefundenen Releases laden, einen Ordner importieren, abbrechen |
+| `pick_release` | Nichts gefunden, aber die Suche hat mögliche Treffer, keinen sicheren | eines davon laden, erneut suchen, abbrechen |
+| `approval` | Eine Anfrage wartet auf Freigabe | freigeben, ablehnen (mit Grund) |
+| `failed` | Die Anfrage ist fehlgeschlagen | erneut suchen |
+
+Werkzeuge dafür:
+
+| Werkzeug | Zweck | Ändert etwas |
+| --- | --- | --- |
+| `list_decisions` | Was wartet, mit den Möglichkeiten je Eintrag, auf Wunsch nur ein `reason` | nein |
+| `get_decision` | Eine Entscheidung genau (`request_id` oder `import_id`): fertiger Satz zum Weitergeben, bei einem Import Katalog und Download nebeneinander (Laufzeit, Sprache, Dateien) und die Probleme, je Möglichkeit die Werkzeuge in ihrer Reihenfolge (`with`) | nein |
+| `find_releases` | Die Treffer der letzten Suche einer Buchanfrage, beste zuerst: Größe, Seeder, Sprache, Format, wie sicher (`sure`) und warum AudioARR ihn nicht selbst nimmt (`rejected`). `search_now` sucht neu (zählt gegen die Suchgrenze pro Stunde), `query` mit eigenen Suchbegriffen | nein |
+| `grab_release` | Einen Treffer laden, auch einen abgelehnten. Liegt schon ein fertiger Download der Anfrage da, ersetzt der neue ihn nur mit `replace` (wie „Stattdessen laden“) | ja |
+| `decide_import` | Einen angehaltenen Import entscheiden: `import_anyway` (bestätigt alle bestätigbaren Probleme), `choose_folder` mit `folder` (einer der angebotenen Ordner), `run_again` | ja |
+| `browse_downloads` | Die Download-Ordner von qBittorrent und SABnzbd durchsehen: Audiodateien, Größe, was der Name sagt, welche offene Anfrage passt, früherer Import | nein |
+| `import_folder` | Einen Ordner oder eine Datei daraus importieren, als Buch einer Anfrage (`request_id`) oder als Audible-Ausgabe (`asin`) | ja |
+| `decide_request` | Eine Anfrage freigeben (`approve` true, AudioARR sucht dann, bei einer Serie jeden Band) oder ablehnen, mit `reason` für die Person | ja |
+| `search_again` | Eine fehlgeschlagene oder abgebrochene Anfrage wieder öffnen und suchen, oder eine wartende sofort suchen | ja |
+
+Mehrdeutige Ordner: Kommen beim Einsortieren mehrere Autoren- oder Serienordner infrage
+(`author_folder_ambiguous`, `series_folder_ambiguous`), nennt das Problem sie jetzt
+(`choices`, auch unter `/api/v1/imports`). `choose_folder` legt den gewählten Ordner beim
+Autor beziehungsweise bei der Serie fest, so landen auch die nächsten Bücher dort. Ein
+Import, der vor dieser Version anhielt, bietet noch keine Ordner an: einmal `run_again`.
+
+`get_request` und `list_requests` nennen bei einer Anfrage, die wartet,
+`decide_with: get_decision`, die Rückmeldungen `details_with: get_decision`. Der Skill sagt dem
+Agenten, dass er dir Satz und Möglichkeiten zeigt und erst auf deine Antwort handelt.
+
+## Was der Agent zurückgemeldet bekommt
+
+Rückmeldungen gibt es nur zu Anfragen, die der Agent verfolgt: die er selbst angelegt hat, und
+die schon bestanden, als jemand ihn danach fragte (`request_audiobook` antwortet dann
+`already_requested` und verfolgt die Anfrage ab da). Im Verlauf steht dafür das Ereignis
+`hermes.follow`. Bei einer Serienanfrage zählen ihre Bände mit. Ausnahme bei Eingriffen über
+den Agenten: `decision` und `approval` (Tabelle unten) kommen zu jeder Anfrage.
+
+| `kind` | Wann | Ereignis im Verlauf |
+| --- | --- | --- |
+| `available` | Das Buch ist in Audiobookshelf, mit Link dorthin | `import.completed`, `wish.found_in_library` |
+| `not_found` | Die erste Suche fand nichts, AudioARR sucht weiter. Einmal pro Anfrage, bei einer Serie eine Nachricht für alle fehlenden Bände, sobald alle gesucht sind. Nicht für Bücher, die noch nicht erschienen sind | `wish.not_found` |
+| `downloading` | Später doch gefunden. Nur nach einem `not_found`, sonst wäre es keine Neuigkeit | `release.grabbed` |
+| `question` | Die gewünschte Ausgabe gibt es nicht, die KI schlägt die in der anderen Sprache vor ([wuensche.md](wuensche.md#ausweichsprache)). Antwort über `answer_language_question`. Nicht, wenn diese Ausgabe schon in der Bibliothek ist: Dann fragt AudioARR bei einer Buchanfrage unter dem Login des Agenten stattdessen, ob das Buch aus der Bibliothek reicht (`in_library`, nächste Zeile), wenn es von selbst nachfragt; sonst meldet es „nicht gefunden“. Hat jemand anderes die Ausgabe gewünscht, kommt die Frage trotzdem: Ein Ja wartet auf diese Anfrage | `wish.fallback_found` mit `sure: false` |
+| `question` | AudioARR oder ein Admin fragt etwas zu einer Anfrage unter dem Login des Agenten, der er folgt ([portal.md](portal.md#rückfragen-statt-ablehnen)): nur gekürzt, erscheint später, schon in der Bibliothek, lange nicht gefunden, oder eine Frage eines Admins vor der Freigabe. Nach sieben Tagen ohne Antwort einmal mit „Noch offen:“. Antwort über `answer_question` | `wish.asked`, `wish.question_reminded` |
+| `other_language` | Die Anfrage hat von selbst die Ausgabe in der Ausweichsprache genommen | `wish.fell_back` |
+| `problem` | Import braucht eine Entscheidung oder schlug fehl, Download weg oder fehlgeschlagen. Mit Link auf die Anfrage | `import.needs_attention`, `import.failed`, `download.missing`, `download.failed`, `download.healed` |
+| `cancelled` | Jemand hat die Anfrage abgebrochen (nicht der Agent selbst) | `wish.cancelled` |
+| `rejected` | Ein Admin hat die Anfrage abgelehnt, mit Grund | `wish.rejected` |
+| `decision` | Nur mit Eingriffen über den Agenten, für jede Anfrage: Ein Import hielt an oder schlug fehl. Statt `problem`, mit den Möglichkeiten (`decision`). Bleibt aus, wenn schon entschieden ist, bis die Nachricht rausgeht | `import.needs_attention`, `import.failed` |
+| `approval` | Nur mit Eingriffen über den Agenten: Jemand wünscht sich etwas, das auf Freigabe wartet | `wish.created` |
+| `test` | „Verbindung testen“ | – |
+
+`wish.not_found` schreibt AudioARR selbst, sobald eine Anfrage ohne Release dasteht
+(`record_not_found`, alle zehn Sekunden mit den Benachrichtigungen): für jede Anfrage einer
+Person einmal, auch ohne Agent (der Rückblick der Request-App liest das erste,
+[portal.md](portal.md#rückblick-seit-deinem-letzten-besuch)). Solange die Frage zur anderen
+Sprache wartet, sagt sie das schon: kein Ereignis für den Agenten, und für die Person nur,
+wenn die Request-App sie nicht fragt (die Ausgabe hat jemand anderes gewünscht, oder AudioARR
+fragt nicht von selbst). Für eine Anfrage, die der Agent
+verfolgt, ist genau eines für ihn bestimmt (`data.for_agent`): dasselbe, wenn er schon folgte
+und die Rückmeldungen an waren, sonst ein weiteres, sobald beides zutrifft, also auch, wenn er
+erst später folgt oder die Rückmeldungen erst später angehen. Gemeldet werden nur diese, und
+`downloading` nur nach einem davon.
+
+Das JSON einer Rückmeldung:
+
+```json
+{
+  "source": "audioarr",
+  "event_type": "request.question",
+  "kind": "question",
+  "text": "„Dune“ habe ich in der gewünschten Sprache nicht gefunden. Es gibt die englische Ausgabe „Dune“. Soll ich die nehmen? (Anfrage 41)",
+  "language": "de",
+  "request_id": 41,
+  "series_request_id": null,
+  "title": "Dune",
+  "status": "not_found",
+  "message": "Vorschlag zum Ausweichen: die englische Ausgabe „Dune“ (Übersetzung)",
+  "link": "https://audioarr.example.org/wishes/41",
+  "question": {
+    "type": "other_language",
+    "text": "…",
+    "offered_title": "Dune",
+    "offered_language": "en",
+    "answer_with": "answer_language_question"
+  }
+}
+```
+
+Bei den anderen Fragen sieht `question` so aus (`offered_title` nur, wenn die Frage ein
+anderes Buch anbietet, `yes_needs_text` nur bei einer Frage in eigenen Worten):
+
+```json
+"question": {
+  "type": "abridged_only",
+  "question_id": 7,
+  "text": "Ungekürzt gibt es „Dune“ noch nicht. Ist die gekürzte Fassung (5 Std.) auch okay? (Anfrage 41)",
+  "answers": {"yes": "Ja, gekürzt", "no": "Nein, lieber warten"},
+  "answer_with": "answer_question"
+}
+```
+
+Gemeldet werden nur Fragen an den Login des Agenten, solange sie offen sind. Die Frage zur
+anderen Sprache hört er weiter als `wish.fallback_found`, „Geht gerade nicht“ als `rejected`
+mit Grund. Hat er die Frage zur anderen Sprache so nicht gehört (die Rückmeldungen waren
+aus, er war nicht erreichbar, oder die Ausgabe lag damals in der Bibliothek), kommt sie,
+sobald AudioARR sie in der Request-App stellt, in derselben Form wie bei
+`wish.fallback_found`. Er hört sie einmal: Stellt die Request-App sie, bevor
+`wish.fallback_found` bei ihm ankam, bleibt diese Meldung aus. Beantwortet er die Frage zur
+anderen Sprache mit `answer_language_question`, ist damit auch die Frage in der Request-App
+beantwortet. Hat jemand anderes die Ausgabe schon angefragt, sagt die Antwort auf ein Ja, dass
+es auf diese Anfrage wartet. Wartet dort stattdessen `in_library` zu
+genau dieser Ausgabe (sie kam inzwischen in die Bibliothek), beantwortet
+`answer_language_question` diese Frage: `accept` true erfüllt die Anfrage mit dem Buch aus der
+Bibliothek, false sucht weiter die gewünschte Ausgabe. Fragen stellt AudioARR dem Agenten nur,
+wenn Hermes und die Rückmeldungen an sind; sonst könnte er sie nie beantworten.
+
+Bei `decision` und `approval` steht statt `question` ein `decision`:
+
+```json
+"decision": {
+  "reason": "import",
+  "request_id": 41,
+  "import_id": 17,
+  "options": [
+    {"option": "import_anyway", "with": ["decide_import"], "text": "trotzdem importieren", "confirms": ["runtime_mismatch"]},
+    {"option": "other_release", "with": ["find_releases", "grab_release"], "text": "stattdessen ein anderes Release laden", "replace": true},
+    {"option": "import_folder", "with": ["browse_downloads", "import_folder"], "text": "einen Ordner aus den Downloads importieren"},
+    {"option": "cancel", "with": ["cancel_request"], "text": "die Anfrage abbrechen"}
+  ],
+  "details_with": "get_decision"
+}
+```
+
+`library_url` kommt bei `available` dazu, `question` nur bei `kind: question`, `decision` nur
+bei `decision` und `approval`. `link` gibt es, wenn AudioARR seine eigene Adresse kennt
+(Einstellungen → Benachrichtigungen → „Adresse von AudioARR für Links“).
+
+## Technik
+
+- **MCP**: Streamable HTTP über das offizielle Python-SDK (`mcp`), ohne Sitzungen
+  (`stateless`) und mit einer JSON-Antwort pro Aufruf. Deshalb gibt es nur `POST /mcp`; `GET`
+  und `DELETE` antworten 405, ein offener Stream würde sonst nie enden. Ausgeschaltet
+  antwortet die Adresse 404, ohne gültiges Token 401.
+- **Token**: `Authorization: Bearer <Token>`. Gespeichert wird nur der SHA-256 im Abschnitt
+  `hermes_access`, den die Einstellungs-API nicht zeigt.
+- **Signatur**: wie Hermes sie „generic V2“ nennt. `X-Webhook-Timestamp` trägt die Unix-Zeit
+  in Sekunden, `X-Webhook-Signature-V2` den HMAC-SHA256 (hex) über `<Zeit>.<Körper>` mit dem
+  Secret der Route. Hermes nimmt nur Nachrichten an, deren Zeit höchstens fünf Minuten
+  abweicht: Die Uhren beider Rechner müssen stimmen.
+- **Wiederholungen**: Eine Rückmeldung, die nicht ankommt, versucht AudioARR wie jede
+  Benachrichtigung bis zu fünfmal. `X-Request-ID` bleibt dabei gleich
+  (`audioarr-<Ereignis>-<kind>`), Hermes verwirft ein Doppel. Was gesendet wurde und was
+  fehlschlug, steht im Protokoll unter Einstellungen → Benachrichtigungen (Kanal „Hermes“).
+- **Keine Migration**: Was der Agent verfolgt, steht als Ereignis im Verlauf, die Einstellungen
+  im Abschnitt `hermes`.
+
+## API
+
+| Aufruf | Zweck |
+| --- | --- |
+| `POST /mcp` | MCP für den Agenten, mit dem Token |
+| `GET/PATCH /api/v1/settings/hermes` | Schalter (auch `admin_tools`), Login, Webhook, Sprache ([einstellungen.md](einstellungen.md)) |
+| `POST /api/v1/settings/hermes/test` | Signierte Testnachricht mit den Werten im Körper, gespeichert wird nichts |
+| `GET /api/v1/hermes` | Ob ein Token besteht, Login der Anfragen, Liste aller Werkzeuge (`admin`: nur mit Eingriffen über den Agenten) |
+| `POST /api/v1/hermes/token` | Neues Token, nur in dieser Antwort lesbar |
+| `DELETE /api/v1/hermes/token` | Token löschen |
+
+Alles unter `/api` nur für Admins.
+
+## Für den Probebetrieb offen
+
+- Gegen einen echten Hermes Agent ist nichts davon gelaufen: die MCP-Seite nur gegen den Client
+  des offiziellen SDK, der Webhook nur gegen einen simulierten Empfänger.
+- Ob Hermes bei `deliver_only` mit `mirror_to_session` die Anfragenummer aus der Nachricht
+  zuverlässig für die Antwort verwendet, zeigt erst der Versuch.
+- Die Eingriffe liefen nur in Tests, gegen nachgebaute Indexer und Download-Clients; ob der
+  Agent mit Satz, Möglichkeiten und `with` gut zurechtkommt, zeigt der Versuch.

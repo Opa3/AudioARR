@@ -1,0 +1,1 @@
+"""Library target adapters (Audiobookshelf)."""

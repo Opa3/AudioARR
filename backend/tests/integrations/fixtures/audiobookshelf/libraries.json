@@ -1,0 +1,48 @@
+{
+  "libraries": [
+    {
+      "id": "lib-books",
+      "name": "Hörbücher",
+      "folders": [
+        {
+          "id": "fol-books",
+          "fullPath": "/media/books",
+          "libraryId": "lib-books",
+          "addedAt": 1750000000000
+        }
+      ],
+      "displayOrder": 1,
+      "icon": "audiobookshelf",
+      "mediaType": "book",
+      "provider": "audible.de",
+      "settings": {
+        "coverAspectRatio": 1,
+        "disableWatcher": false,
+        "skipMatchingMediaWithAsin": false,
+        "skipMatchingMediaWithIsbn": false,
+        "autoScanCronExpression": null
+      },
+      "createdAt": 1750000000000,
+      "lastUpdate": 1750000000000
+    },
+    {
+      "id": "lib-podcasts",
+      "name": "Podcasts",
+      "folders": [
+        {
+          "id": "fol-podcasts",
+          "fullPath": "/media/podcasts",
+          "libraryId": "lib-podcasts",
+          "addedAt": 1750000000000
+        }
+      ],
+      "displayOrder": 2,
+      "icon": "podcast",
+      "mediaType": "podcast",
+      "provider": "itunes",
+      "settings": {},
+      "createdAt": 1750000000000,
+      "lastUpdate": 1750000000000
+    }
+  ]
+}

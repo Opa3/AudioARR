@@ -1,0 +1,66 @@
+# Test instances of Prowlarr, qBittorrent and Audiobookshelf for development (AP-005).
+#
+#   docker compose -f docker/compose.dev.yaml up -d                  # the three services
+#   docker compose -f docker/compose.dev.yaml --profile app up -d    # plus AudioARR from this repo
+#
+# Everything lives in dev-data/ next to this repository's root (ignored by git): a test
+# library, a download folder and the config of each service. Nothing here touches a real
+# library. Credentials are set in the web UI of each service, never in this file.
+# Details: docs/entwicklung.md
+
+name: audioarr-dev
+
+x-common: &common
+  restart: unless-stopped
+  environment: &env
+    PUID: "${PUID:-1000}"
+    PGID: "${PGID:-1000}"
+    TZ: "${TZ:-Europe/Berlin}"
+
+services:
+  prowlarr:
+    <<: *common
+    image: lscr.io/linuxserver/prowlarr:latest
+    ports:
+      - "127.0.0.1:9696:9696"
+    volumes:
+      - ../dev-data/prowlarr:/config
+
+  qbittorrent:
+    <<: *common
+    image: lscr.io/linuxserver/qbittorrent:latest
+    environment:
+      <<: *env
+      WEBUI_PORT: "8080"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ../dev-data/qbittorrent:/config
+      # One media folder for all containers, as in YAMS: /data/downloads and /data/books are
+      # on the same file system, so hardlinks work.
+      - ../dev-data/media:/data
+
+  audiobookshelf:
+    <<: *common
+    image: ghcr.io/advplyr/audiobookshelf:latest
+    ports:
+      - "127.0.0.1:13378:80"
+    volumes:
+      - ../dev-data/audiobookshelf/config:/config
+      - ../dev-data/audiobookshelf/metadata:/metadata
+      - ../dev-data/media:/data
+
+  audioarr:
+    <<: *common
+    profiles: ["app"]
+    build:
+      context: ..
+    ports:
+      - "127.0.0.1:8585:8585"
+    volumes:
+      - ../dev-data/audioarr:/config
+      - ../dev-data/media:/data
+    depends_on:
+      - prowlarr
+      - qbittorrent
+      - audiobookshelf

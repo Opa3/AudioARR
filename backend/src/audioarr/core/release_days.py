@@ -1,0 +1,65 @@
+"""Release days of announced books (``docs/wuensche.md``, "Angekündigte Bücher").
+
+- A wish for a book that is not out yet is not searched: the tracker cannot have it, and every
+  search counts against its limits. The wish waits, and ``search.missing`` starts its search
+  on the release day.
+- Publishers move release days. The catalog follows the provider for announced books
+  (``core/catalog.py``); ``awaited_editions`` names the editions to ask the provider about
+  again, because someone waits for their book.
+"""
+
+from datetime import date
+
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from audioarr.core.catalog import RELEASE_DAY_GRACE
+from audioarr.core.types import Language
+from audioarr.db.models import Book, Edition, WatchlistItem, Wish, WishStatus
+
+WAITING_MESSAGE = "Noch nicht erschienen. Die Suche startet am Erscheinungstag."
+"""Status message of a wish that waits for the release day of its book."""
+
+WAITING_STATUSES = (
+    WishStatus.AWAITING_APPROVAL,
+    WishStatus.PENDING,
+    WishStatus.SEARCHING,
+    WishStatus.NOT_FOUND,
+)
+"""Wishes that have no release yet: their book's release day matters."""
+
+
+def days_until_release(book: Book | None, today: date) -> int | None:
+    """How many days ``book`` is still away, ``None`` when it is out or has no release day."""
+    if book is None or book.release_date is None or book.release_date <= today:
+        return None
+    return (book.release_date - today).days
+
+
+async def awaited_editions(
+    session: AsyncSession, *, today: date, limit: int
+) -> list[tuple[str, Language]]:
+    """ASIN and language of the editions whose release day someone waits for, soonest first.
+
+    These are the editions that gave their book its release day, of books that are announced
+    or only just out, with an open wish or on a watchlist. Books of monitored and followed
+    series and of monitored authors are asked about by their own checks (``monitor.check``).
+    """
+    wished = select(Wish.book_id).where(
+        Wish.book_id.is_not(None), Wish.status.in_(WAITING_STATUSES)
+    )
+    watched = select(WatchlistItem.book_id).where(WatchlistItem.handled_at.is_(None))
+    rows = await session.execute(
+        select(Edition.asin, Book.language)
+        .join(Book, Book.id == Edition.book_id)
+        .where(
+            Edition.asin.is_not(None),
+            Book.release_date.is_not(None),
+            Book.release_date >= today - RELEASE_DAY_GRACE,
+            Edition.release_date == Book.release_date,
+            or_(Book.id.in_(wished), Book.id.in_(watched)),
+        )
+        .order_by(Book.release_date, Book.id, Edition.id)
+        .limit(limit)
+    )
+    return [(asin, language) for asin, language in rows if asin]
