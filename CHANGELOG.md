@@ -11,6 +11,11 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
   optional, für ein privates Repository), und das Image lässt sich ohne `docker login` laden.
 - CI: nur noch Runner von GitHub; Pull Requests aus Forks werden geprüft, veröffentlicht wird
   nur aus `main` und Versions-Tags ([docs/ci.md](docs/ci.md)).
+- **Doppelte Hörbücher: mehrere Fassungen behalten.** Statt genau einen Ordner zu wählen, kreuzt du
+  an, was bleibt, zum Beispiel eine deutsche und eine englische Fassung. Nur der Rest kommt in den
+  Papierkorb, und die behaltenen Fassungen erscheinen nicht wieder als doppelt. Keine Migration.
+  Der Aufruf `POST /api/v1/library/duplicates/resolve` nimmt dafür `keep_item_ids` (Liste) statt
+  `keep_item_id` ([docs/bibliothek.md](docs/bibliothek.md#doppelte-hörbücher)).
 
 ## 0.14.0 – 2026-12-16
 

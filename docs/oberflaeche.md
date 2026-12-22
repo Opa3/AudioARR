@@ -168,8 +168,8 @@ Zeigt den Katalog mit dem Zustand jedes Buchs:
   mehrfach in der Bibliothek liegen, als Gruppen mit dem Grund („Dasselbe Buch“, „Andere
   Ausgabe“, „Andere Sprache“, „Gleicher Name“; alles außer dem ersten ist als Vermutung
   gekennzeichnet). Pro Ordner Pfad, Sprache, Format, Größe, Sprecher und wer ihn in
-  Audiobookshelf gehört hat. Einen Ordner wählen und **Auswahl behalten, Rest in den
-  Papierkorb**, nach einer Rückfrage; danach steht „Rückgängig“ in der Meldung, und der
+  Audiobookshelf gehört hat. Einen oder mehrere Ordner ankreuzen (etwa Deutsch und Englisch) und
+  **Auswahl behalten, Rest in den Papierkorb**, nach einer Rückfrage; danach steht „Rückgängig“ in der Meldung, und der
   Papierkorb unten auf der Seite hat „Zurückholen“. **Alle behalten** nimmt die Gruppe aus der
   Liste, die Ansicht „Behalten“ zeigt sie wieder
   ([bibliothek.md](bibliothek.md#doppelte-hörbücher)).

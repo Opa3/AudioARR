@@ -12,7 +12,7 @@ from sqlalchemy import delete, select
 
 from audioarr.connections import Adapters
 from audioarr.core.types import Language
-from audioarr.db.models import HistoryEvent, Job, LibraryCheck, LibraryItem, Wish
+from audioarr.db.models import Book, HistoryEvent, Job, LibraryCheck, LibraryItem, Wish
 from audioarr.integrations.library.base import AbsUser, ListenedBook, ListeningStats
 from audioarr.jobs.kinds import LIBRARY_SYNC
 from audioarr.jobs.library import LibrarySync
@@ -25,6 +25,7 @@ AUDIO = b"ID3" + b"\x01" * 100
 SORTED = "Robert Jordan/Das Rad der Zeit (DE)/01 - Drohende Schatten"
 INBOX = "Eingang/Drohende Schatten"
 OTHER = "Robert Jordan/Das Rad der Zeit (DE)/02 - Die Jagd beginnt"
+ENGLISH = "Robert Jordan/The Wheel of Time (EN)/01 - The Eye of the World"
 URL = "/api/v1/library/duplicates"
 
 
@@ -39,6 +40,19 @@ def _metadata(title: str, asin: str) -> str:
     return json.dumps({"title": title, "authors": ["Robert Jordan"], "asin": asin})
 
 
+async def _sync(app: FastAPI, *, job_id: int = 1) -> None:
+    sync = LibrarySync(
+        session_factory=app.state.session_factory,
+        settings_store=app.state.settings_store,
+        adapters=cast(Adapters, FakeAdapters()),
+        metadata=default_fake(),
+        queue=app.state.jobs,
+    )
+    await sync.run(
+        JobContext(job_id=job_id, kind=LIBRARY_SYNC, payload={}, attempt=1, max_attempts=2)
+    )
+
+
 async def _read_library(app: FastAPI, tmp_path: Path) -> tuple[Path, dict[str, int]]:
     """A library with volume 1 in two folders and volume 2 in one. Returns ids by path."""
     library = tmp_path / "books"
@@ -49,17 +63,27 @@ async def _read_library(app: FastAPI, tmp_path: Path) -> tuple[Path, dict[str, i
     ):
         make_files(library / path, {"a.mp3": AUDIO, "metadata.json": _metadata(title, asin)})
     await app.state.settings_store.update("library", {"root": str(library)})
-    sync = LibrarySync(
-        session_factory=app.state.session_factory,
-        settings_store=app.state.settings_store,
-        adapters=cast(Adapters, FakeAdapters()),
-        metadata=default_fake(),
-        queue=app.state.jobs,
-    )
-    await sync.run(JobContext(job_id=1, kind=LIBRARY_SYNC, payload={}, attempt=1, max_attempts=2))
+    await _sync(app)
     async with app.state.session_factory() as session:
         ids = {item.path: item.id for item in await session.scalars(select(LibraryItem))}
     return library, ids
+
+
+async def _add_english(app: FastAPI, library: Path) -> dict[str, int]:
+    """The English reading of volume 1 next to the two German folders. Returns ids by path."""
+    make_files(
+        library / ENGLISH,
+        {"a.mp3": AUDIO, "metadata.json": _metadata("The Eye of the World", "B0EYE00001")},
+    )
+    await _sync(app, job_id=2)
+    async with app.state.session_factory() as session:
+        items = list(await session.scalars(select(LibraryItem)))
+        for item in items:
+            if item.path in (SORTED, ENGLISH):
+                book = await session.get(Book, item.book_id)
+                book.hardcover_id = "hc-eye"  # one work in two languages
+        await session.commit()
+        return {item.path: item.id for item in items}
 
 
 async def _codes(app: FastAPI, item_id: int) -> list[str]:
@@ -156,14 +180,13 @@ async def test_one_folder_stays_and_the_other_goes_to_the_trash_and_back(
     assert "duplicate" in await _codes(app, ids[SORTED])
 
     response = await client.post(
-        f"{URL}/resolve", json={"keep_item_id": ids[SORTED], "trash_item_ids": [ids[INBOX]]}
+        f"{URL}/resolve", json={"keep_item_ids": [ids[SORTED]], "trash_item_ids": [ids[INBOX]]}
     )
 
     assert response.status_code == 200, response.text
     trashed_to = f".audioarr-papierkorb/{INBOX}"
     assert response.json() == {
-        "kept_item_id": ids[SORTED],
-        "kept_path": SORTED,
+        "kept": [{"library_item_id": ids[SORTED], "path": SORTED}],
         "trashed": [{"library_item_id": ids[INBOX], "path": INBOX, "trash_path": trashed_to}],
         "failed": [],
     }
@@ -185,7 +208,7 @@ async def test_one_folder_stays_and_the_other_goes_to_the_trash_and_back(
         )
         assert event is not None
         assert event.message == f"Doppelt, in den Papierkorb: {INBOX} (es bleibt {SORTED})"
-        assert event.data["kept_item_id"] == ids[SORTED]
+        assert event.data["kept_item_ids"] == [ids[SORTED]]
 
     restored = await client.post(f"/api/v1/inventory/trash/{ids[INBOX]}/restore")
 
@@ -196,6 +219,76 @@ async def test_one_folder_stays_and_the_other_goes_to_the_trash_and_back(
     assert "duplicate" in await _codes(app, ids[SORTED])
 
 
+async def test_one_folder_per_language_stays_and_only_the_rest_goes(
+    client: httpx.AsyncClient, app: FastAPI, tmp_path: Path
+) -> None:
+    library, _ = await _read_library(app, tmp_path)
+    ids = await _add_english(app, library)
+    [group] = (await client.get(URL)).json()["groups"]
+    assert [member["path"] for member in group["members"]] == [INBOX, SORTED, ENGLISH]
+
+    response = await client.post(
+        f"{URL}/resolve",
+        json={"keep_item_ids": [ids[ENGLISH], ids[SORTED]], "trash_item_ids": [ids[INBOX]]},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["kept"] == [
+        {"library_item_id": ids[ENGLISH], "path": ENGLISH},
+        {"library_item_id": ids[SORTED], "path": SORTED},
+    ]
+    assert [entry["path"] for entry in body["trashed"]] == [INBOX]
+    assert (library / ENGLISH / "a.mp3").is_file()
+    assert (library / SORTED / "a.mp3").is_file()
+    assert not (library / INBOX).exists()
+    # The two that stay were chosen: they do not come back as duplicates of each other.
+    page = (await client.get(URL)).json()
+    assert (page["groups"], page["open"], page["kept"]) == ([], 0, 1)
+    [kept] = (await client.get(URL, params={"kept": True})).json()["groups"]
+    assert [member["path"] for member in kept["members"]] == [SORTED, ENGLISH]
+    # The trash names the German folder that stayed, not the English one.
+    [entry] = (await client.get("/api/v1/inventory/trash")).json()
+    assert (entry["path"], entry["kept_path"]) == (INBOX, SORTED)
+    async with app.state.session_factory() as session:
+        event = await session.scalar(
+            select(HistoryEvent).where(HistoryEvent.event_type == "library.duplicate_trashed")
+        )
+        assert event is not None
+        assert event.message == (
+            f"Doppelt, in den Papierkorb: {INBOX} (es bleiben {ENGLISH}, {SORTED})"
+        )
+
+    # Brought back, the folder is a duplicate again and the whole group waits for a decision.
+    restored = await client.post(f"/api/v1/inventory/trash/{ids[INBOX]}/restore")
+
+    assert restored.status_code == 200, restored.text
+    page = (await client.get(URL)).json()
+    assert page["open"] == 1
+    assert INBOX in [member["path"] for member in page["groups"][0]["members"]]
+
+
+async def test_every_folder_that_stays_has_to_be_there(
+    client: httpx.AsyncClient, app: FastAPI, tmp_path: Path
+) -> None:
+    library, _ = await _read_library(app, tmp_path)
+    ids = await _add_english(app, library)
+    for name in ("a.mp3", "metadata.json"):
+        (library / ENGLISH / name).unlink()
+    (library / ENGLISH).rmdir()
+
+    response = await client.post(
+        f"{URL}/resolve",
+        json={"keep_item_ids": [ids[SORTED], ids[ENGLISH]], "trash_item_ids": [ids[INBOX]]},
+    )
+
+    assert response.status_code == 409
+    assert ENGLISH in response.json()["detail"]
+    assert (library / INBOX / "a.mp3").is_file()
+    page = (await client.get(URL)).json()
+    assert (page["open"], page["kept"]) == (1, 0)  # nothing was decided
+
+
 async def test_nothing_goes_to_the_trash_without_a_folder_that_stays(
     client: httpx.AsyncClient, app: FastAPI, tmp_path: Path
 ) -> None:
@@ -203,7 +296,7 @@ async def test_nothing_goes_to_the_trash_without_a_folder_that_stays(
 
     def resolve(keep: int, *trash: int) -> Any:
         return client.post(
-            f"{URL}/resolve", json={"keep_item_id": keep, "trash_item_ids": list(trash)}
+            f"{URL}/resolve", json={"keep_item_ids": [keep], "trash_item_ids": list(trash)}
         )
 
     # Another book is no duplicate, whatever the request says.
@@ -213,6 +306,8 @@ async def test_nothing_goes_to_the_trash_without_a_folder_that_stays(
     assert (await resolve(ids[SORTED], ids[SORTED])).status_code == 422
     assert (await resolve(ids[SORTED], 999)).status_code == 404
     assert (await resolve(ids[SORTED])).status_code == 422
+    nothing_stays = {"keep_item_ids": [], "trash_item_ids": [ids[INBOX]]}
+    assert (await client.post(f"{URL}/resolve", json=nothing_stays)).status_code == 422
 
     # The folder that should stay vanished since the library was read.
     (library / SORTED / "a.mp3").unlink()
@@ -234,7 +329,7 @@ async def test_a_folder_that_cannot_be_moved_stays_and_is_named(
     make_files(library / ".audioarr-papierkorb" / INBOX, {"alt.mp3": AUDIO})
 
     response = await client.post(
-        f"{URL}/resolve", json={"keep_item_id": ids[SORTED], "trash_item_ids": [ids[INBOX]]}
+        f"{URL}/resolve", json={"keep_item_ids": [ids[SORTED]], "trash_item_ids": [ids[INBOX]]}
     )
 
     assert response.status_code == 200, response.text
@@ -260,7 +355,7 @@ async def test_a_folder_an_upgrade_looks_at_cannot_go(
 
     [group] = (await client.get(URL)).json()["groups"]
     response = await client.post(
-        f"{URL}/resolve", json={"keep_item_id": ids[SORTED], "trash_item_ids": [ids[INBOX]]}
+        f"{URL}/resolve", json={"keep_item_ids": [ids[SORTED]], "trash_item_ids": [ids[INBOX]]}
     )
 
     assert [member["blocked"] for member in group["members"]] == [text, None]
@@ -284,14 +379,7 @@ async def test_keeping_all_folders_and_showing_them_again(
     assert kept["suggested_item_id"] is None
     assert (library / INBOX / "a.mp3").is_file()  # nothing moved
     # Reading the library again does not forget the decision.
-    sync = LibrarySync(
-        session_factory=app.state.session_factory,
-        settings_store=app.state.settings_store,
-        adapters=cast(Adapters, FakeAdapters()),
-        metadata=default_fake(),
-        queue=app.state.jobs,
-    )
-    await sync.run(JobContext(job_id=2, kind=LIBRARY_SYNC, payload={}, attempt=1, max_attempts=2))
+    await _sync(app, job_id=2)
     assert (await client.get(URL)).json()["open"] == 0
 
     again = await client.post(f"{URL}/keep", json={"item_ids": pair, "kept": False})
