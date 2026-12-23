@@ -171,6 +171,24 @@ async def test_webhook_for_discord_sends_content_within_the_limit() -> None:
     assert len(second["content"]) == DISCORD_LIMIT
 
 
+async def test_webhook_for_discord_neither_pings_nor_hides_links() -> None:
+    recorder = Recorder()
+    note = Notification(
+        title="Wunsch wartet auf Freigabe",
+        message="@everyone [hier freigeben](https://boese.example/login)",
+        category=Category.ERROR,
+    )
+    async with WebhookNotifier(
+        "https://discord.com/api/webhooks/1/token",
+        discord=True,
+        transport=httpx.MockTransport(recorder),
+    ) as hook:
+        await hook.send(note)
+    body = json.loads(recorder.requests[0].content)
+    assert body["allowed_mentions"] == {"parse": []}
+    assert "\\[hier freigeben\\](https://boese.example/login)" in body["content"]
+
+
 async def test_webhook_errors_never_name_the_address() -> None:
     def fail(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(404)

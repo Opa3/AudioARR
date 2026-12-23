@@ -25,7 +25,12 @@ from dataclasses import dataclass, field, replace
 
 from audioarr.core.catalog import is_omnibus_position, position_sort
 from audioarr.core.releases.parser import AudioFormat as ParsedFormat
-from audioarr.core.releases.parser import ForeignMedia, ParsedRelease
+from audioarr.core.releases.parser import (
+    ForeignMedia,
+    ParsedRelease,
+    is_noise_word,
+    without_file_specs,
+)
 from audioarr.core.types import EditionKind, Language
 from audioarr.db.models.enums import AudioFormat, Mp3Policy, WishVersion
 from audioarr.integrations.indexers.base import DownloadProtocol, ReleaseCandidate
@@ -61,6 +66,7 @@ _FILLER_WORDS = frozenset(
         *("deutsch", "german", "ger", "deu", "de", "english", "englisch", "eng", "en"),
         *("m4b", "m4a", "mp3", "aac", "flac", "opus", "ogg", "wma", "kbps", "kbit", "k"),
         *("vip", "freeleech", "audible", "web", "retail"),
+        *("abook", "abooks", "sprecher", "sprecherin", "chaptered", "uncut"),
     }
 )
 _TOKEN = re.compile(r"[^\W_]+")
@@ -328,7 +334,9 @@ def _extra_words(
     positions = {position_sort(wanted.position), position_sort(parsed.series_position)} - {None}
 
     extra = []
-    for token in _TOKEN.findall(unicodedata.normalize("NFC", title)):
+    for token in _TOKEN.findall(without_file_specs(unicodedata.normalize("NFC", title))):
+        if is_noise_word(token):
+            continue
         words = _words(token) - known
         if token.isdecimal() and (1900 <= int(token) <= 2099 or position_sort(token) in positions):
             continue

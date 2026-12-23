@@ -21,8 +21,12 @@ SESSION_LIFETIME_SECONDS = 30 * 24 * 3600
 """A session ends after 30 days without any request."""
 SESSION_RENEW_AFTER_SECONDS = 24 * 3600
 """A session cookie older than this is replaced by a fresh one on the next request."""
+EXTERNAL_LOGIN_MAX_SECONDS = 7 * 24 * 3600
+"""A login through Keycloak or Audiobookshelf ends this long after it, however much it is used.
+Nothing tells AudioARR that the account was locked, removed or lost a group since."""
 OIDC_FLOW_LIFETIME_SECONDS = 10 * 60
 
+_EXTERNAL_METHODS = frozenset({AuthMethod.OIDC, AuthMethod.AUDIOBOOKSHELF})
 _SESSION_METHODS = frozenset(
     {AuthMethod.LOCAL, AuthMethod.OIDC, AuthMethod.AUDIOBOOKSHELF, AuthMethod.PROXY}
 )
@@ -33,6 +37,9 @@ class Session:
     principal: Principal
     csrf_token: str
     issued_at: int
+    """When this cookie was made: renewed once a day."""
+    logged_in_at: int
+    """When the account proved who it is: a renewal keeps it."""
 
     def needs_renewal(self, now: float) -> bool:
         return now - self.issued_at >= SESSION_RENEW_AFTER_SECONDS
@@ -55,13 +62,22 @@ class TokenCodec:
     def generate_key() -> str:
         return Fernet.generate_key().decode("ascii")
 
-    def issue_session(self, principal: Principal, *, csrf_token: str | None = None) -> Session:
+    def issue_session(
+        self,
+        principal: Principal,
+        *,
+        csrf_token: str | None = None,
+        logged_in_at: int | None = None,
+    ) -> Session:
+        """A new cookie. ``logged_in_at``: of the login it continues, ``None`` for a new one."""
         if principal.method not in _SESSION_METHODS:
             raise ValueError(f"no sessions for {principal.method}")
+        now = int(self._clock())
         return Session(
             principal=principal,
             csrf_token=csrf_token or secrets.token_urlsafe(32),
-            issued_at=int(self._clock()),
+            issued_at=now,
+            logged_in_at=now if logged_in_at is None else logged_in_at,
         )
 
     def encode_session(self, session: Session) -> str:
@@ -73,6 +89,7 @@ class TokenCodec:
             "r": principal.role.value,
             "csrf": session.csrf_token,
             "iat": session.issued_at,
+            "since": session.logged_in_at,
         }
         if principal.groups is not None:
             payload["g"] = list(principal.groups)
@@ -93,6 +110,13 @@ class TokenCodec:
             role = Role(data.get("r", Role.ADMIN.value))
             groups = _names(data.get("g"))
             idp_roles = _names(data.get("kr"))
+            issued_at = int(data["iat"])
+            # Cookies from before the limit do not say when the login was.
+            logged_in_at = int(data.get("since", issued_at))
+            if method in _EXTERNAL_METHODS and (
+                self._clock() - logged_in_at >= EXTERNAL_LOGIN_MAX_SECONDS
+            ):
+                return None
             return Session(
                 principal=Principal(
                     name=str(data["sub"]),
@@ -102,7 +126,8 @@ class TokenCodec:
                     idp_roles=idp_roles,
                 ),
                 csrf_token=str(data["csrf"]),
-                issued_at=int(data["iat"]),
+                issued_at=issued_at,
+                logged_in_at=logged_in_at,
             )
         except (KeyError, TypeError, ValueError):
             return None

@@ -772,7 +772,8 @@ async def other_language(
         edition = await metadata.get_edition(asin)
         if edition is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, f"Audible kennt {asin} nicht")
-        found = await lookup.of(edition, metadata, ai)
+        asker = None if user.is_admin else user.name
+        found = await lookup.of(edition, metadata, ai, asker=asker)
         if found is None:
             raise HTTPException(
                 status.HTTP_404_NOT_FOUND, f"Die Sprache von {asin} ist nicht bekannt"
