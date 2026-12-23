@@ -1154,9 +1154,17 @@ class HermesSettings(SettingsSection):
     admin_tools: bool = False
     """Decisions through the agent: it may also do what waits for an admin, for every request
     (``core/hermes/decisions.py``): decide imports that stopped, pick releases, import folders
-    by hand, approve or reject requests, search again. Its webhook then also hears when an
-    import stops and when a request waits for approval. Whoever may write to the agent decides
-    as an admin, so it is off unless switched on."""
+    by hand, approve or reject requests, search again, pause and resume the downloads. Its
+    webhook then also hears when an import stops and when a request waits for approval. Whoever
+    may write to the agent decides as an admin (with ``people`` only those the users page names
+    as admins for the agent), so it is off unless switched on."""
+    people: bool = False
+    """"Personen unterscheiden": every tool asks who wrote, and AudioARR acts for that person as
+    the users page allows it (``core/hermes/caller.py``): requests under their own login with
+    their own rights and limits, only their own requests in the lists, a clear no for anyone
+    else. Off: every message counts as the operator's (``user``)."""
+    all_requests: bool = False
+    """Report about every request, not only those the agent follows."""
 
 
 class HermesAccessSettings(SettingsSection):

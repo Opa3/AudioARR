@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from audioarr.core.types import FallbackLanguage, Language
 from audioarr.db.base import Base, TimestampMixin
 from audioarr.db.columns import StrEnumType, UTCDateTime
+from audioarr.db.models.enums import HermesAccess
 
 
 class User(TimestampMixin, Base):
@@ -81,13 +82,20 @@ class User(TimestampMixin, Base):
     skip_approval: Mapped[bool] = mapped_column(default=False)
     """Wishes of this user start at once, without an admin. Same as the override
     ``auto_approve: true`` and kept in step with it (AP-180)."""
+    chat_name: Mapped[str | None] = mapped_column(String(255))
+    """The person's user id in the chat where the agent (Hermes) reads, for Matrix
+    ``@alex:example.org``, in lower case. ``None``: the agent does not know them."""
+    hermes_access: Mapped[HermesAccess] = mapped_column(
+        StrEnumType(HermesAccess, 8), default=HermesAccess.NONE
+    )
+    """What the agent does for the person while it tells people apart (``hermes.people``)."""
     mine_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     """When the person last looked at their requests in the portal: requests that arrived
     after it count in the badge (``GET /wishes/mine``). ``None``: never, everything counts."""
     recap_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     """Where the recap "Seit deinem letzten Besuch" starts. ``None``: never seen."""
 
-    __table_args__ = (UniqueConstraint("login"),)
+    __table_args__ = (UniqueConstraint("login"), UniqueConstraint("chat_name"))
 
     def __repr__(self) -> str:
         return f"<User {self.id} {self.login!r}>"

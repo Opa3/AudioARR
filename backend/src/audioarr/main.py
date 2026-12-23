@@ -243,6 +243,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 mam=mam,
                 imports=import_runner,
             ),
+            # Read late: the health checks are built further down, and tests swap them.
+            health=lambda: app.state.health.report(),
         )
         mcp = McpEndpoint(settings_store=settings_store, tools=lambda: app.state.hermes_tools)
         # Reading the library and moving folders in it never overlap (UP-25).

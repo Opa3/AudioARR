@@ -138,6 +138,18 @@ class EbookStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class HermesAccess(StrEnum):
+    """What the chat agent does for a person who writes to it (``core/hermes/caller.py``)."""
+
+    NONE = "none"
+    """Nothing: the agent gets a clear no for them."""
+    REQUEST = "request"
+    """What the person may do in the request app: search, request within their rights and
+    limits, look at, answer for and take back their own requests."""
+    ADMIN = "admin"
+    """Everything the agent can do, for every request."""
+
+
 class DownloadStage(StrEnum):
     """Lifecycle of a download as AudioARR tracks it.
 

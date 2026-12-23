@@ -175,6 +175,11 @@ class DownloadClient(Protocol):
         """
         ...
 
+    async def pause(self, client_id: str, *, category: str) -> None:
+        """Stop a download until ``resume``. Does nothing if it does not exist in ``category``.
+        A torrent that is complete would stop seeding: callers leave those alone."""
+        ...
+
     async def resume(self, client_id: str, *, category: str) -> None:
         """Start a stopped download again. Does nothing if it does not exist in ``category``."""
         ...

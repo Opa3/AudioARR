@@ -7,7 +7,8 @@ preferred one and the one their wishes fall back to (``core/language_fallback.py
 
 ``manage_users`` also links people with their accounts in Audiobookshelf (AP-173): AudioARR
 reads the accounts with its admin token (``core.abs_accounts`` has the rules), every hour and on
-``POST /users/abs-link``; ``PUT /users/{id}/abs-link`` sets a link by hand.
+``POST /users/abs-link``; ``PUT /users/{id}/abs-link`` sets a link by hand. They also enter who is
+who in the chat of the agent and what it does for them (``core/hermes/caller.py``).
 """
 
 from contextlib import suppress
@@ -23,6 +24,7 @@ from audioarr.api.roles import allow, for_users
 from audioarr.core.abs_accounts import clear_manual, set_link
 from audioarr.core.auth import Principal
 from audioarr.core.auth.roles import effective_roles
+from audioarr.core.hermes.caller import clean_chat_name
 from audioarr.core.language_fallback import languages_of, set_own_languages
 from audioarr.core.permissions import Permission
 from audioarr.core.settings import AppSettings
@@ -47,13 +49,14 @@ from audioarr.core.users import (
     usage_of,
 )
 from audioarr.db.base import utcnow
-from audioarr.db.models import User
+from audioarr.db.models import HermesAccess, User
 from audioarr.integrations.library.base import AbsUser
 from audioarr.jobs.accounts import AccountsNotConfiguredError, AccountsNotReadableError
 
 router = APIRouter()
 
 LimitValue = Annotated[int | None, Field(ge=1, le=10_000)]
+_HERMES_FIELDS = frozenset({"chat_name", "hermes_access"})
 _NO_LIMITS = Limits(None, None, default_language=None)
 
 
@@ -120,6 +123,10 @@ class UserOut(BaseModel):
     abs_username: str | None
     abs_link_manual: bool
     """The link (or no link) was set by hand and stays as it is."""
+    chat_name: str | None
+    """The person's user id in the chat of the agent (Hermes), ``None``: not known there."""
+    hermes_access: HermesAccess
+    """What the agent does for the person while it tells people apart (``hermes.people``)."""
 
 
 class UserUpdate(BaseModel):
@@ -133,6 +140,11 @@ class UserUpdate(BaseModel):
     """Older form of ``permission_overrides.auto_approve``."""
     permission_overrides: dict[Permission, bool] | None = None
     """Replaces every override. ``admin`` cannot be granted. ``null`` or ``{}``: none."""
+    chat_name: str | None = Field(default=None, max_length=255)
+    """``null`` or empty: the agent does not know the person. 409 when it is someone else's."""
+    hermes_access: HermesAccess | None = None
+    """``null``: none. ``admin`` lets the person decide everything through the agent, so only
+    admins give or take it, and only they change the chat name of someone who has it."""
 
     @field_validator("permission_overrides")
     @classmethod
@@ -281,6 +293,8 @@ async def _out(session: SessionDep, user: User, settings: AppSettings, now: date
         abs_user_id=user.abs_user_id,
         abs_username=user.abs_username,
         abs_link_manual=user.abs_link_manual,
+        chat_name=user.chat_name,
+        hermes_access=user.hermes_access,
     )
 
 
@@ -464,16 +478,47 @@ async def set_abs_link(
     return await _out(session, user, store.current, utcnow())
 
 
+async def _set_hermes(session: SessionDep, user: User, body: UserUpdate, *, by_admin: bool) -> None:
+    """The person in the chat of the agent and what it does for them."""
+    name, access = user.chat_name, user.hermes_access
+    if "chat_name" in body.model_fields_set:
+        name = clean_chat_name(body.chat_name)
+    if "hermes_access" in body.model_fields_set:
+        access = body.hermes_access or HermesAccess.NONE
+    if (name, access) == (user.chat_name, user.hermes_access):
+        return
+    if not by_admin and HermesAccess.ADMIN in (access, user.hermes_access):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Wer über den Agenten alles darf, legen nur Admins fest",
+        )
+    if name is not None and name != user.chat_name:
+        holder = await session.scalar(
+            select(User).where(User.chat_name == name, User.id != user.id)
+        )
+        if holder is not None:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, f"Der Name im Chat gehört schon zu {holder.login}"
+            )
+    user.chat_name, user.hermes_access = name, access
+
+
 @router.patch("/{user_id}")
 @allow(Permission.MANAGE_USERS)
 async def update_user(
-    user_id: int, body: UserUpdate, session: SessionDep, store: SettingsStoreDep
+    user_id: int,
+    body: UserUpdate,
+    session: SessionDep,
+    store: SettingsStoreDep,
+    actor: CurrentUserDep,
 ) -> UserOut:
     user = await session.get(User, user_id)
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Nutzer {user_id} gibt es nicht")
     fields = body.model_fields_set
-    for name in fields - {"skip_approval", "permission_overrides"}:
+    if fields & _HERMES_FIELDS:
+        await _set_hermes(session, user, body, by_admin=actor.is_admin)
+    for name in fields - {"skip_approval", "permission_overrides"} - _HERMES_FIELDS:
         setattr(user, name, getattr(body, name))
     if "permission_overrides" in fields:
         given = body.permission_overrides or {}

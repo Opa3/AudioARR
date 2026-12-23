@@ -30,7 +30,7 @@ class HermesStatus(BaseModel):
     """Where the agent connects, below the address of AudioARR."""
     token_set: bool
     login: str
-    """The login requests of the agent count for."""
+    """The login requests of the agent count for, while it does not tell people apart."""
     tools: list[ToolView]
 
 
