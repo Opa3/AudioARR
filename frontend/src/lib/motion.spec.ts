@@ -133,7 +133,8 @@ describe('MOTION', () => {
 			storyRise: { ms: 420, easing: 'answer' },
 			introRise: { ms: 360, easing: 'answer' },
 			introFan: { ms: 600, easing: 'answer' },
-			introDots: { ms: 240, easing: 'standard' }
+			introDots: { ms: 240, easing: 'standard' },
+			bookTurn: { ms: 520, easing: 'answer' }
 		});
 	});
 });

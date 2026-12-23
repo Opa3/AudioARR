@@ -375,8 +375,8 @@
 <div class="mt-7 grid gap-9">
 	{#if query}
 		<section aria-labelledby="shelf-results" aria-busy={!settled && !problem}>
-			<div class="mb-2 flex flex-wrap items-center justify-between gap-3">
-				<h2 id="shelf-results" class="min-w-0 title-section">
+			<div class="mb-2 flex items-center justify-between gap-3">
+				<h2 id="shelf-results" class="min-w-0 title-section wrap-anywhere">
 					{#if settled && found}
 						{found.hits.length === 1
 							? t('shelf.resultsOne', { query: found.query })
@@ -385,7 +385,7 @@
 						{t('discover.search.searching')}
 					{/if}
 				</h2>
-				<div class="w-44">
+				<div class="w-36 shrink-0 desktop:w-44">
 					<Choice
 						labelledby="shelf-results"
 						value={view}
@@ -410,7 +410,9 @@
 					</button>
 				</div>
 			{:else if found && found.hits.length === 0}
-				<p class="py-4 text-fg-muted">{t('shelf.none', { query: found.query })}</p>
+				<p class="py-4 wrap-anywhere text-fg-muted">
+					{t('shelf.none', { query: found.query })}
+				</p>
 			{:else if found}
 				{@const hits = found.hits}
 				{@const book = bookOf('search', hits)}
@@ -443,6 +445,7 @@
 										book={hit}
 										{media}
 										best={hit.asin === hits[0]?.asin}
+										cover
 										{ebooks}
 										onebook={addEbook}
 									/>

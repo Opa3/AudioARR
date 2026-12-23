@@ -945,8 +945,14 @@ Die Startseite der Request-App gibt es in zwei Ansichten. **Klassisch** ist die 
 Profil unter Aussehen → Ansicht der Startseite. Die Wahl gehört zum Konto (`users.portal_view`) und
 gilt auf allen Geräten.
 
-- Treffer stehen als Bücher im Regal: der beste Treffer mit dem Cover nach vorn, die anderen mit dem
-  Rücken. Wahlweise als Liste.
+- Treffer stehen als Bücher im Regal, wahlweise als Liste. So viele, wie Platz haben, zeigen ihr
+  Cover: am Handy eines, am Rechner zwei, am breiten Monitor mehr, bei wenigen Treffern alle. Die
+  anderen stehen mit dem Rücken nach vorn, in der Farbe ihres Covers und mit einem kleinen Bild
+  davon. Je länger das Buch, desto dicker der Rücken. Den besten Treffer nennt ein Schild am Brett.
+- Ein Tippen auf einen Rücken dreht das Buch mit dem Cover nach vorn, ein Nachbar dreht sich dafür
+  zurück. Unter der Maus schaut das Cover schon ein Stück hervor.
+- Die Cover kommen aus dem Katalog von Audible, auch bei E-Books. Dort sitzen sie auf einem Umschlag
+  mit der Aufschrift „E-Book“. Ohne Cover stehen Titel und Autor auf einem einfarbigen Buch.
 - Das angetippte Buch liegt auf einer Karte darunter: **Anfragen** oder **In den Korb**.
 - Der **Korb** sammelt mehrere Bücher und fragt sie auf einmal an. Er bleibt auf dem Gerät
   gespeichert, je Person. Was nicht angefragt werden kann (zum Beispiel wegen der Grenze), bleibt
@@ -955,6 +961,12 @@ gilt auf allen Geräten.
   eingeräumt, Im Regal.
 - Sind [E-Books](ebooks.md) eingeschaltet, wechselt ein Schalter im Suchfeld zwischen Hörbüchern
   und E-Books.
+
+Die Farbe eines Rückens liest der Browser aus dem Cover (`lib/shelf/paint.ts`): die Farbe, die den
+größten Teil des Bildes füllt, auch Weiß und Schwarz. Der linke Rand zählt doppelt, weil dort der
+Rücken anschließt. Die Schrift darauf ist hell oder dunkel, mit mindestens 4,5:1 Kontrast. Erlaubt der
+Server des Bildes das Auslesen nicht ([entdecken.md](entdecken.md)), bekommt der Rücken eine der acht
+festen Farben.
 
 Das Bücherregal hat eigene, dunkle Farben. Hell, dunkel und Farbthema gelten für die klassische
 Ansicht. Die Bewegungen entfallen, wenn das Gerät „weniger Bewegung“ verlangt.

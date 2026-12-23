@@ -1132,7 +1132,7 @@ gespeicherte Wahl weiter gilt.
 ### Bewegung
 
 Bewegung in der Request-App antwortet nur auf ein Tippen, einen Klick oder eine Taste; beim
-Laden einer Ansicht bewegt sich nichts, und keine Farbe blendet, weil Daten ankommen. Alle Zeiten
+Laden einer Ansicht bewegt sich nichts (außer im Bücherregal), und keine Farbe blendet, weil Daten ankommen. Alle Zeiten
 stehen einmal in `MOTION` (`frontend/src/lib/motion.ts`). CSS liest sie als `--motion-…` aus
 `routes/layout.css`, Skripte über `transitionOf` und `animationOf`. Der Prototyp hat drei
 Kurven: „antworten“ (`cubic-bezier(.2, .8, .2, 1)`) für alles, was auf ein Tippen antwortet oder
@@ -1184,6 +1184,10 @@ und der Kreisel laufen gleichmäßig.
   wächst von 97 %), nach „Zurück“ fächern sich die Cover über der ersten Karte in 600 ms wieder
   auf, und die Punkte darunter wandern in 240 ms. Beim Öffnen bewegt sich nichts. Die Tipps
   erscheinen und gehen ohne Bewegung ([einfuehrung.md](einfuehrung.md#tipps)).
+- **Bücherregal:** Ein angetipptes Buch dreht sich in 520 ms mit dem Cover nach vorn, ein Nachbar
+  dreht sich zugleich zurück. Unter der Maus und mit der Tab-Taste dreht sich ein Buch nur ein
+  Stück, sein Cover schaut hervor. Als einzige Ansicht bewegt sich das Regal auch beim Laden: Die
+  Bücher setzen sich nacheinander aufs Brett (je 360 ms).
 - **Design wechseln:** Zwischen „Dunkel“ und „Hell“ blendet nichts, auch nicht, wenn das Gerät
   unter „Wie mein Gerät“ selbst wechselt. Für zwei Bilder trägt das Wurzelelement die Klasse
   `theming`, die unter `/app` jeden Übergang anhält (`lib/theme.svelte.ts`).

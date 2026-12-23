@@ -1,13 +1,25 @@
 <script lang="ts">
 	import type { CatalogHit } from '#lib/api/catalog.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
-	import { BookAudio, BookOpen, ChevronLeft, ChevronRight } from '@lucide/svelte';
+	import { ChevronLeft, ChevronRight } from '@lucide/svelte';
 	import { untrack } from 'svelte';
-	import { shelfCount, shelfOf, spineOf, spinesPerShelf, surname, type Media } from './books.ts';
+	import Book from './Book.svelte';
+	import {
+		frontsOf,
+		GAP,
+		groupsOf,
+		isNarrow,
+		measuresFor,
+		perShelf,
+		shelfCount,
+		shelfOf,
+		type Media
+	} from './books.ts';
 
 	/**
-	 * A bookshelf (docs/portal.md): the first book of the shelf faces out with its cover, the
-	 * others stand beside it with their spines. A tap picks a book; more than one shelf is paged.
+	 * A bookshelf (docs/portal.md): some books face out with their cover, as many as there is room
+	 * for, the others stand between them with their spines. A tap picks a book and turns it to the
+	 * front; its neighbour that faced out turns back. More than one shelf is paged.
 	 */
 	let {
 		books,
@@ -30,26 +42,47 @@
 
 	let width = $state(0);
 	let page = $state(0);
-	/** Covers that would not load: their spine colour stands for them. */
-	let failed = $state<Record<string, boolean>>({});
+	/** The book of each group that was turned to the front last, by the group's first book. */
+	let turned = $state<Record<string, string>>({});
 
-	const narrow = $derived(width < 560);
-	const cover = $derived(narrow ? 116 : 180);
-	const spines = $derived(spinesPerShelf(width || 360, cover));
-	const pages = $derived(shelfCount(books.length, spines));
+	/** The width of the row without its padding. */
+	const room = $derived(width - 12);
+	const narrow = $derived(isNarrow(room));
+	const measures = $derived(measuresFor(room));
+	const size = $derived(perShelf(room, measures));
+	const pages = $derived(shelfCount(books.length, size));
 	const shown = $derived(Math.min(page, pages - 1));
-	const here = $derived(shelfOf(books, shown, spines));
-	const from = $derived(shown * (spines + 1) + 1);
+	const here = $derived(shelfOf(books, shown, size));
+	const from = $derived(shown * size + 1);
+
+	const groups = $derived(groupsOf(here, frontsOf(here.length, room, measures)));
+	/** The books that face out, one of every group: the picked one, the last turned or the first. */
+	const facing = $derived(
+		groups.map((group) => {
+			const has = (asin: string | null) => group.some((book) => book.asin === asin);
+			const last = turned[group[0].asin] ?? null;
+			return has(selected) ? selected : has(last) ? last : group[0].asin;
+		})
+	);
 
 	// Other books (a new search): back to the first shelf.
 	$effect(() => {
 		void books;
-		untrack(() => (page = 0));
+		untrack(() => {
+			page = 0;
+			turned = {};
+		});
 	});
+
+	function choose(book: CatalogHit): void {
+		const group = groups.find((group) => group.includes(book));
+		if (group) turned[group[0].asin] = book.asin;
+		onselect(book);
+	}
 
 	function turn(step: number): void {
 		page = shown + step;
-		const first = shelfOf(books, page, spines)[0];
+		const first = shelfOf(books, page, size)[0];
 		if (first) onselect(first);
 	}
 
@@ -60,102 +93,39 @@
 <div bind:clientWidth={width} class="min-w-0">
 	<ul
 		aria-label={label}
-		class="flex h-52 items-end gap-1 overflow-hidden px-1.5 pt-3"
-		class:h-72={!narrow}
+		class={['flex items-end overflow-hidden px-1.5', narrow ? 'h-52' : 'h-72']}
+		style:gap={`${GAP}px`}
 	>
-		{#each here as book, index (book.asin)}
-			{@const spine = spineOf(book.asin)}
-			{@const on = selected === book.asin}
-			<li
-				class={[
-					'shelf-book flex h-full shrink-0',
-					index === 0 ? 'mr-1.5 flex-col items-start justify-end gap-1' : 'items-end'
-				]}
-				style:animation-delay={`${index * 28}ms`}
-			>
-				{#if index === 0}
-					{#if best && shown === 0}
-						<span
-							class="rounded-full bg-accent px-2.5 py-0.5 text-[0.6875rem] font-bold text-accent-fg"
-							aria-hidden="true">{t('shelf.best')}</span
-						>
-					{/if}
-					<button
-						type="button"
-						aria-pressed={on}
-						onclick={() => onselect(book)}
-						data-shelf-book={book.asin}
-						class="relative block shrink-0 overflow-hidden rounded-cover outline-offset-2 transition-transform duration-(--motion-hover) hover:-translate-y-1 aria-pressed:outline-2 aria-pressed:outline-accent"
-						style:width={`${cover}px`}
-						style:height={media === 'ebook' ? `${cover * 1.4}px` : `${cover}px`}
-						style:background-color={`var(--spine-${spine.colour})`}
-					>
-						{#if book.cover_url && !failed[book.asin]}
-							<!-- The catalog's covers are square: an e-book wears it on a jacket that says
-								 what it is, so nothing of the picture is cut off. -->
-							<span class="flex size-full flex-col">
-								<img
-									src={book.cover_url}
-									alt=""
-									referrerpolicy="no-referrer"
-									onerror={() => (failed[book.asin] = true)}
-									class="aspect-square w-full object-cover"
-								/>
-								{#if media === 'ebook'}
-									<span
-										class="grid min-h-0 flex-1 place-items-center text-[0.6875rem] font-bold tracking-[0.18em] text-spine-fg uppercase"
-										aria-hidden="true">{t('shelf.kind.ebook')}</span
-									>
-								{/if}
-							</span>
-						{:else}
-							<span class="grid size-full content-center justify-items-center gap-2 p-2">
-								{#if media === 'ebook'}
-									<BookOpen class="size-7 text-spine-fg" aria-hidden="true" />
-								{:else}
-									<BookAudio class="size-7 text-spine-fg" aria-hidden="true" />
-								{/if}
-								<span
-									class="line-clamp-4 text-center font-title text-sm text-spine-fg"
-									aria-hidden="true">{book.title}</span
-								>
-							</span>
-						{/if}
-						<span class="sr-only">
-							{t('shelf.spineLabel', { title: book.title, author: book.authors.join(', ') })}
-						</span>
-					</button>
-				{:else}
-					<button
-						type="button"
-						aria-pressed={on}
-						onclick={() => onselect(book)}
-						data-shelf-book={book.asin}
-						title={book.title}
-						class="relative flex flex-col items-center justify-between gap-2 overflow-hidden rounded-t-[0.3125rem] border-x border-t border-black/25 py-2.5 text-spine-fg transition-transform duration-(--motion-hover) ease-(--motion-ease-answer) hover:-translate-y-2 aria-pressed:-translate-y-3 aria-pressed:outline-2 aria-pressed:outline-accent"
-						style:width={`${spine.width}px`}
-						style:height={`${spine.height * 100}%`}
-						style:background-color={`var(--spine-${spine.colour})`}
-					>
-						<span class="h-1 w-full shrink-0 border-y border-spine-fg/35" aria-hidden="true"></span>
-						<span
-							class="min-h-0 flex-1 truncate font-title text-[0.9375rem] leading-none [writing-mode:vertical-rl]"
-							aria-hidden="true">{book.title}</span
-						>
-						<span
-							class="max-h-20 shrink-0 truncate text-[0.625rem] font-bold tracking-wide uppercase [writing-mode:vertical-rl]"
-							aria-hidden="true">{surname(book.authors[0] ?? '')}</span
-						>
-						<span class="sr-only">
-							{t('shelf.spineLabel', { title: book.title, author: book.authors.join(', ') })}
-						</span>
-					</button>
-				{/if}
-			</li>
-		{/each}
+		<!-- Measured first, so that no book turns only because the shelf found its size. -->
+		{#if width > 0}
+			{#each here as book, index (book.asin)}
+				{@const front = facing.includes(book.asin)}
+				<li
+					class={['shelf-book focus-within:z-20 hover:z-20', { 'z-10': front }]}
+					style:animation-delay={`${index * 28}ms`}
+				>
+					<Book
+						{book}
+						{media}
+						{measures}
+						facing={front}
+						selected={selected === book.asin}
+						onselect={() => choose(book)}
+					/>
+				</li>
+			{/each}
+		{/if}
 	</ul>
-	<!-- The board the books stand on: flat wood, its front edge a shade darker. -->
-	<div class="h-3 rounded-b-sm border-b-4 border-wood-edge bg-wood" aria-hidden="true"></div>
+	<!-- The board the books stand on: flat wood, its front edge a shade darker, and on it the
+		 label for the best match. -->
+	<div class="relative h-3 rounded-b-sm border-b-4 border-wood-edge bg-wood" aria-hidden="true">
+		{#if best && shown === 0}
+			<span
+				class="absolute top-0.5 left-3 rounded-sm bg-accent px-2 py-0.5 text-[0.6875rem] font-bold text-accent-fg"
+				>{t('shelf.best')}</span
+			>
+		{/if}
+	</div>
 
 	{#if pages > 1}
 		<div class="mt-3 flex items-center justify-center gap-3 text-sm text-fg-muted">

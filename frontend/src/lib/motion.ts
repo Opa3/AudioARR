@@ -152,7 +152,9 @@ export const MOTION = {
 	/** The three covers on its first card fanning out again after "Zurück". */
 	introFan: { ms: 600, easing: 'answer' },
 	/** Its page dots. */
-	introDots: { ms: 240, easing: 'standard' }
+	introDots: { ms: 240, easing: 'standard' },
+	/** A book of the bookshelf turning its cover to the front, and another one back. */
+	bookTurn: { ms: 520, easing: 'answer' }
 } as const satisfies Record<string, Motion>;
 
 export type MotionName = keyof typeof MOTION;
