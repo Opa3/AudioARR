@@ -3,9 +3,11 @@
  * the jump box ("Suchen oder springen") its targets. A new page joins with one line.
  */
 import { dashboardSwitch } from '#lib/dashboard/switch.svelte.ts';
+import { ebooksSwitch } from '#lib/ebooks/switch.svelte.ts';
 import type { MessageKey } from '#lib/i18n/translate.ts';
 import {
 	Activity,
+	BookOpen,
 	CalendarDays,
 	ChartColumn,
 	LayoutDashboard,
@@ -24,6 +26,7 @@ export type AdminRoute =
 	| '/dashboard'
 	| '/library'
 	| '/wishes'
+	| '/ebooks'
 	| '/lists'
 	| '/calendar'
 	| '/activity'
@@ -70,6 +73,8 @@ export const navGroups: readonly NavGroup[] = [
 		entries: [
 			{ route: '/library', label: 'nav.library', icon: Library },
 			{ route: '/wishes', label: 'nav.wishes', icon: Sparkles },
+			// Einstellungen → Wunsch-Portal → E-Books (docs/ebooks.md)
+			{ route: '/ebooks', label: 'nav.ebooks', icon: BookOpen, shown: () => ebooksSwitch.on },
 			{ route: '/lists', label: 'nav.lists', icon: ListChecks },
 			{ route: '/calendar', label: 'nav.calendar', icon: CalendarDays }
 		]

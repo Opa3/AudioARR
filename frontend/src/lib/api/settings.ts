@@ -242,6 +242,12 @@ export interface PortalSettings {
 	max_wishes_per_week: number | null;
 }
 
+export interface EbookSettings {
+	enabled: boolean;
+	/** Where finished e-books go; not the audiobook library. */
+	folder: string;
+}
+
 export interface NotificationSettings {
 	on_available: boolean;
 	on_attention: boolean;
@@ -355,6 +361,7 @@ export interface AllSettings {
 	downloads: DownloadSettings;
 	myanonamouse: MamSettings;
 	portal: PortalSettings;
+	ebooks: EbookSettings;
 	notifications: NotificationSettings;
 	ntfy: NtfySettings;
 	matrix: MatrixSettings;

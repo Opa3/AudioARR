@@ -268,7 +268,9 @@ function under(pathname: string, prefix: string): boolean {
  */
 export function adminAreaAllows(user: UserInfo | null | undefined, pathname: string): boolean {
 	if (isAdmin(user)) return true;
-	if (under(pathname, '/wishes')) return can(user, 'view_requests') || can(user, 'manage_requests');
+	if (under(pathname, '/wishes') || under(pathname, '/ebooks')) {
+		return can(user, 'view_requests') || can(user, 'manage_requests');
+	}
 	if (under(pathname, '/reports')) return can(user, 'manage_issues');
 	if (under(pathname, '/users')) return can(user, 'manage_users');
 	return false;

@@ -20,6 +20,7 @@
 	import { setUnauthorizedHandler } from '#lib/api/client.ts';
 	import BrandMark from '#lib/components/BrandMark.svelte';
 	import { loadDashboardSwitch } from '#lib/dashboard/switch.svelte.ts';
+	import { loadEbooksSwitch } from '#lib/ebooks/switch.svelte.ts';
 	import { loadUpdateHint, updateHint } from '#lib/updates/hint.svelte.ts';
 	import { reloadOnLive } from '#lib/live.ts';
 	import { reportEvents } from '#lib/reports/labels.ts';
@@ -76,6 +77,12 @@
 	$effect(() => {
 		const who = admin ? user : null;
 		untrack(() => void loadDashboardSwitch(who));
+	});
+
+	// The same for the page of the e-book requests, which approvers see too.
+	$effect(() => {
+		const who = !bare && user && adminAreaAllows(user, '/ebooks') ? user : null;
+		untrack(() => void loadEbooksSwitch(who));
 	});
 
 	// Whether a newer release exists decides if the top bar shows the hint. Only admins can read

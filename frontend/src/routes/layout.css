@@ -587,7 +587,60 @@
 	}
 }
 
+/*
+ * The bookshelf look of the request app (`data-look="shelf"`, chosen in the profile,
+ * docs/portal.md): one warm dark look, whatever theme and colour theme say. Flat colours, no
+ * gradients; the books bring the colour. The paper card, the wood and the spines of the shelf
+ * have tokens of their own below. After the colour themes, so that it wins over them.
+ */
+:root[data-area='app'][data-look='shelf'] {
+	color-scheme: dark;
+	--surface: #131110;
+	--surface-raised: #1d1a17;
+	--surface-sunken: #0c0b0a;
+	--surface-hover: #2a2520;
+	--border: #312b25;
+	--border-strong: #4a4137;
+	--fg: #f4ede1;
+	--fg-muted: #bcb0a0;
+	--fg-faint: #9d9283;
+	--accent: #f2c14e;
+	--accent-fg: #191304;
+	--accent-soft: #332a14;
+	--ok: #4fd183;
+	--warn: #ffb454;
+	--info: #6fb1f7;
+	--danger: #f4776b;
+	--stage: #26201a;
+}
+
+:root {
+	--cream: #f3e9d6;
+	--cream-fg: #2a2016;
+	--cream-muted: #65553f;
+	--cream-border: #d9c9aa;
+	--wood: #7b5130;
+	--wood-edge: #4f321c;
+	/* The spines: flat colours, each dark enough for the light letters on them (4.5:1). */
+	--spine-1: #9c4630;
+	--spine-2: #2f655e;
+	--spine-3: #8a6118;
+	--spine-4: #594784;
+	--spine-5: #2c557f;
+	--spine-6: #5a6b2f;
+	--spine-7: #8c4368;
+	--spine-8: #6f472f;
+	--spine-fg: #fdf6ea;
+}
+
 @theme inline {
+	--color-cream: var(--cream);
+	--color-cream-fg: var(--cream-fg);
+	--color-cream-muted: var(--cream-muted);
+	--color-cream-border: var(--cream-border);
+	--color-wood: var(--wood);
+	--color-wood-edge: var(--wood-edge);
+	--color-spine-fg: var(--spine-fg);
 	--color-surface: var(--surface);
 	--color-surface-raised: var(--surface-raised);
 	--color-surface-sunken: var(--surface-sunken);
@@ -981,5 +1034,54 @@
 @media (prefers-reduced-motion: reduce) {
 	.reveal-mark {
 		animation: none;
+	}
+}
+
+/*
+ * The bookshelf (lib/shelf/). `on-cream`: the paper card of the picked book, light on the dark
+ * look, so the colours of text and states turn there. `shelf-book`: the books settle onto the
+ * board one after the other. `cart-panel`: the cart slides in. Under reduced motion none of it
+ * moves (the rule above).
+ */
+.on-cream {
+	--fg: var(--cream-fg);
+	--fg-muted: var(--cream-muted);
+	--fg-faint: var(--cream-muted);
+	--border: var(--cream-border);
+	--border-strong: #b39f7b;
+	--accent: var(--cream-fg);
+	--accent-fg: var(--cream);
+	--ok: #116932;
+	--warn: #855c00;
+	--info: #1b5aa8;
+	animation: card-in var(--motion-page-in, 360ms) var(--motion-ease-answer, ease) both;
+}
+
+.shelf-book {
+	animation: shelf-in var(--motion-page-in, 360ms) var(--motion-ease-answer, ease) both;
+}
+
+.cart-panel[open] {
+	animation: cart-in var(--motion-page-in, 360ms) var(--motion-ease-answer, ease);
+}
+
+@keyframes shelf-in {
+	from {
+		opacity: 0;
+		transform: translateY(-14px);
+	}
+}
+
+@keyframes card-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+
+@keyframes cart-in {
+	from {
+		opacity: 0;
+		transform: translateY(24px);
 	}
 }

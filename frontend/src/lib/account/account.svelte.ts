@@ -3,13 +3,13 @@ import { getMe, updateMe } from '#lib/api/users.ts';
 import { i18n, type Locale } from '#lib/i18n/index.svelte.ts';
 import { readStored, writeStored } from '#lib/storage.ts';
 import type { Palette } from '#lib/palettes.ts';
-import { palette, theme, type Theme } from '#lib/theme.svelte.ts';
+import { look, palette, theme, type Look, type Theme } from '#lib/theme.svelte.ts';
 import { HINTS, hintKey, type Hint } from './hints.ts';
 
 /*
  * What a person chose and saw, kept at the account so that it follows them (docs/einfuehrung.md):
- * the look, the colour theme, the language of the app, and which parts of the introduction they
- * saw. The browser keeps a copy (`localStorage`) so that the page does not flash before the
+ * the look, the colour theme, the language of the app, the look of the request app, and which
+ * parts of the introduction they saw. The browser keeps a copy (`localStorage`) so that the page does not flash before the
  * account answers, and so that nothing is lost where the account cannot be reached; the account
  * has the last word.
  *
@@ -29,7 +29,7 @@ const known = $state<{ login: string | null; settled: boolean; seen: Hint[] }>({
 });
 
 /** What the person chose here since they came: the account's answer does not overwrite it. */
-let touched = { theme: false, palette: false, locale: false };
+let touched = { theme: false, palette: false, locale: false, look: false };
 let loading: Promise<void> | null = null;
 
 function send(changes: Parameters<typeof updateMe>[0]): void {
@@ -45,6 +45,11 @@ theme.onChosen((value: Theme) => {
 palette.onChosen((value: Palette) => {
 	touched.palette = true;
 	if (known.login !== null) send({ palette: value });
+});
+
+look.onChosen((value: Look) => {
+	touched.look = true;
+	if (known.login !== null) send({ portal_view: value });
 });
 
 i18n.onChosen((value: Locale) => {
@@ -85,6 +90,9 @@ async function sync(login: string): Promise<void> {
 	if (touched.locale || !me.locale) {
 		if (i18n.chosen) push.locale = i18n.chosen;
 	} else i18n.adopt(me.locale);
+	if (touched.look || !me.portal_view) {
+		if (look.chosen) push.portal_view = look.chosen;
+	} else look.adopt(me.portal_view);
 
 	if (Object.keys(push).length > 0) send(push);
 }
@@ -98,7 +106,7 @@ export function loadAccount(user: Who): Promise<void> {
 	if (login !== known.login) {
 		// A choice made on the login page (nobody known yet) still counts once they are in.
 		if (login === null || known.login !== null)
-			touched = { theme: false, palette: false, locale: false };
+			touched = { theme: false, palette: false, locale: false, look: false };
 		known.login = login;
 		known.settled = false;
 		known.seen = [];

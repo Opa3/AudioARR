@@ -32,11 +32,15 @@ import { dashboardEn } from './dashboard.en';
 import { takeoverEn } from './takeover.en';
 import { settingsSearchEn } from './settingsSearch.en';
 import { updatesEn } from './updates.en';
+import { ebooksEn } from './ebooks.en';
+import { shelfEn } from './shelf.en';
 
 export const en: Messages = {
 	...discoverEn,
 	...adaptationsEn,
 	...portalEn,
+	...ebooksEn,
+	...shelfEn,
 	...recapEn,
 	...wishOptionsEn,
 	...releasesEn,
@@ -571,6 +575,13 @@ export const en: Messages = {
 	'history.event.downloadFailed': 'Usenet download failed',
 	'history.event.downloadHealed': 'Stuck download replaced',
 	'history.event.downloadRemoved': 'Download removed',
+	'history.event.ebookApproved': 'E-book approved',
+	'history.event.ebookCancelled': 'E-book withdrawn',
+	'history.event.ebookDone': 'E-book filed',
+	'history.event.ebookFailed': 'E-book failed',
+	'history.event.ebookGrabbed': 'E-book download started',
+	'history.event.ebookRejected': 'E-book rejected',
+	'history.event.ebookRequested': 'E-book requested',
 	'history.event.releaseBlocked': 'Release blocked',
 	'history.event.releaseUnblocked': 'Release unblocked',
 	'blocklist.title': 'Blocklist',

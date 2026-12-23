@@ -938,6 +938,27 @@ Hörbuch, danach drei Tipps je einmal an der Stelle, an der man sie braucht
 ([einfuehrung.md](einfuehrung.md#request-app)); „So funktioniert AudioARR“ im Profil zeigt die
 Schritte wieder.
 
+## Bücherregal
+
+Die Startseite der Request-App gibt es in zwei Ansichten. **Klassisch** ist die Vorgabe. Das
+**Bücherregal** wählt jede Person für sich, über den Regal-Knopf oben auf der Startseite oder im
+Profil unter Aussehen → Ansicht der Startseite. Die Wahl gehört zum Konto (`users.portal_view`) und
+gilt auf allen Geräten.
+
+- Treffer stehen als Bücher im Regal: der beste Treffer mit dem Cover nach vorn, die anderen mit dem
+  Rücken. Wahlweise als Liste.
+- Das angetippte Buch liegt auf einer Karte darunter: **Anfragen** oder **In den Korb**.
+- Der **Korb** sammelt mehrere Bücher und fragt sie auf einmal an. Er bleibt auf dem Gerät
+  gespeichert, je Person. Was nicht angefragt werden kann (zum Beispiel wegen der Grenze), bleibt
+  mit dem Grund darin.
+- **Unterwegs** zeigt die eigenen Downloads mit den vier Schritten Angefragt, Wird geladen, Wird
+  eingeräumt, Im Regal.
+- Sind [E-Books](ebooks.md) eingeschaltet, wechselt ein Schalter im Suchfeld zwischen Hörbüchern
+  und E-Books.
+
+Das Bücherregal hat eigene, dunkle Farben. Hell, dunkel und Farbthema gelten für die klassische
+Ansicht. Die Bewegungen entfallen, wenn das Gerät „weniger Bewegung“ verlangt.
+
 ## Benachrichtigung an Wünschende
 
 Mit „Wünschende per E-Mail benachrichtigen“ unter Einstellungen → Benachrichtigungen → E-Mail

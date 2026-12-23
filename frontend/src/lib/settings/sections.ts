@@ -976,6 +976,27 @@ export const myanonamouse: SectionDef = {
 	]
 };
 
+export const ebooks: SectionDef = {
+	section: 'ebooks',
+	title: 'settings.ebooks.title',
+	description: 'settings.ebooks.description',
+	fields: [
+		{
+			name: 'enabled',
+			kind: 'toggle',
+			label: 'settings.ebooks.enabled',
+			help: 'settings.ebooks.enabledHelp'
+		},
+		{
+			name: 'folder',
+			kind: 'text',
+			label: 'settings.ebooks.folder',
+			help: 'settings.ebooks.folderHelp',
+			placeholder: '/data/ebooks'
+		}
+	]
+};
+
 export const portal: SectionDef = {
 	section: 'portal',
 	title: 'settings.portal.title',
