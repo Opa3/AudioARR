@@ -351,6 +351,15 @@ async def _remember(
     await session.commit()
 
 
+def _keep_session(
+    request: Request, response: Response, auth: AuthService, principal: Principal
+) -> None:
+    """A new cookie for the caller after the session key changed. The login stays as old as it
+    was, so this cannot push back the end of a Keycloak or Audiobookshelf login."""
+    session = auth.reissue_session(getattr(request.state, "session", None), principal)
+    set_session_cookies(response, auth, session, secure=is_secure(request))
+
+
 def _login_error_redirect(code: str, *, secure: bool, login_page: str) -> RedirectResponse:
     response = RedirectResponse(f"{login_page}?error=oidc_{code}", status.HTTP_303_SEE_OTHER)
     clear_oidc_flow_cookie(response, secure=secure)
@@ -561,7 +570,7 @@ async def change_password(
     except AuthError as exc:
         raise _http_error(exc) from None
     if user.method is not AuthMethod.API_KEY:
-        set_session_cookies(response, auth, auth.issue_session(user), secure=is_secure(request))
+        _keep_session(request, response, auth, user)
 
 
 @router.post("/sessions/revoke", status_code=status.HTTP_204_NO_CONTENT)
@@ -571,7 +580,7 @@ async def revoke_sessions(
     """Log out everywhere, except the session making this request."""
     await auth.revoke_sessions()
     if user.method is not AuthMethod.API_KEY:
-        set_session_cookies(response, auth, auth.issue_session(user), secure=is_secure(request))
+        _keep_session(request, response, auth, user)
 
 
 @router.post("/api-key", status_code=status.HTTP_201_CREATED)

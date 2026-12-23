@@ -443,7 +443,16 @@ class AuthService:
         return self.codec.issue_session(principal)
 
     def renew_session(self, session: Session) -> Session:
-        return self.codec.issue_session(session.principal, csrf_token=session.csrf_token)
+        return self.codec.issue_session(
+            session.principal,
+            csrf_token=session.csrf_token,
+            logged_in_at=session.logged_in_at,
+        )
+
+    def reissue_session(self, session: Session | None, principal: Principal) -> Session:
+        """A cookie under a new key and CSRF token for the login of ``session``."""
+        logged_in_at = None if session is None else session.logged_in_at
+        return self.codec.issue_session(principal, logged_in_at=logged_in_at)
 
     def replace_session(self, session: Session, principal: Principal) -> Session:
         """Another principal in the same browser: the CSRF token stays."""

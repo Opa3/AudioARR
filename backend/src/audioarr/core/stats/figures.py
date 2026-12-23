@@ -22,6 +22,7 @@ from sqlalchemy.orm import selectinload
 from audioarr.db.models import (
     Download,
     DownloadStage,
+    HistoryEvent,
     ImportJob,
     ImportStatus,
     LibraryItem,
@@ -415,6 +416,9 @@ class DownloadFigures(BaseModel):
     """Completed downloads per month."""
 
 
+_FAILURE_EVENTS = ("download.failed", "download.missing", "download.healed")
+
+
 async def download_figures(session: AsyncSession, now: datetime) -> DownloadFigures:
     rows = (
         await session.execute(
@@ -426,10 +430,22 @@ async def download_figures(session: AsyncSession, now: datetime) -> DownloadFigu
                 Download.seeding_seconds,
                 Download.completed_at,
                 Release.indexer_name,
+                Download.id,
+                Download.error,
             ).outerjoin(Release, Release.id == Download.release_id)
         )
     ).all()
     stages = Counter(stage for stage, *_ in rows)
+    # A failed download does not stay in that stage: it is removed and searched again. What
+    # happened to it is told by its error text and by the history.
+    reported = set(
+        await session.scalars(
+            select(HistoryEvent.download_id).where(HistoryEvent.event_type.in_(_FAILURE_EVENTS))
+        )
+    )
+    failed = sum(
+        1 for row in rows if row.stage is DownloadStage.ERROR or row.error or row.id in reported
+    )
     done = [row for row in rows if row.completed_at is not None]
     ratios = [row.ratio for row in done if row.ratio is not None]
     indexers: dict[str | None, IndexerShare] = {}
@@ -449,7 +465,7 @@ async def download_figures(session: AsyncSession, now: datetime) -> DownloadFigu
         completed=len(done),
         active=sum(stages[stage] for stage in ACTIVE_DOWNLOAD),
         seeding=stages[DownloadStage.SEEDING],
-        failed=stages[DownloadStage.ERROR],
+        failed=failed,
         automatic=sum(1 for row in rows if row.automatic),
         downloaded_bytes=sum(row.size_bytes or 0 for row in done),
         uploaded_bytes=round(sum((row.ratio or 0) * (row.size_bytes or 0) for row in done)),

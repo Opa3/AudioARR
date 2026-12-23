@@ -734,6 +734,11 @@ class HermesTools:
                         "about (see volumes_with_question of get_request)."
                     )
                 wish = await self._load(session, asking[0].id)
+            if not self._decides and wish.requested_by != login:
+                raise ToolError(
+                    "This is someone else's request. Its question can only be answered by "
+                    "them, in AudioARR itself."
+                )
             today = self._clock().date()
             question = (await open_questions_by_wish(session, [wish], today=today)).get(wish.id)
             mine = (
@@ -872,7 +877,11 @@ class HermesTools:
                     f"This is a volume of the series request {wish.parent_id}. Only the "
                     "whole series request can be cancelled here."
                 )
-            if not admin and not await followed_ids(session, [wish.id]):
+            # Asking for a book somebody else requested makes the agent follow that request,
+            # it does not make it the agent's to cancel.
+            if not admin and (
+                wish.requested_by != login or not await followed_ids(session, [wish.id])
+            ):
                 raise ToolError(
                     "This request was not made through the agent. It can only be cancelled "
                     "in AudioARR itself."

@@ -9,6 +9,28 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 - **Zwei Farbthemen heißen anders.** „Hermes Teal“ heißt jetzt „Petrol“ und „Nous Blau“ heißt
   „Kobalt“. Die Farben sind dieselben, und wer eines der beiden gewählt hat, behält es.
+- **Anmeldung über Keycloak und Audiobookshelf gilt höchstens sieben Tage.** Danach meldet man
+  sich neu an, auch wenn die App täglich benutzt wird. Ein gesperrtes oder gelöschtes Konto
+  verliert so spätestens dann den Zugang.
+- **Fehlversuche aus dem Internet sperren das Heimnetz nicht mehr aus.** Die Grenze für alle
+  zusammen gilt für private Adressen nicht, die je Adresse bleibt.
+- **Der Chat-Agent bricht nur eigene Anfragen ab** und beantwortet nur deren Sprachfrage, außer
+  Eingriffe über den Agenten sind erlaubt.
+- **Andere Sprache:** Je Person fragt AudioARR das Sprachmodell am Tag zu höchstens 30 Büchern.
+
+### Behoben
+
+- Treffer mit „ABOOK“, „Komplett“, „CBR“, „6CD“ oder einer Abtastrate im Namen werden wieder
+  sicher erkannt.
+- Import-Listen wünschen bei „Reihe: Bandtitel“ den gelisteten Band und nicht den längsten.
+- Ein nach „Default“ verschobener SABnzbd-Job hält die Usenet-Verfolgung nicht mehr an, wenn
+  sein Wunsch abgebrochen wird.
+- Die Statistik zählt auch gescheiterte Downloads, die inzwischen entfernt sind.
+- Discord-Meldungen erwähnen niemanden und zeigen keine verdeckten Links.
+- Die letzten englischen Fehlermeldungen der Dienste sind deutsch.
+- Anfragen über 1 MB werden abgewiesen, bevor sie den Speicher füllen; Sicherungen und
+  Goodreads-Dateien haben weiter ihre eigenen Grenzen.
+- Die Seite `/api/docs` lädt Swagger UI in fester Version und nur mit passender Prüfsumme.
 
 ## 0.15.0 – 2026-12-22
 

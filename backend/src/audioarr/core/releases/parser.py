@@ -249,6 +249,7 @@ _LENIENT_NOISE_WORDS = {
     "proper",
 }
 _LENIENT_NOISE = re.compile(r"\d{1,2}cd|cd\d{1,2}|\d{2}(?:\.\d)?khz|\d{4,5}hz")
+_SAMPLE_RATE = re.compile(r"(?<![\w.])(?:\d{2}(?:[.,]\d)?\s?khz|\d{4,5}\s?hz)(?!\w)", re.I)
 
 type _Tag = tuple[str, object]
 
@@ -279,6 +280,19 @@ class _Fields:
             self.edition_kind = value
         elif kind == "format" and self.format is None and isinstance(value, AudioFormat):
             self.format = value
+
+
+def without_file_specs(name: str) -> str:
+    """``name`` without bitrate and sample rate, which would read as words of a title."""
+    return _SAMPLE_RATE.sub(" ", _BITRATE.sub(" ", name.replace("_", " ")))
+
+
+def is_noise_word(word: str) -> bool:
+    """A word that only says something about the files, like "Komplett" or "6CD"."""
+    lower = word.lower()
+    if lower in _NOISE_WORDS or lower in _LENIENT_NOISE_WORDS:
+        return True
+    return _LENIENT_NOISE.fullmatch(lower) is not None
 
 
 def parse_release_name(name: str) -> ParsedRelease:

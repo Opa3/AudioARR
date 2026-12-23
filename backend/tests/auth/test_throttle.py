@@ -1,3 +1,5 @@
+import pytest
+
 from audioarr.core.auth.throttle import LoginThrottle
 
 
@@ -40,6 +42,26 @@ def test_total_limit_stops_guessing_from_many_addresses() -> None:
         throttle.record_failure(client)
 
     assert throttle.retry_after("e") is not None
+
+
+@pytest.mark.parametrize(
+    "address", ["192.168.1.20", "10.0.0.5", "172.18.0.2", "::1", "fd00::7", "::ffff:192.168.1.20"]
+)
+def test_failures_from_the_internet_do_not_lock_out_the_home_network(address: str) -> None:
+    throttle = LoginThrottle(max_failures=5, max_total_failures=4, window=60, clock=Clock())
+    for number in range(4):
+        throttle.record_failure(f"2001:db8::{number}")
+
+    assert throttle.retry_after("198.51.100.7") is not None
+    assert throttle.retry_after(address) is None
+
+
+def test_the_home_network_still_has_its_limit_per_address() -> None:
+    throttle = LoginThrottle(max_failures=2, window=60, clock=Clock())
+    throttle.record_failure("192.168.1.20")
+    throttle.record_failure("192.168.1.20")
+
+    assert throttle.retry_after("192.168.1.20") is not None
 
 
 def test_memory_stays_bounded() -> None:

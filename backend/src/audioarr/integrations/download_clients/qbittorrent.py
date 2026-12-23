@@ -102,7 +102,7 @@ _STATES: dict[str, DownloadState] = {
 _STATE_ERRORS: dict[str, str] = {
     "error": "Näheres zum Torrent steht in qBittorrent",
     "missingFiles": "die Dateien des Torrents fehlen im Download-Ordner",
-    "unknown": "qBittorrent cannot tell the state of this torrent",
+    "unknown": "qBittorrent kennt den Zustand dieses Torrents nicht",
 }
 
 
@@ -250,7 +250,7 @@ class QBittorrentClient:
         _require_category(category)
         categories = await self._json("GET", "torrents/categories")
         if not isinstance(categories, dict):
-            raise IntegrationResponseError(f"{SYSTEM}: unexpected category list")
+            raise IntegrationResponseError(f"{SYSTEM}: unerwartete Kategorienliste")
 
         existing = categories.get(category)
         if existing is None:
@@ -274,7 +274,7 @@ class QBittorrentClient:
     async def list_categories(self) -> list[ClientCategory]:
         payload = await self._json("GET", "torrents/categories")
         if not isinstance(payload, dict):
-            raise IntegrationResponseError(f"{SYSTEM}: unexpected category list")
+            raise IntegrationResponseError(f"{SYSTEM}: unerwartete Kategorienliste")
         found: list[ClientCategory] = []
         for name, entry in payload.items():
             save_path = entry.get("savePath") if isinstance(entry, dict) else None
@@ -300,7 +300,7 @@ class QBittorrentClient:
             try:
                 torrents = _TORRENTS.validate_python(payload)
             except ValidationError as exc:
-                raise IntegrationResponseError(f"{SYSTEM}: unexpected torrent list") from exc
+                raise IntegrationResponseError(f"{SYSTEM}: unerwartete Torrent-Liste") from exc
             found.extend(torrent for torrent in torrents if torrent.hash.lower() in batch)
         return found
 
@@ -457,7 +457,7 @@ class QBittorrentClient:
         try:
             torrents = _TORRENTS.validate_python(payload)
         except ValidationError as exc:
-            raise IntegrationResponseError(f"{SYSTEM}: unexpected torrent list") from exc
+            raise IntegrationResponseError(f"{SYSTEM}: unerwartete Torrent-Liste") from exc
         # qBittorrent filters already. Checking again keeps a misbehaving server from handing
         # AudioARR a foreign download.
         return [torrent for torrent in torrents if torrent.category == category]

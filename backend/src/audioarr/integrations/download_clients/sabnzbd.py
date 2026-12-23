@@ -254,7 +254,7 @@ class SabnzbdClient:
         if isinstance(entries, dict):
             entries = [entries]
         if not isinstance(entries, list):
-            raise IntegrationResponseError(f"{SYSTEM}: unexpected category list")
+            raise IntegrationResponseError(f"{SYSTEM}: unerwartete Kategorienliste")
         found: list[ClientCategory] = []
         for entry in entries:
             name = str(entry.get("name", "")).strip() if isinstance(entry, dict) else ""

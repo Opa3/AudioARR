@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from sqlalchemy import select, update
 
 from audioarr.api.deps import get_metadata
+from audioarr.core.discover import other_language
 from audioarr.core.types import EditionKind, Language
 from audioarr.db.models import Book, Edition, LibraryItem, User
 from audioarr.integrations.library.base import ListeningProgress
@@ -23,6 +24,7 @@ from tests.fakes import (
     FakeAiClient,
     FakeLibraryTarget,
     FakeMetadata,
+    answer,
     edition,
     rad_der_zeit_series,
 )
@@ -654,6 +656,39 @@ async def test_the_other_language_is_named_by_the_model_and_kept(
     assert [hit["asin"] for hit in first["editions"]] == ["B0WINDEN01", "B0WINDEN02"]
     assert second == first
     assert len(fake.asked) == 1
+
+
+async def test_one_person_asks_the_model_about_so_many_books_a_day(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    metadata: FakeMetadata,
+    login: Login,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(other_language, "MODEL_LOOKUPS_PER_DAY", 2)
+    books = [
+        edition(f"B0MANY000{n}", f"Ein Buch Nummer {n}", authors=("Patrick Rothfuss",))
+        for n in range(4)
+    ]
+    for book in books:
+        metadata.editions[book.provider_id] = book
+    await app.state.settings_store.update(
+        "ai", {"provider": "anthropic", "anthropic_api_key": "sk-ant-test-key-123456"}
+    )
+    unknown = answer(
+        {"found": False, "same_volume": False, "confidence": "low", "reason": "Unbekannt."}
+    )
+    fake = FakeAiClient(unknown, unknown, unknown)
+    app.state.ai.client_factory = lambda _settings: fake
+
+    async with login("anna") as anna:
+        for book in books[:3]:
+            response = await anna.get(f"/api/v1/discover/books/{book.asin}/other-language")
+            assert response.status_code == 200
+    assert len(fake.asked) == 2
+    # Not kept: an admin asking about the third book still gets the model's word.
+    await client.get(f"/api/v1/discover/books/{books[2].asin}/other-language")
+    assert len(fake.asked) == 3
 
 
 async def test_no_other_language_without_a_counterpart(

@@ -4,13 +4,34 @@ Per client address and in total: after ``max_failures`` failed attempts within `
 seconds, further attempts are refused until the oldest failure is older than the window. A
 correct password does not get through while blocked, otherwise guessing could simply go on.
 A restart forgets everything, which is fine for this purpose.
+
+The total does not apply to the home network: anyone on the internet can use it up, and the
+local admin login has to work when Keycloak does not.
 """
 
+import ipaddress
 import time
 from collections import OrderedDict, deque
 from collections.abc import Callable
 
 _TOTAL = "*"
+_HOME_NETWORKS = tuple(
+    ipaddress.ip_network(network)
+    for network in (
+        *("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8"),
+        *("::1/128", "fc00::/7", "fe80::/10"),
+    )
+)
+
+
+def _at_home(client: str) -> bool:
+    try:
+        address = ipaddress.ip_address(client)
+    except ValueError:
+        return False
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+        address = address.ipv4_mapped
+    return any(address in network for network in _HOME_NETWORKS)
 
 
 class LoginThrottle:
@@ -33,10 +54,10 @@ class LoginThrottle:
     def retry_after(self, client: str) -> int | None:
         """Seconds until ``client`` may try again, ``None`` if it may try now."""
         now = self._clock()
-        waits = [
-            self._wait(key, limit, now)
-            for key, limit in ((client, self._max_failures), (_TOTAL, self._max_total))
-        ]
+        limits = [(client, self._max_failures)]
+        if not _at_home(client):
+            limits.append((_TOTAL, self._max_total))
+        waits = [self._wait(key, limit, now) for key, limit in limits]
         longest = max((wait for wait in waits if wait is not None), default=None)
         return None if longest is None else max(1, round(longest))
 
