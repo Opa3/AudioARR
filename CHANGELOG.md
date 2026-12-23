@@ -5,6 +5,11 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+### Geändert
+
+- **Zwei Farbthemen heißen anders.** „Hermes Teal“ heißt jetzt „Petrol“ und „Nous Blau“ heißt
+  „Kobalt“. Die Farben sind dieselben, und wer eines der beiden gewählt hat, behält es.
+
 ## 0.15.0 – 2026-12-22
 
 Die Größe der Hörbücher in GB und Prozent, mehrere Sprachfassungen bei Doppelten behalten,

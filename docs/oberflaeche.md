@@ -1089,8 +1089,8 @@ das einzige Thema ohne Eintrag am Wurzelelement; alle anderen setzen `data-palet
 | ---------- | ----------- | ---------------------------------------------------------------------------------------- | -------------------- | ---------------------- |
 | `graphit`  | Graphit     | der Auftritt von AudioARR                                                                | `#f5f4ef` / `#18191a` | `#141516` / `#f1efe9`  |
 | `espresso` | Espresso    | Flame, Thema „espresso“ (`#21211F`, `#D1B59A`) und die Kaffee-Palette von Coolors         | `#f6eee6` / `#7f5539` | `#21211f` / `#d1b59a`  |
-| `hermes`   | Hermes Teal | Hermes-Dashboard, „Hermes Teal“ (`#041c1c`, Text `#ffe6cb`, Gold `#ffbd38`)              | `#f7f0e4` / `#0b6460` | `#041c1c` / `#ffbd38`  |
-| `nous`     | Nous Blau   | Hermes-Dashboard, „Nous Blue“ (hell `#E8F2FD` mit `#0053FD`, dunkel im Ton von GitHub)    | `#eaf3fd` / `#0053fd` | `#0d1117` / `#4a84fe`  |
+| `hermes`   | Petrol      | Hermes-Dashboard, „Hermes Teal“ (`#041c1c`, Text `#ffe6cb`, Gold `#ffbd38`)              | `#f7f0e4` / `#0b6460` | `#041c1c` / `#ffbd38`  |
+| `nous`     | Kobalt      | Hermes-Dashboard, „Nous Blue“ (hell `#E8F2FD` mit `#0053FD`, dunkel im Ton von GitHub)    | `#eaf3fd` / `#0053fd` | `#0d1117` / `#4a84fe`  |
 | `midnight` | Midnight    | Hermes-Dashboard, „Midnight“ (`#08081c`, Text `#ddd6ff`, `#8b80e8`)                       | `#f4f1fc` / `#5b45d1` | `#08081c` / `#8b80e8`  |
 | `ember`    | Ember       | Hermes-Dashboard, „Ember“ (`#160800`, Text `#ffd8b0`, `#d97316`)                          | `#fbf1e6` / `#af450a` | `#160800` / `#d97316`  |
 | `rose`     | Rosé        | Hermes-Dashboard, „Rosé“ (`#1a0f15`, Text `#ffd4e1`, `#f9a8d4`)                          | `#fff4f7` / `#89023e` | `#1a0f15` / `#f9a8d4`  |
@@ -1099,7 +1099,9 @@ das einzige Thema ohne Eintrag am Wurzelelement; alle anderen setzen `data-palet
 Die Dunkelwerte der Hermes-Themen sind die ihrer Dashboards, die hellen Fassungen sind abgeleitet
 (gleiche Farbfamilie, helles Papier). Nicht übernommen sind „Mono“ (ist Graphit),
 „Cyberpunk“ (Neongrün auf Schwarz, leuchtet und ist auf Dauer anstrengend) und „Slate“ (fast
-dasselbe wie „Nous Blau“ in Dunkel); „Hermes Teal (Large)“ ist nur eine größere Schrift.
+dasselbe wie „Kobalt“ in Dunkel); „Hermes Teal (Large)“ ist nur eine größere Schrift. Die
+Kennungen `hermes` und `nous` stammen von den früheren Namen und bleiben, damit eine
+gespeicherte Wahl weiter gilt.
 
 - **Gewählt** wird unter „Profil → Aussehen → Farbthema“ (`lib/components/PaletteChoice.svelte`,
   eine Liste mit kleiner Vorschau in Hell und Dunkel) und im Menü des Kontos im Admin-Bereich
