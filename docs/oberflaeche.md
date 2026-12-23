@@ -100,7 +100,7 @@ Seite, nur für Admins) und lädt bei Live-Ereignissen neu.
   was dort liegt). Die Größe stammt aus dem letzten Einlesen des Bestands und dem, was AudioARR
   seitdem angelegt hat. Fehlt, wenn sich der Ordner nicht messen lässt.
 - **Neu in der Bibliothek**: die drei Bücher, deren Ordner zuletzt dazukamen, mit Cover; ein
-  Klick sucht das Buch in der Bibliothek.
+  Klick sucht das Buch in der Bibliothek, „Bibliothek“ zeigt alle, das neueste zuerst.
 
 ## Bibliothek (`/library`)
 
@@ -120,8 +120,15 @@ Zeigt den Katalog mit dem Zustand jedes Buchs:
   Ordner zu tief, unlesbare `metadata.json`) sind aufklappbar, ein Link führt zu den Ordnern
   ohne Buch.
 - Ansicht **Autoren** mit Zählern und Balken (vorhanden, gewünscht, fehlt) oder **Bücher**,
-  filterbar nach Zustand, Suche über Titel und Autor. Ansicht, Filter und Suche stehen in der
-  Adresse.
+  filterbar nach Zustand. Die Suche über Titel und Autor läuft beim Tippen mit; Groß- und
+  Kleinschreibung, Akzente und Umlaute spielen keine Rolle. Ansicht, Filter, Sortierung und
+  Suche stehen in der Adresse.
+- **Sortierung**: Bücher nach Titel, „Zuletzt dazugekommen“, nach Autor oder nach
+  Erscheinungsdatum (angekündigte zuerst, dann die neuesten); Autoren nach Name, „Zuletzt
+  dazugekommen“ oder „Meiste Bücher“ (gezählt wird, was vorhanden ist). Sind Bücher nach einem
+  Datum sortiert, steht es in der Zeile. „Dazugekommen“ ist der Tag, an dem AudioARR den Ordner
+  zum ersten Mal gesehen hat; Bücher, die beim ersten Einlesen schon da waren, haben also alle
+  denselben Tag. Was nicht in der Bibliothek liegt, steht am Ende.
 - Ansicht **Lücken** (`GET /api/v1/gaps`): Serien, von denen mindestens ein Band vorhanden ist
   und andere fehlen, die mit dem wenigsten Fehlenden zuerst. Je Serie eine Karte mit einem
   Platz je Band (vorhanden, gewünscht, Lücke, weiterer Band), den fehlenden Bänden zum
@@ -196,9 +203,9 @@ API (nur lesend, `backend/src/audioarr/api/v1/library.py`):
 
 | Aufruf | Zweck |
 | --- | --- |
-| `GET /api/v1/library/authors?q=` | Autoren in Namensreihenfolge mit `books`, `owned`, `wished`, `missing`, Zahl der Serien |
+| `GET /api/v1/library/authors?q=` | Autoren in Namensreihenfolge mit `books`, `owned`, `wished`, `missing`, Zahl der Serien und `added_at` (neuestes Buch) |
 | `GET /api/v1/library/authors/{id}` | Autor mit `series_list` (Zähler, `gaps`, offener Serienwunsch) und `standalone` |
-| `GET /api/v1/library/books?state=&q=&language=&limit=&offset=` | Bücher in Titelreihenfolge mit `state`, `wish`, `library_item_id` |
+| `GET /api/v1/library/books?state=&q=&language=&sort=&limit=&offset=` | Bücher mit `state`, `wish`, `library_item_id`, `added_at`, `release_date`. `sort`: `title` (Vorgabe), `added`, `author`, `released` |
 
 Bände einer Serie liefert `GET /api/v1/series/{id}` ([wuensche.md](wuensche.md)).
 

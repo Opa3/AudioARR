@@ -5,6 +5,18 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+### Neu
+
+- **Bibliothek sortieren.** Bücher nach Titel, „Zuletzt dazugekommen“, Autor oder
+  Erscheinungsdatum, Autoren nach Name, „Zuletzt dazugekommen“ oder „Meiste Bücher“
+  ([docs/oberflaeche.md](docs/oberflaeche.md#bibliothek-library)).
+
+### Geändert
+
+- **Die Suche in der Bibliothek läuft beim Tippen mit** und findet Umlaute auch klein
+  geschrieben („über“ findet „Über“). Solche Titel stehen jetzt an ihrer Stelle im Alphabet und
+  nicht mehr hinter Z.
+
 ## 0.16.0 – 2026-12-23
 
 Ein Bücherregal als zweite Ansicht der Request-App, E-Books anfragen (ab Werk aus) und

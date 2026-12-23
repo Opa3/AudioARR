@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from audioarr.db.text import fold
+
 
 def create_engine(database_path: Path) -> AsyncEngine:
     engine = create_async_engine(f"sqlite+aiosqlite:///{database_path}")
@@ -23,6 +25,7 @@ def create_engine(database_path: Path) -> AsyncEngine:
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.execute("PRAGMA busy_timeout=5000")
         cursor.close()
+        dbapi_connection.create_function("fold", 1, fold, deterministic=True)
 
     return engine
 

@@ -8,13 +8,13 @@ A book is *owned* when a library item points at it and is not missing (as in
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy import Select, func, select
+from sqlalchemy import ColumnElement, Select, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import InstrumentedAttribute, selectinload
 
 from audioarr.api.deps import SessionDep, SettingsStoreDep
 from audioarr.api.v1.monitoring import MonitoringOut, author_monitoring
@@ -24,11 +24,12 @@ from audioarr.core.catalog import is_omnibus_position
 from audioarr.core.library.links import author_link, book_links
 from audioarr.core.monitoring import is_watched
 from audioarr.core.settings import AudiobookshelfSettings
-from audioarr.core.types import Language
+from audioarr.core.types import UNKNOWN_DAY_FROM, Language, known_day
 from audioarr.core.upgrades import upgradable_books
 from audioarr.core.wishes import OPEN_STATUSES, owned_elsewhere
 from audioarr.db.base import utcnow
 from audioarr.db.models import Author, Book, BookAuthor, LibraryItem, Series, Wish, WishStatus
+from audioarr.db.text import fold
 
 router = APIRouter()
 
@@ -37,6 +38,16 @@ class BookState(StrEnum):
     OWNED = "owned"
     WISHED = "wished"
     MISSING = "missing"
+
+
+class BookSort(StrEnum):
+    TITLE = "title"
+    ADDED = "added"
+    """The newest folder first, books without one last."""
+    AUTHOR = "author"
+    """By the first author, then by title."""
+    RELEASED = "released"
+    """The latest release day first, announced books before it, books without a day last."""
 
 
 class LibraryBook(BookSummary):
@@ -50,6 +61,11 @@ class LibraryBook(BookSummary):
     replace it (``POST /wishes`` with ``upgrade``)."""
     library_url: str | None = None
     """The book in Audiobookshelf under its public address (AP-191), once it is there."""
+    added_at: datetime | None = None
+    """When the newest folder of the book came into the library. ``None`` for a volume that is
+    only there as another release: the book of that release has the day."""
+    release_date: date | None = None
+    """``None`` also for announced books without a day."""
 
 
 class Counts(BaseModel):
@@ -67,6 +83,8 @@ class AuthorSummary(Counts):
     """New books of the author are wished on their own."""
     series: int
     """Series of this author in the catalog."""
+    added_at: datetime | None = None
+    """When the newest book of the author came into the library."""
 
 
 class SeriesSummary(Counts):
@@ -102,11 +120,13 @@ class _State:
         wishes: dict[int, WishRef],
         upgradable: set[int] | None = None,
         links: dict[int, str] | None = None,
+        added: dict[int, datetime] | None = None,
     ) -> None:
         self.items = items
         self.wishes = wishes
         self.upgradable = upgradable or set()
         self.links = links or {}
+        self.added = added or {}
 
     def of(self, book_id: int) -> BookState:
         if book_id in self.items:
@@ -128,6 +148,11 @@ class _State:
                 counts.missing += 1
         return counts
 
+    def last_added(self, book_ids: Iterable[int]) -> datetime | None:
+        """When the newest folder of these books came into the library."""
+        days = [self.added[book_id] for book_id in book_ids if book_id in self.added]
+        return max(days, default=None)
+
     def book(self, book: Book) -> LibraryBook:
         return LibraryBook(
             **book_summary(book).model_dump(),
@@ -136,12 +161,14 @@ class _State:
             library_item_id=self.items.get(book.id),
             upgradable=book.id in self.upgradable and book.id not in self.wishes,
             library_url=self.links.get(book.id),
+            added_at=self.added.get(book.id),
+            release_date=known_day(book.release_date),
         )
 
 
-def _owned_items() -> Select[int | None, int]:
+def _owned_items() -> Select[int | None, int, datetime]:
     return (
-        select(LibraryItem.book_id, LibraryItem.id)
+        select(LibraryItem.book_id, LibraryItem.id, LibraryItem.created_at)
         .where(LibraryItem.book_id.is_not(None), LibraryItem.is_missing.is_(False))
         .order_by(LibraryItem.id)
     )
@@ -171,9 +198,11 @@ async def _state(
         items_query = items_query.where(LibraryItem.book_id.in_(ids))
         wishes_query = wishes_query.where(Wish.book_id.in_(ids))
     items: dict[int, int] = {}
-    for book_id, item_id in await session.execute(items_query):
+    added: dict[int, datetime] = {}
+    for book_id, item_id, created_at in await session.execute(items_query):
         if book_id is not None:
             items.setdefault(book_id, item_id)
+            added[book_id] = max(created_at, added.get(book_id, created_at))
     wishes: dict[int, WishRef] = {}
     for wish in await session.scalars(wishes_query):
         if wish.book_id is not None:
@@ -188,7 +217,7 @@ async def _state(
     ).items():
         items.setdefault(book_id, item_id)
     links = await book_links(session, abs_settings, items) if abs_settings is not None else {}
-    return _State(items, wishes, upgradable, links)
+    return _State(items, wishes, upgradable, links, added)
 
 
 def _series_summary(series: Series, state: _State, wish: WishRef | None) -> SeriesSummary:
@@ -226,6 +255,41 @@ async def _series_wishes(session: AsyncSession, series_ids: list[int]) -> dict[i
     return found
 
 
+def _holds(
+    column: InstrumentedAttribute[str] | InstrumentedAttribute[str | None], term: str
+) -> ColumnElement[bool]:
+    """``term`` stands somewhere in the text, whatever its capitals and umlauts."""
+    return func.instr(func.fold(column), fold(term)) > 0
+
+
+def _book_order(sort: BookSort) -> list[ColumnElement[Any]]:
+    """What ``GET /library/books`` orders by. Books that are equal in it follow by title."""
+    first: list[ColumnElement[Any]] = []
+    if sort is BookSort.ADDED:
+        added = (
+            select(func.max(LibraryItem.created_at))
+            .where(LibraryItem.book_id == Book.id, LibraryItem.is_missing.is_(False))
+            .correlate(Book)
+            .scalar_subquery()
+        )
+        first = [added.desc().nulls_last()]
+    elif sort is BookSort.AUTHOR:
+        author = (
+            select(func.fold(Author.name))
+            .join(BookAuthor, BookAuthor.author_id == Author.id)
+            .where(BookAuthor.book_id == Book.id)
+            .order_by(BookAuthor.position)
+            .limit(1)
+            .correlate(Book)
+            .scalar_subquery()
+        )
+        first = [author.asc().nulls_last()]
+    elif sort is BookSort.RELEASED:
+        day = case((Book.release_date < UNKNOWN_DAY_FROM, Book.release_date))
+        first = [day.desc().nulls_last()]
+    return [*first, func.fold(Book.title), Book.id.asc()]
+
+
 @router.get("/authors")
 async def list_authors(
     session: SessionDep,
@@ -234,7 +298,7 @@ async def list_authors(
     """All authors of the catalog in name order, with the state of their books."""
     query = select(Author).options(selectinload(Author.book_links), selectinload(Author.series))
     if q and q.strip():
-        query = query.where(Author.name.icontains(q.strip(), autoescape=True))
+        query = query.where(_holds(Author.name, q.strip()))
     authors = list(await session.scalars(query))
     state = await _state(session)
     summaries = [
@@ -245,6 +309,7 @@ async def list_authors(
             image_url=author.image_url,
             monitored=author.monitored,
             series=len(author.series),
+            added_at=state.last_added(link.book_id for link in author.book_links),
         )
         for author in authors
     ]
@@ -284,6 +349,7 @@ async def get_author(author_id: int, session: SessionDep, store: SettingsStoreDe
         monitored=author.monitored,
         monitoring=author_monitoring(author),
         series=len(author.series),
+        added_at=state.last_added(book.id for book in books),
         series_list=sorted(
             (
                 _series_summary(series, state, series_wishes.get(series.id))
@@ -303,22 +369,22 @@ async def list_books(
     state: BookState | None = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
     language: Language | None = None,
+    sort: BookSort = BookSort.TITLE,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[LibraryBook]:
-    """Books of the catalog in title order. ``q`` matches title, subtitle and author."""
+    """Books of the catalog, by title unless ``sort`` says otherwise. ``q`` matches title,
+    subtitle and author."""
     query = select(Book).options(*book_load_options())
     if q and q.strip():
         term = q.strip()
         by_author = (
             select(BookAuthor.book_id)
             .join(Author, BookAuthor.author_id == Author.id)
-            .where(Author.name.icontains(term, autoescape=True))
+            .where(_holds(Author.name, term))
         )
         query = query.where(
-            Book.title.icontains(term, autoescape=True)
-            | Book.subtitle.icontains(term, autoescape=True)
-            | Book.id.in_(by_author)
+            _holds(Book.title, term) | _holds(Book.subtitle, term) | Book.id.in_(by_author)
         )
     if language is not None:
         query = query.where(Book.language == language)
@@ -330,7 +396,7 @@ async def list_books(
         query = query.where(Book.id.in_(wished), Book.id.not_in(owned))
     elif state is BookState.MISSING:
         query = query.where(Book.id.not_in(owned), Book.id.not_in(wished))
-    query = query.order_by(func.lower(Book.title), Book.id).limit(limit).offset(offset)
+    query = query.order_by(*_book_order(sort)).limit(limit).offset(offset)
     books = list(await session.scalars(query))
     book_state = await _state(session, [book.id for book in books], store.current.audiobookshelf)
     return [book_state.book(book) for book in books]
@@ -389,7 +455,7 @@ async def calendar(
     state = await _state(session, [book.id for book in books], store.current.audiobookshelf)
     return [
         CalendarEntry(
-            **state.book(book).model_dump(),
+            **state.book(book).model_dump(exclude={"release_date"}),
             release_date=book.release_date,
             monitored=is_watched(book),
         )
