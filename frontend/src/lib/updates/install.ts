@@ -14,10 +14,14 @@ export interface StepView {
 	place: 'done' | 'now' | 'next';
 }
 
-/** The steps with what is done, under way and still to come. None on the way back. */
-export function stepViews(step: InstallStep | null): StepView[] {
-	const now = step === null ? 0 : (INSTALL_STEPS as readonly string[]).indexOf(step);
-	if (now < 0) return [];
+/**
+ * The steps with what is done, under way and still to come. None on the way back. `away`: AudioARR
+ * does not answer, so arr has stopped it by now, whatever it said last.
+ */
+export function stepViews(step: InstallStep | null, away = false): StepView[] {
+	const said = step === null ? 0 : (INSTALL_STEPS as readonly string[]).indexOf(step);
+	if (said < 0) return [];
+	const now = away ? Math.max(said, INSTALL_STEPS.indexOf('backup')) : said;
 	return INSTALL_STEPS.map((name, index) => ({
 		step: name,
 		place: index < now ? 'done' : index === now ? 'now' : 'next'

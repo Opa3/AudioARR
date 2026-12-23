@@ -31,7 +31,7 @@
 	const job = $derived(installation.info?.job ?? null);
 	const running = $derived(job?.state === 'running' ? job : null);
 	const failed = $derived(installation.busy ? null : failedJob(installation.info, newer));
-	const steps = $derived(stepViews(running?.step ?? null));
+	const steps = $derived(stepViews(running?.step ?? null, installation.away));
 
 	async function send(action: () => Promise<void>): Promise<void> {
 		sending = true;

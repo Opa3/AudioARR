@@ -41,6 +41,13 @@ describe('stepViews', () => {
 		]);
 	});
 
+	it('knows that the app has been stopped when it does not answer', () => {
+		const now = (step: 'pull' | 'start') =>
+			stepViews(step, true).find((view) => view.place === 'now')?.step;
+		expect(now('pull')).toBe('backup');
+		expect(now('start')).toBe('start');
+	});
+
 	it('shows no steps on the way back', () => {
 		expect(stepViews('rollback')).toEqual([]);
 	});
