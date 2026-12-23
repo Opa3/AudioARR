@@ -456,11 +456,11 @@ def test_the_text_for_the_admins_names_who_asked_and_where_to_decide() -> None:
     )
 
     text = render(summary, ADMINS, language="de", base_url="https://audioarr.example.org")
-    notification = text.notification(waiting=True, key="k")
+    notification = text.notification(key="k")
 
     assert notification.title == "Wochenübersicht"
     assert notification.link == "https://audioarr.example.org/"
-    assert notification.category.value == "attention"
+    assert notification.category.value == "summary"
     assert notification.event_type == "summary.weekly"
     assert notification.message == "\n".join(
         [
@@ -921,3 +921,32 @@ async def test_the_admins_get_theirs_over_every_channel_that_is_on(
         ("ntfy", "admins"),
         ("matrix", "admins"),
     }
+
+
+async def test_the_summary_of_the_admins_goes_where_it_was_chosen(
+    runner: SummaryRunner,
+    session_factory: Sessions,
+    library: Library,
+    store: SettingsStore,
+    fakes: Fakes,
+) -> None:
+    await library.wish(RAD_1, by="oma", arrived_days_ago=2)
+    await store.update("ntfy", {"enabled": True, "topic": "audioarr", "groups": ["error"]})
+    await store.update("admin_push", {"enabled": True})
+    # Push is on, but nobody signed up a device.
+    assert (await runner.send_to_admins(due=NOW)).skipped == Skipped.NO_CHANNEL
+
+    alex = await library.user("alex", role="admin")
+    oma = await library.user("oma")
+    for user_id in (alex, oma):
+        await _subscribe(session_factory, user_id)
+    outcome = await runner.send_to_admins(due=NOW)
+
+    assert outcome.sent == 1
+    assert fakes.ntfy_channel.sent == []
+    [push] = fakes.push.sent
+    assert push.endpoint.endswith("/alex-0")
+    assert push.message.title == "Wochenübersicht"
+    assert push.message.url == "https://audioarr.example.org/"
+    [row] = await _log(session_factory)
+    assert (row.channel, row.recipient) == ("push", "admins:alex:1")

@@ -74,6 +74,7 @@ from audioarr.jobs.notify import NotificationRunner
 from audioarr.jobs.pipeline import WishPipeline
 from audioarr.jobs.questions import QuestionRunner
 from audioarr.jobs.request_tags import RequesterTags
+from audioarr.jobs.services import ServiceWatch
 from audioarr.jobs.summary import SummaryRunner
 from audioarr.jobs.upgrades import UpgradeScanner
 from audioarr.jobs.watchlist import WatchlistRunner
@@ -379,6 +380,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         lists.register(job_registry)
         app.state.lists = lists
+        health = HealthChecks(
+            settings=settings,
+            session_factory=session_factory,
+            settings_store=settings_store,
+            adapters=adapters,
+            db_revision=migration.current_revision,
+            mam=mam,
+        )
+        app.state.health = health
+        # Outages of the services (core/system/outages.py). Checks and pipeline are read late,
+        # so tests can swap them on app.state.
+        ServiceWatch(
+            session_factory=session_factory,
+            settings_store=settings_store,
+            health=lambda: app.state.health,
+            clients=lambda: app.state.pipeline.client_healths,
+        ).register(job_registry)
         # Register all other job handlers here, before the worker starts: a queued job whose
         # kind is unknown when the worker sees it is marked as failed.
         job_worker = JobWorker(jobs)
@@ -396,15 +414,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         live = LiveFeed(session_factory)
         await live.start()
         app.state.live = live
-        health = HealthChecks(
-            settings=settings,
-            session_factory=session_factory,
-            settings_store=settings_store,
-            adapters=adapters,
-            db_revision=migration.current_revision,
-            mam=mam,
-        )
-        app.state.health = health
         app.state.setup_checker = SetupChecker(
             session_factory=session_factory,
             settings_store=settings_store,

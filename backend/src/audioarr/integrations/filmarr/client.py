@@ -80,7 +80,7 @@ class FilmarrClient:
         try:
             status = await self.get_json(STATUS_PATH)
         except IntegrationError as exc:
-            return ConnectionTestResult(ok=False, message=str(exc))
+            return ConnectionTestResult.failed(exc)
         version = status.get("version") if isinstance(status, dict) else None
         if not isinstance(version, str):
             return ConnectionTestResult(

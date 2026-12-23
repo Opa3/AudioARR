@@ -1062,30 +1062,6 @@ export const notifications: SectionDef = {
 	description: 'settings.notifications.description',
 	fields: [
 		{
-			name: 'on_available',
-			kind: 'toggle',
-			label: 'settings.notifications.onAvailable',
-			help: 'settings.notifications.onAvailableHelp'
-		},
-		{
-			name: 'on_attention',
-			kind: 'toggle',
-			label: 'settings.notifications.onAttention',
-			help: 'settings.notifications.onAttentionHelp'
-		},
-		{
-			name: 'on_error',
-			kind: 'toggle',
-			label: 'settings.notifications.onError',
-			help: 'settings.notifications.onErrorHelp'
-		},
-		{
-			name: 'on_activity',
-			kind: 'toggle',
-			label: 'settings.notifications.onActivity',
-			help: 'settings.notifications.onActivityHelp'
-		},
-		{
 			name: 'link_url',
 			kind: 'url',
 			label: 'settings.notifications.linkUrl',
@@ -1123,6 +1099,13 @@ export const notifications: SectionDef = {
 			when: { field: 'weekly_summary', equals: true }
 		}
 	]
+};
+
+export const adminPush: SectionDef = {
+	section: 'admin_push',
+	title: 'adminPush.title',
+	description: 'adminPush.description',
+	fields: [{ name: 'enabled', kind: 'toggle', label: 'adminPush.enabled' }]
 };
 
 export const email: SectionDef = {

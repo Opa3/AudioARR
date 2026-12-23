@@ -49,9 +49,9 @@ async def test_wrong_key_and_stopped_filmarr() -> None:
         with pytest.raises(IntegrationUnavailableError):
             await client.get_json("/api/v1/board/feed")
 
-    assert not wrong.ok
+    assert not wrong.ok and wrong.refused
     assert wrong.message == "Filmarr: Zugriff verweigert (HTTP 401)"
-    assert not down.ok
+    assert not down.ok and not down.refused
     assert down.message == "Filmarr: nicht erreichbar"
 
 

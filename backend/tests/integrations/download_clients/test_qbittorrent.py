@@ -136,6 +136,7 @@ async def test_wrong_api_key_fails_with_a_hint(fake: FakeQBittorrent) -> None:
     assert "Zugriff verweigert" in result.message
     assert "5.2.0" in result.message
     assert "qbt_wrong" not in result.message
+    assert result.refused
 
 
 @pytest.mark.parametrize("legacy", [False, True])
@@ -149,6 +150,7 @@ async def test_wrong_password_fails(fake: FakeQBittorrent, legacy: bool) -> None
             await wrong.list(category=CATEGORY)
 
     assert not result.ok
+    assert result.refused
     assert "wrong-password" not in result.message
     assert not fake.calls_to("/api/v2/torrents/info")
 

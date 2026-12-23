@@ -690,6 +690,7 @@ async def test_after_three_failed_downloads_a_person_picks(
     assert wish.status is WishStatus.NEEDS_ATTENTION
     assert wish.status_message is not None
     assert wish.status_message.startswith("3 Releases sind fehlgeschlagen")
+    assert await _events(session_factory, "wish.needs_attention") == ["wish.needs_attention"]
 
 
 async def test_while_qbittorrent_is_down_downloads_wait(
@@ -722,10 +723,8 @@ async def test_while_qbittorrent_is_down_downloads_wait(
     wish = await _get(session_factory, wish_id)
     assert wish.status_message is not None
     assert wish.status_message.startswith("Wartet in der Warteschlange")
-    assert await _events(session_factory, "download_client.") == [
-        "download_client.unreachable",
-        "download_client.reachable",
-    ]
+    # The outage itself is reported by the watch over all services (jobs/services.py).
+    assert await _events(session_factory, "download_client.") == []
 
 
 async def test_without_network_qbittorrent_is_not_stalled(
@@ -908,6 +907,7 @@ async def test_a_pack_without_the_wished_volume_needs_a_person(
     assert own.status is WishStatus.NEEDS_ATTENTION
     assert own.status_message is not None
     assert own.status_message.startswith("Der Band ist im Sammel-Release")
+    assert await _events(session_factory, "wish.needs_attention") == ["wish.needs_attention"]
 
 
 async def test_the_volumes_of_a_series_share_one_pack_search(
@@ -1016,12 +1016,7 @@ async def test_while_sabnzbd_is_down_qbittorrent_is_still_polled(
     assert result["sabnzbd"]["unreachable"] == "SABnzbd: connection refused"
     assert pipeline.client_health.reachable
     assert not pipeline.client_healths["sabnzbd"].reachable
-    async with session_factory() as session:
-        [event] = await session.scalars(
-            select(HistoryEvent).where(HistoryEvent.event_type == "download_client.unreachable")
-        )
-        assert (event.message or "").startswith("SABnzbd ist nicht erreichbar")
-        assert event.data == {"client": "sabnzbd"}
+    assert pipeline.client_healths["sabnzbd"].error == "SABnzbd: connection refused"
 
 
 # --- MyAnonamouse account protection (UP-21) ---------------------------------------------------

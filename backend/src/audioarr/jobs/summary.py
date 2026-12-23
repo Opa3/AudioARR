@@ -2,7 +2,7 @@
 
     summary.check  (every 5 min) ──> whose weekday and time has come ──> one summary.send each
     summary.send   ──> a person: Web Push to their devices, e-mail
-                   └─> the admins: every admin channel that is switched on
+                   └─> the admins: every channel that chose the group ``summary``
 
 ``summary.check`` notes the next weekday and time right away, so a summary is queued once.
 A summary that was due while AudioARR was down goes out after the start. Each delivery is
@@ -14,6 +14,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, tzinfo
+from functools import partial
 from typing import Any
 
 from sqlalchemy import select
@@ -21,8 +22,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from audioarr.connections import Adapters, NotConfiguredError
 from audioarr.core.hermes.follow import answering_login
-from audioarr.core.notifications import link_base
+from audioarr.core.notifications import admin_channels, link_base
 from audioarr.core.notifications.personal import load_preferences, summary_choice
+from audioarr.core.notifications.push import admin_devices, send_to_device
 from audioarr.core.notifications.summary import (
     ADMINS,
     EVENT_TYPE,
@@ -45,7 +47,7 @@ from audioarr.db.models import (
     User,
 )
 from audioarr.integrations.base import IntegrationError
-from audioarr.integrations.notify.base import Channel
+from audioarr.integrations.notify.base import Category, Channel
 from audioarr.integrations.notify.webpush import InvalidSubscriptionError, SubscriptionGoneError
 from audioarr.jobs.notify import (
     ADMINS as ADMIN_RECIPIENT,
@@ -54,7 +56,6 @@ from audioarr.jobs.notify import (
     FAILED,
     GONE,
     SENT,
-    admin_channels,
     build_notifier,
     send_with,
 )
@@ -84,7 +85,8 @@ class Skipped:
     NO_WAY = "no_way"
     """A person without a device for push and without an e-mail address that may be used."""
     NO_CHANNEL = "no_channel"
-    """No admin channel is switched on."""
+    """No admin channel is switched on that sends the summary, or only Web Push without a
+    device."""
     GONE = "gone"
     """The person does not exist any more."""
 
@@ -258,7 +260,7 @@ class SummaryRunner:
                         Channel.PUSH,
                         f"{user.login}:{device.id}",
                         text.subject,
-                        self._push(session, device, text, settings),
+                        partial(self._push, session, device, text, settings),
                     )
                     for device in devices
                 ]
@@ -267,10 +269,10 @@ class SummaryRunner:
             return await self._deliver(session, targets, due=due or now, force=force)
 
     async def send_to_admins(self, *, due: datetime | None = None, force: bool = False) -> Outcome:
-        """The summary of everything, over every admin channel that is switched on."""
+        """The summary of everything, over every admin channel that chose it."""
         settings = self._store.current
         now = self._clock()
-        channels = admin_channels(settings)
+        channels = admin_channels(settings, Category.SUMMARY)
         if not channels:
             return Outcome(skipped=Skipped.NO_CHANNEL)
         async with self._sessions() as session:
@@ -282,17 +284,28 @@ class SummaryRunner:
             text = render(summary, ADMINS, language="de", base_url=_base_url(settings))
             # The same key for a retry, so Matrix drops the repeat; a new one when asked again.
             stamp = now if force else (due or now)
-            notification = text.notification(
-                waiting=summary.waiting.total > 0, key=f"audioarr-summary-{stamp:%Y%m%d%H%M%S}"
-            )
+            notification = text.notification(key=f"audioarr-summary-{stamp:%Y%m%d%H%M%S}")
             targets = []
             for channel in channels:
+                if channel is Channel.PUSH:
+                    targets += [
+                        _Target(
+                            channel,
+                            admin.recipient,
+                            text.subject,
+                            partial(self._push, session, admin.device, text, settings),
+                        )
+                        for admin in await admin_devices(session)
+                    ]
+                    continue
 
                 async def deliver(channel: Channel = channel) -> None:
                     notifier = build_notifier(self._adapters(), channel, settings)
                     await send_with(notifier, notification)
 
                 targets.append(_Target(channel, ADMIN_RECIPIENT, text.subject, deliver))
+            if not targets:
+                return Outcome(skipped=Skipped.NO_CHANNEL)
             return await self._deliver(session, targets, due=due or now, force=force)
 
     async def _deliver(
@@ -359,38 +372,22 @@ class SummaryRunner:
 
         return deliver
 
-    def _push(
+    async def _push(
         self,
         session: AsyncSession,
         device: PushSubscription,
         text: SummaryText,
         settings: AppSettings,
-    ) -> Callable[[], Awaitable[None]]:
-        async def deliver() -> None:
-            sender = self._adapters().web_push(settings)
-            try:
-                await sender.send(
-                    device.endpoint,
-                    device.p256dh,
-                    device.auth,
-                    text.push(),
-                    now=self._clock(),
-                    ttl=PUSH_TTL,
-                    topic="summary",
-                )
-            except (SubscriptionGoneError, InvalidSubscriptionError):
-                logger.info("Web Push: removed device %s that is gone", device.id)
-                await session.delete(device)
-                raise
-            except IntegrationError as exc:
-                device.last_error = str(exc)[:_MAX_ERROR]
-                raise
-            finally:
-                await sender.aclose()
-            device.last_success_at = self._clock()
-            device.last_error = None
-
-        return deliver
+    ) -> None:
+        await send_to_device(
+            session,
+            device,
+            text.push(),
+            self._adapters().web_push(settings),
+            now=self._clock(),
+            ttl=PUSH_TTL,
+            topic="summary",
+        )
 
 
 def _base_url(settings: AppSettings) -> str:

@@ -220,12 +220,11 @@ class SabnzbdClient:
             # ``version`` needs no key: the queue shows whether the key is the API key.
             await self._api("queue", limit="1")
         except IntegrationAuthError as exc:
-            return ConnectionTestResult(
-                ok=False,
-                message=f"{exc}. Nimm den API-Key aus Config → General, nicht den NZB-Key.",
+            return ConnectionTestResult.failed(
+                exc, message=f"{exc}. Nimm den API-Key aus Config → General, nicht den NZB-Key."
             )
         except IntegrationError as exc:
-            return ConnectionTestResult(ok=False, message=str(exc))
+            return ConnectionTestResult.failed(exc)
         text = version.get("version") if isinstance(version, dict) else None
         if not isinstance(text, str) or not text.strip():
             return ConnectionTestResult(

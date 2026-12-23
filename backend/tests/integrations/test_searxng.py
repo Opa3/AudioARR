@@ -220,6 +220,7 @@ async def test_ping_explains_what_is_wrong(response: httpx.Response, message: st
 
     assert result.ok is False
     assert message in result.message
+    assert result.refused is (response.status_code == 403)
 
 
 async def test_ping_unreachable() -> None:

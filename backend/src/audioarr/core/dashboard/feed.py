@@ -5,7 +5,7 @@ The models are the contract with the other app and read the same there (Filmarr:
 other app still understands the feed.
 
 - **stuck**: what waits for a person: requests that wait for approval, requests that need a
-  decision or failed, and open reports. The one waiting longest first.
+  decision or failed, open reports, and services that are away. The one waiting longest first.
 - **loading**: requests AudioARR works on right now (search, download, import, M4B), the
   furthest first.
 - **recent**: books that came into the library in the last days, the newest first.
@@ -25,7 +25,9 @@ from audioarr.api.v1.views import wish_load_options
 from audioarr.core.discover.rows import book_options
 from audioarr.core.downloads import ACTIVE_STAGES
 from audioarr.core.progress import RequestProgress, Stage, request_progress
+from audioarr.core.service_names import SERVICE_NAMES, outage_page
 from audioarr.core.settings import AppSettings
+from audioarr.core.system.outages import open_outages
 from audioarr.db.models import (
     Book,
     Download,
@@ -72,7 +74,7 @@ class FeedItem(BaseModel):
     media: Literal["book", "movie", "series"] | None = None
     kind: Short
     """What it is, as a code the other app words itself: ``approval``, ``attention``,
-    ``downloading``, ``added``, ..."""
+    ``service``, ``downloading``, ``added``, ..."""
     title: Title
     subtitle: Title | None = None
     """The author of a book, the year of a film."""
@@ -132,6 +134,8 @@ _TEXTS: dict[Language, dict[str, str]] = {
         "attention": "Der Download oder Import braucht eine Entscheidung.",
         "failed": "Es hat nicht geklappt.",
         "report": "Gemeldet von {who}: {reason}.",
+        "service_down": "Ist nicht erreichbar.",
+        "service_refused": "Lässt AudioARR nicht herein.",
         "volumes": "{done} von {total} Bänden sind da.",
     },
     "en": {
@@ -140,6 +144,8 @@ _TEXTS: dict[Language, dict[str, str]] = {
         "attention": "The download or import needs a decision.",
         "failed": "It did not work out.",
         "report": "Reported by {who}: {reason}.",
+        "service_down": "Is not reachable.",
+        "service_refused": "Turns AudioARR away.",
         "volumes": "{done} of {total} volumes are there.",
     },
 }
@@ -289,6 +295,20 @@ async def _stuck(session: AsyncSession, language: Language) -> FeedSection:
                 ),
                 at=report.created_at,
                 path=f"/reports/{report.id}",
+            )
+        )
+
+    outages = await open_outages(session)
+    total += len(outages)
+    for outage in outages:
+        items.append(
+            FeedItem(
+                id=f"service:{outage.name}",
+                kind="service",
+                title=SERVICE_NAMES.get(outage.name, outage.name),
+                text=texts["service_refused" if outage.refused else "service_down"],
+                at=outage.failing_since or outage.checked_at,
+                path=outage_page(outage.name, refused=outage.refused),
             )
         )
 

@@ -21,6 +21,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Any
 
 from sqlalchemy import func, select
@@ -35,19 +36,24 @@ from audioarr.core.library.links import book_links
 from audioarr.core.library.unlocks import locked_books
 from audioarr.core.notifications import (
     admin_categories,
+    admin_channels,
     admin_message,
-    category_enabled,
     link_base,
 )
 from audioarr.core.notifications.personal import (
-    PersonalMessage,
-    Recipient,
     event_title,
     is_personal,
     personal_message,
     profile_url,
     recipients,
     root_wish,
+)
+from audioarr.core.notifications.push import (
+    TTL,
+    admin_devices,
+    push_of,
+    send_to_device,
+    urgency_of,
 )
 from audioarr.core.settings import AppSettings, SettingsStore
 from audioarr.core.undo import held_until
@@ -66,7 +72,12 @@ from audioarr.db.models import (
 )
 from audioarr.integrations.base import IntegrationError
 from audioarr.integrations.notify.base import Channel, Notification, Notifier
-from audioarr.integrations.notify.webpush import InvalidSubscriptionError, SubscriptionGoneError
+from audioarr.integrations.notify.webpush import (
+    InvalidSubscriptionError,
+    PushMessage,
+    SubscriptionGoneError,
+    Urgency,
+)
 from audioarr.jobs.queue import JobQueue
 from audioarr.jobs.registry import JobContext, JobRegistry, JobResult
 
@@ -80,7 +91,8 @@ EVENTS_PER_PASS = 500
 STOP_GRACE = timedelta(seconds=10)
 """How long ``stop`` waits for a pass that is running."""
 ADMINS = "admins"
-"""Recipient of the admin channels in the delivery log."""
+"""Recipient of the admin channels in the delivery log. With Web Push, login and device follow
+(``admins:<login>:<id>``)."""
 AGENT = AGENT_RECIPIENT
 """Recipient of the reports to the chat agent in the delivery log."""
 SENT = "sent"
@@ -102,21 +114,13 @@ class _Target:
     recipient: str
     title: str
     send: Callable[[], Awaitable[None]]
-
-
-def admin_channels(settings: AppSettings) -> list[Channel]:
-    """Channels switched on for the admin messages."""
-    switched_on = {
-        Channel.EMAIL: settings.email.enabled,
-        Channel.MATRIX: settings.matrix.enabled,
-        Channel.NTFY: settings.ntfy.enabled,
-        Channel.WEBHOOK: settings.webhook.enabled,
-    }
-    return [channel for channel, enabled in switched_on.items() if enabled]
+    device_id: int | None = None
+    """The device, for Web Push."""
 
 
 def build_notifier(adapters: Adapters, channel: Channel, settings: AppSettings) -> Notifier:
-    """The admin channel, built from the current settings. Raises ``NotConfiguredError``."""
+    """The admin channel, built from the current settings. Raises ``NotConfiguredError``. Web
+    Push goes to each device on its own (``core/notifications/push.py``)."""
     if channel is Channel.NTFY:
         return adapters.ntfy(settings.ntfy)
     if channel is Channel.MATRIX:
@@ -242,11 +246,8 @@ class NotificationRunner:
             return True
         if agent_wants(event, settings.hermes):
             return True
-        if not admin_channels(settings):
-            return False
         return any(
-            category_enabled(settings.notifications, category)
-            for category in admin_categories(event.event_type)
+            admin_channels(settings, category) for category in admin_categories(event.event_type)
         )
 
     async def _report_failed_jobs(self, session: AsyncSession) -> None:
@@ -287,8 +288,9 @@ class NotificationRunner:
             if event is None:
                 return {"skipped": "event gone"}
             wish = await self._wish(session, event.wish_id)
-            targets = self._admin_targets(event, wish, settings)
-            targets += await self._personal_targets(session, event, wish, settings)
+            personal = await self._personal_targets(session, event, wish, settings)
+            targets = await self._admin_targets(session, event, wish, settings, personal)
+            targets += personal
             targets += await self._agent_targets(session, event, wish, settings)
             done = {
                 (row.channel, row.recipient): row
@@ -356,15 +358,23 @@ class NotificationRunner:
             )
         )
 
-    def _admin_targets(
-        self, event: HistoryEvent, wish: Wish | None, settings: AppSettings
+    async def _admin_targets(
+        self,
+        session: AsyncSession,
+        event: HistoryEvent,
+        wish: Wish | None,
+        settings: AppSettings,
+        personal: list[_Target],
     ) -> list[_Target]:
         base = link_base(settings.notifications.link_url, settings.oidc.public_url)
         message = admin_message(event, wish, base_url=base)
-        if message is None or not category_enabled(settings.notifications, message.category):
+        if message is None:
             return []
         targets = []
-        for channel in admin_channels(settings):
+        for channel in admin_channels(settings, message.category):
+            if channel is Channel.PUSH:
+                targets += await self._admin_push(session, message.notification, settings, personal)
+                continue
 
             async def deliver(channel: Channel = channel) -> None:
                 notifier = build_notifier(self._adapters, channel, settings)
@@ -372,6 +382,35 @@ class NotificationRunner:
 
             targets.append(_Target(channel, ADMINS, message.notification.title, deliver))
         return targets
+
+    async def _admin_push(
+        self,
+        session: AsyncSession,
+        notification: Notification,
+        settings: AppSettings,
+        personal: list[_Target],
+    ) -> list[_Target]:
+        """To every device of the admins, except those that get a personal message about the
+        same event: one is enough."""
+        told = {target.device_id for target in personal}
+        return [
+            _Target(
+                Channel.PUSH,
+                admin.recipient,
+                notification.title,
+                partial(
+                    self._push,
+                    session,
+                    admin.device,
+                    push_of(notification),
+                    settings,
+                    urgency=urgency_of(notification),
+                ),
+                device_id=admin.device.id,
+            )
+            for admin in await admin_devices(session)
+            if admin.device.id not in told
+        ]
 
     async def _personal_targets(
         self,
@@ -434,7 +473,16 @@ class NotificationRunner:
                             Channel.PUSH,
                             f"{login}:{device.id}",
                             message.subject,
-                            self._push(session, person, device, message, settings),
+                            partial(
+                                self._push,
+                                session,
+                                device,
+                                message.push(),
+                                settings,
+                                ttl=message.ttl,
+                                topic=message.topic,
+                            ),
+                            device_id=device.id,
                         )
                     )
         return targets
@@ -474,39 +522,27 @@ class NotificationRunner:
 
         return deliver
 
-    def _push(
+    async def _push(
         self,
         session: AsyncSession,
-        person: Recipient,
         device: PushSubscription,
-        message: PersonalMessage,
+        message: PushMessage,
         settings: AppSettings,
-    ) -> Callable[[], Awaitable[None]]:
-        async def deliver() -> None:
-            sender = self._adapters.web_push(settings)
-            try:
-                await sender.send(
-                    device.endpoint,
-                    device.p256dh,
-                    device.auth,
-                    message.push(),
-                    now=self._clock(),
-                    ttl=message.ttl,
-                    topic=message.topic,
-                )
-            except (SubscriptionGoneError, InvalidSubscriptionError):
-                logger.info("Web Push: removed a device of %s that is gone", person.user.login)
-                await session.delete(device)
-                raise
-            except IntegrationError as exc:
-                device.last_error = str(exc)[:_MAX_ERROR]
-                raise
-            finally:
-                await sender.aclose()
-            device.last_success_at = self._clock()
-            device.last_error = None
-
-        return deliver
+        *,
+        ttl: timedelta = TTL,
+        urgency: Urgency = "normal",
+        topic: str | None = None,
+    ) -> None:
+        await send_to_device(
+            session,
+            device,
+            message,
+            self._adapters.web_push(settings),
+            now=self._clock(),
+            ttl=ttl,
+            urgency=urgency,
+            topic=topic,
+        )
 
 
 def describe_delivery(row: NotificationDelivery) -> dict[str, Any]:

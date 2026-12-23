@@ -61,7 +61,8 @@ Wer die Rechte für Wünsche hat (ansehen oder verwalten), sieht die Seite ebenf
 ## Benachrichtigungen
 
 Admins bekommen Meldungen zu neuen, geladenen, fertigen und gescheiterten E-Books über die
-eingerichteten [Kanäle](benachrichtigungen.md). Wer angefragt hat, bekommt für E-Books noch keine
+eingerichteten [Kanäle](benachrichtigungen.md#was-wohin-geht), in denselben Gruppen wie bei
+Hörbüchern. Wer angefragt hat, bekommt für E-Books noch keine
 Nachricht. Der Stand steht in der Request-App unter **Unterwegs**.
 
 ## API

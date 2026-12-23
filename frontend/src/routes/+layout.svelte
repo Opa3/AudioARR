@@ -116,7 +116,7 @@
 		if (!admin) return;
 		void refreshHealth();
 		return reloadOnLive(() => void refreshHealth(), {
-			kinds: ['system.', 'job.failed', 'import.', 'download.', 'download_client.']
+			kinds: ['system.', 'job.failed', 'import.', 'download.', 'download_client.', 'service.']
 		});
 	});
 	const healthState = $derived.by<{ tone: Tone; label: string } | null>(() => {

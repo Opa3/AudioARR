@@ -812,6 +812,14 @@ async def reject_wish(
     await session.flush()
 
 
+def record_needs_attention(
+    session: AsyncSession, wish: Wish, reason: str, *, download_id: int | None = None
+) -> None:
+    """Tell the admins that the wish does not go on without a person. For what no other event
+    reports; a stopped import has its own (``import.needs_attention``)."""
+    record(session, "wish.needs_attention", reason, wish_id=wish.id, download_id=download_id)
+
+
 async def set_status(
     session: AsyncSession,
     wish: Wish,

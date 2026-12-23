@@ -617,7 +617,7 @@ class AudiobookshelfTarget:
             data = await request_json(self._client, "POST", "/api/authorize", system=SYSTEM)
             authorized = _parse(_WireAuthorize, data)
         except IntegrationError as exc:
-            return ConnectionTestResult(ok=False, message=str(exc))
+            return ConnectionTestResult.failed(exc)
 
         version = authorized.server_settings.version if authorized.server_settings else None
         if not authorized.user.is_active:
@@ -625,6 +625,7 @@ class AudiobookshelfTarget:
                 ok=False,
                 message=f"{SYSTEM}: der Nutzer zu diesem Token ist deaktiviert",
                 version=version,
+                refused=True,
             )
         if authorized.user.type not in _ADMIN_USER_TYPES:
             return ConnectionTestResult(

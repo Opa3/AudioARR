@@ -14,6 +14,7 @@ import type { MessageKey } from '#lib/i18n/translate.ts';
 import type { SectionDef } from '../form.ts';
 import {
 	adaptations,
+	adminPush,
 	ai,
 	audiobookshelf,
 	dashboard,
@@ -168,11 +169,27 @@ export const catalog: Record<SettingsTabRoute, readonly CatalogPart[]> = {
 	],
 	'/settings/portal': [form(portal), form(ebooks)],
 	'/settings/notifications': [
-		form(notifications),
+		card({
+			anchor: 'message-rules-title',
+			title: 'adminMessages.title',
+			text: 'adminMessages.text',
+			keywords: [
+				'adminMessages.available',
+				'adminMessages.approval',
+				'adminMessages.attention',
+				'adminMessages.report',
+				'adminMessages.service',
+				'adminMessages.service.hint',
+				'adminMessages.error',
+				'adminMessages.activity'
+			]
+		}),
+		form(adminPush),
 		form(email),
 		form(matrix),
 		form(ntfy),
 		form(webhook),
+		form(notifications),
 		card({ anchor: 'summary-now-title', title: 'summary.admin.try' }),
 		card({ anchor: 'deliveries-title', title: 'notifications.log.title' })
 	],

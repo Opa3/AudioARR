@@ -73,6 +73,7 @@ EXPOSED_SECTIONS: tuple[str, ...] = (
     "portal",
     "upgrades",
     "notifications",
+    "admin_push",
     "ntfy",
     "matrix",
     "webhook",

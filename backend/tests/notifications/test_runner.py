@@ -150,9 +150,7 @@ async def runner(
     return notifications
 
 
-async def _event(
-    session_factory: Sessions, event_type: str, message: str, **refs: int | None
-) -> int:
+async def _event(session_factory: Sessions, event_type: str, message: str, **refs: object) -> int:
     async with session_factory() as session:
         event = record(session, event_type, message, **refs)  # type: ignore[arg-type]
         await session.commit()
@@ -274,14 +272,86 @@ async def test_nothing_is_queued_without_a_channel(
     assert await runner.collect() == 0
 
 
-async def test_switched_off_categories_are_not_queued(
+async def test_what_no_channel_chose_is_not_queued(
     runner: NotificationRunner, session_factory: Sessions, store: SettingsStore
 ) -> None:
-    await store.update("notifications", {"on_error": False})
+    await store.update("ntfy", {"groups": ["service"]})
     await _event(session_factory, "import.failed", "Import fehlgeschlagen")
-    await _event(session_factory, "release.grabbed", "Download gestartet")  # activity: off
+    await _event(session_factory, "release.grabbed", "Download gestartet")
 
     assert await runner.collect() == 0
+
+    # A channel that is off counts for nothing, whatever it chose.
+    await store.update("matrix", {"enabled": False, "groups": ["error"]})
+    await _event(session_factory, "import.failed", "Import fehlgeschlagen")
+    assert await runner.collect() == 0
+
+
+async def test_each_channel_gets_the_groups_it_chose(
+    runner: NotificationRunner,
+    session_factory: Sessions,
+    store: SettingsStore,
+    adapters: FakeNotifyAdapters,
+) -> None:
+    await store.update("ntfy", {"groups": ["service", "error"]})
+    await store.update("matrix", {"enabled": True, "groups": ["available", "error"]})
+    down = await _event(
+        session_factory,
+        "service.down",
+        "Prowlarr lässt AudioARR nicht herein",
+        data={"service": "prowlarr", "state": "refused"},
+    )
+    failed = await _event(session_factory, "import.failed", "Import fehlgeschlagen: kein Audio")
+
+    assert await _send(runner, down) == {"sent": 1}
+    assert await _send(runner, failed) == {"sent": 2}
+
+    assert [note.title for note in adapters.ntfy_channel.sent] == [
+        "Dienst ausgefallen",
+        "Import fehlgeschlagen",
+    ]
+    assert [note.title for note in adapters.matrix_channel.sent] == ["Import fehlgeschlagen"]
+    outage = adapters.ntfy_channel.sent[0]
+    assert outage.category is Category.SERVICE
+    assert outage.link == ("https://audioarr.example.org/settings/connections#prowlarr-title"), (
+        "a refused access is put right in the settings"
+    )
+
+
+async def test_a_service_that_does_not_answer_links_to_the_system_page(
+    runner: NotificationRunner, session_factory: Sessions, adapters: FakeNotifyAdapters
+) -> None:
+    down = await _event(
+        session_factory,
+        "service.down",
+        "Prowlarr ist nicht erreichbar",
+        data={"service": "prowlarr", "state": "down"},
+    )
+
+    await _send(runner, down)
+
+    [note] = adapters.ntfy_channel.sent
+    assert note.link == "https://audioarr.example.org/system"
+    assert note.path == "/system"
+
+
+async def test_a_download_that_needs_a_person_says_which_book(
+    runner: NotificationRunner, session_factory: Sessions, adapters: FakeNotifyAdapters
+) -> None:
+    wish_id = await _wish(session_factory)
+    event_id = await _event(
+        session_factory,
+        "wish.needs_attention",
+        "qBittorrent meldet einen Fehler: Platte voll",
+        wish_id=wish_id,
+    )
+
+    await _send(runner, event_id)
+
+    [note] = adapters.ntfy_channel.sent
+    assert note.title == "Wunsch braucht einen Eingriff"
+    assert note.message.startswith("„Die Jagd beginnt“: qBittorrent meldet einen Fehler: Platte")
+    assert note.category is Category.ATTENTION
 
 
 async def test_sending_reaches_every_channel_and_is_logged(
@@ -363,7 +433,7 @@ async def test_a_wish_awaiting_approval_asks_the_admins(
 
     [note] = adapters.ntfy_channel.sent
     assert note.title == "Wunsch wartet auf Freigabe"
-    assert note.category is Category.ATTENTION
+    assert note.category is Category.APPROVAL
     assert note.message.endswith("(von oma)")
 
 

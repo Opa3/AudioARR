@@ -7,21 +7,24 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
+from sqlalchemy import select
 
 from audioarr import connections
 from audioarr.connections import Adapters
 from audioarr.core.settings import (
+    AppSettings,
     MatrixSettings,
     NtfySettings,
     SettingsStore,
     WebhookSettings,
 )
-from audioarr.db.models import NotificationDelivery
+from audioarr.db.models import NotificationDelivery, PushSubscription, User
 from audioarr.integrations.notify.matrix import MatrixNotifier
 from audioarr.integrations.notify.ntfy import NtfyNotifier
 from audioarr.integrations.notify.webhook import WebhookNotifier
 
 from .test_channels import FakeSmtp
+from .test_personal import AUTH, P256DH, FakePush
 
 
 class Recorder:
@@ -179,6 +182,15 @@ async def test_deliveries_newest_first(client: httpx.AsyncClient, app: FastAPI) 
                     error="E-mail: m.lan not reachable",
                     attempts=2,
                 ),
+                NotificationDelivery(
+                    history_id=3,
+                    event_type="service.down",
+                    channel="push",
+                    recipient="admins:alex:1",
+                    title="Dienst ausgefallen",
+                    status="gone",
+                    attempts=1,
+                ),
             ]
         )
         await session.commit()
@@ -186,7 +198,11 @@ async def test_deliveries_newest_first(client: httpx.AsyncClient, app: FastAPI) 
     everything = (await client.get("/api/v1/notifications/deliveries")).json()
     failed = (await client.get("/api/v1/notifications/deliveries?status=failed")).json()
 
-    assert [row["history_id"] for row in everything] == [2, 1]
+    assert [(row["history_id"], row["status"]) for row in everything] == [
+        (3, "gone"),
+        (2, "failed"),
+        (1, "sent"),
+    ]
     assert [row["error"] for row in failed] == ["E-mail: m.lan not reachable"]
 
 
@@ -230,3 +246,64 @@ async def test_the_weekly_summary_of_the_admins_is_set_up_and_sent_by_hand(
         "admins",
         "sent",
     )
+
+
+async def test_each_channel_has_its_own_choice_of_messages(client: httpx.AsyncClient) -> None:
+    everything = (await client.get("/api/v1/settings")).json()
+    usual = ["available", "approval", "attention", "report", "service", "error", "summary"]
+    for section in ("admin_push", "email", "matrix", "ntfy", "webhook"):
+        assert everything[section]["enabled"] is False
+        assert everything[section]["groups"] == usual
+    assert "on_error" not in everything["notifications"]
+
+    saved = await client.patch(
+        "/api/v1/settings/admin_push",
+        json={"enabled": True, "groups": ["error", "service", "error"]},
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["groups"] == ["service", "error"]
+    for wrong in (["test"], ["everything"]):
+        refused = await client.patch("/api/v1/settings/ntfy", json={"groups": wrong})
+        assert refused.status_code == 422, wrong
+
+
+async def test_the_devices_of_the_admins(client: httpx.AsyncClient, app: FastAPI) -> None:
+    push = FakePush(gone={"https://updates.push.services.mozilla.com/wpush/v2/old"})
+
+    class Simulated(Adapters):
+        def web_push(self, settings: AppSettings) -> Any:
+            return push
+
+    app.state.adapters = Simulated()
+    async with app.state.session_factory() as session:
+        for login, role, name, endpoint in (
+            ("alex", "admin", "Chrome auf Android", "https://fcm.googleapis.com/fcm/send/new"),
+            ("alex", "admin", None, "https://updates.push.services.mozilla.com/wpush/v2/old"),
+            ("sam", "user", "Firefox", "https://fcm.googleapis.com/fcm/send/sam"),
+        ):
+            user = await session.scalar(select(User).where(User.login == login))
+            if user is None:
+                user = User(login=login, role=role)
+                session.add(user)
+                await session.flush()
+            session.add(
+                PushSubscription(
+                    user_id=user.id, endpoint=endpoint, p256dh=P256DH, auth=AUTH, device=name
+                )
+            )
+        await session.commit()
+
+    devices = (await client.get("/api/v1/notifications/push-devices")).json()
+    assert [(row["login"], row["device"], row["service"]) for row in devices] == [
+        ("alex", "Chrome auf Android", "fcm.googleapis.com"),
+        ("alex", None, "updates.push.services.mozilla.com"),
+    ]
+    assert "endpoint" not in devices[0], "the address is as good as a password"
+
+    tested = (await client.post("/api/v1/notifications/push-devices/test")).json()
+    assert tested == {"sent": 1, "failed": ["Gerät 2: Web Push: gone (HTTP 410)"]}
+    [sent] = push.sent
+    assert sent.message.url == "/settings/notifications"
+    devices = (await client.get("/api/v1/notifications/push-devices")).json()
+    assert [row["id"] for row in devices] == [1]
+    assert devices[0]["last_success_at"] is not None

@@ -4,7 +4,7 @@ Die Gesamtübersicht zeigt in drei Spalten, was in **beiden** Apps gerade wichti
 
 | Spalte | Was darin steht | Reihenfolge |
 | --- | --- | --- |
-| **Hängt** | Was auf eine Entscheidung oder einen Eingriff wartet: in AudioARR Wünsche, die auf Freigabe oder einen Eingriff warten, fehlgeschlagene Wünsche und offene gemeldete Probleme, in Filmarr die offenen Eingriffe | was am längsten wartet, zuerst |
+| **Hängt** | Was auf eine Entscheidung oder einen Eingriff wartet: in AudioARR Wünsche, die auf Freigabe oder einen Eingriff warten, fehlgeschlagene Wünsche, offene gemeldete Probleme und [ausgefallene Dienste](benachrichtigungen.md#ausfall-der-dienste), in Filmarr die offenen Eingriffe | was am längsten wartet, zuerst |
 | **Lädt** | Was gerade gesucht, geladen, importiert oder umgewandelt wird und nicht hängt, mit Fortschrittsbalken | wer am weitesten ist, zuerst |
 | **Neu** | Was in den letzten Tagen dazukam: Bücher, die in der Bibliothek stehen, Filme und Serien, die in Jellyfin angekommen sind | das Neueste zuerst |
 
@@ -57,9 +57,9 @@ Ein Eintrag (`FeedItem`):
 
 | Feld | Inhalt |
 | --- | --- |
-| `id` | eindeutig in der Spalte, etwa `wish:12` |
+| `id` | eindeutig in der Spalte, etwa `wish:12` oder `service:prowlarr` |
 | `media` | `book`, `movie`, `series` oder `null` (ein Dienst) |
-| `kind` | Code, den die Seite mit einem kurzen Wort beschriftet: `approval`, `attention`, `failed`, `report` (hängt), `pending`, `searching`, `downloading`, `importing`, `converting` (lädt), `added` (neu) in AudioARR; `approval`, `import_blocked`, `download_failed`, `stalled`, `not_found`, `request_failed`, `not_in_jellyfin`, `subtitles_missing`, `service`, `downloading`, `importing`, `available` in Filmarr. Ein unbekannter Code erscheint, wie er ist. |
+| `kind` | Code, den die Seite mit einem kurzen Wort beschriftet: `approval`, `attention`, `failed`, `report`, `service` (hängt), `pending`, `searching`, `downloading`, `importing`, `converting` (lädt), `added` (neu) in AudioARR; `approval`, `import_blocked`, `download_failed`, `stalled`, `not_found`, `request_failed`, `not_in_jellyfin`, `subtitles_missing`, `service`, `downloading`, `importing`, `available` in Filmarr. Ein unbekannter Code erscheint, wie er ist. |
 | `title`, `subtitle` | Name; Autoren eines Buchs (höchstens zwei, dann „u. a.“) oder Jahr eines Films |
 | `text` | ein Satz in der gewünschten Sprache, oder `null` |
 | `progress` | 0 bis 1, solange es lädt |

@@ -10,9 +10,26 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 - **Bibliothek sortieren.** Bücher nach Titel, „Zuletzt dazugekommen“, Autor oder
   Erscheinungsdatum, Autoren nach Name, „Zuletzt dazugekommen“ oder „Meiste Bücher“
   ([docs/oberflaeche.md](docs/oberflaeche.md#bibliothek-library)).
+- **Ausfall-Alarm.** AudioARR fragt alle zwei Minuten Prowlarr, qBittorrent, SABnzbd,
+  Audiobookshelf, SearXNG und Filmarr, soweit eingerichtet. Fällt einer aus oder lehnt er den
+  Zugang ab, kommt eine Nachricht, und eine zweite, wenn er wieder da ist. Solange steht er in der
+  Gesamtübersicht unter „Hängt“
+  ([docs/benachrichtigungen.md](docs/benachrichtigungen.md#ausfall-der-dienste)). Migration 0043.
+- **Push für Admins.** Freigaben, Eingriffe, Problemmeldungen, Ausfälle und Fehler kommen direkt
+  aufs Handy, ohne einen Dienst dazwischen. Ab Werk aus: Einstellungen → Benachrichtigungen, dort
+  „Push“ einschalten und das Handy anmelden
+  ([docs/benachrichtigungen.md](docs/benachrichtigungen.md#push-für-die-admins)).
+- **Was wohin geht.** Für jeden Kanal lässt sich einzeln wählen, was er meldet. Die bisherige
+  Auswahl gilt nach dem Update für jeden Kanal weiter.
+- **Nachricht, wenn ein Wunsch ohne Import stehen bleibt** („Wunsch braucht einen Eingriff“).
 
 ### Geändert
 
+- **Webhook:** `category` im JSON kennt mehr Werte. Was auf eine Freigabe wartet, ist `approval`
+  statt `attention`, ein gemeldetes Problem `report` statt `attention`, ein ausgefallener Dienst
+  `service` statt `error`, die Wochenübersicht `summary` statt `attention` oder `activity`.
+- Im Verlauf ersetzen `service.down` und `service.up` die Einträge `download_client.unreachable`
+  und `download_client.reachable`.
 - **Die Suche in der Bibliothek läuft beim Tippen mit** und findet Umlaute auch klein
   geschrieben („über“ findet „Über“). Solche Titel stehen jetzt an ihrer Stelle im Alphabet und
   nicht mehr hinter Z.

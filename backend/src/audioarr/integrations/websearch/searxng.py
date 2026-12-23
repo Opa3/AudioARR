@@ -99,9 +99,9 @@ class SearxngClient:
         except IntegrationResponseError as exc:
             if exc.status_code == 400:
                 return ConnectionTestResult(ok=True, message=f"{SYSTEM}: erreichbar, JSON an")
-            return ConnectionTestResult(ok=False, message=str(exc))
+            return ConnectionTestResult.failed(exc)
         except IntegrationError as exc:
-            return ConnectionTestResult(ok=False, message=str(exc))
+            return ConnectionTestResult.failed(exc)
         return ConnectionTestResult(ok=True, message=f"{SYSTEM}: erreichbar, JSON an")
 
     async def search(

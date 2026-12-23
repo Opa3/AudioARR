@@ -54,6 +54,7 @@ class Push:
     endpoint: str
     message: PushMessage
     topic: str | None
+    urgency: str = "normal"
 
 
 @dataclass
@@ -78,7 +79,7 @@ class FakePush:
             raise SubscriptionGoneError("Web Push: gone (HTTP 410)", status_code=410)
         if self.down:
             raise IntegrationUnavailableError("Web Push: not reachable")
-        self.sent.append(Push(endpoint, message, topic))
+        self.sent.append(Push(endpoint, message, topic, urgency))
 
     async def aclose(self) -> None:
         return None
@@ -619,3 +620,93 @@ async def test_what_follows_from_a_question_sends_nothing_more(
 
     assert fakes.push.sent == []
     assert fakes.mail.mails == []
+
+
+# --- Web Push for the admins (section ``admin_push``) -------------------------------------------
+
+
+async def test_admins_get_their_messages_on_their_devices(
+    runner: NotificationRunner, session_factory: Sessions, store: SettingsStore, fakes: Fakes
+) -> None:
+    await _user(session_factory, "alex", role="admin", devices=2)
+    await _user(session_factory, "oma")
+    down = await _event(
+        session_factory,
+        "service.down",
+        "Prowlarr ist nicht erreichbar",
+        data={"service": "prowlarr", "state": "down"},
+    )
+    assert await _send(runner, down) == {"sent": 0}  # off until someone switches it on
+
+    await store.update("admin_push", {"enabled": True})
+    assert await _send(runner, down) == {"sent": 2}
+
+    assert [push.endpoint.rsplit("/", 1)[1] for push in fakes.push.sent] == ["alex-0", "alex-1"]
+    push = fakes.push.sent[0]
+    assert push.message == PushMessage(
+        title="Dienst ausgefallen",
+        body="Prowlarr ist nicht erreichbar",
+        url="/system",
+        tag=f"audioarr-history-{down}",
+    )
+    assert push.urgency == "high"
+    assert [row.recipient for row in await _deliveries(session_factory)] == [
+        "admins:alex:1",
+        "admins:alex:2",
+    ]
+
+
+async def test_a_device_gets_one_message_about_one_event(
+    runner: NotificationRunner, session_factory: Sessions, store: SettingsStore, fakes: Fakes
+) -> None:
+    """``alex`` is told about new requests personally; ``chef`` switched that off."""
+    await store.update("admin_push", {"enabled": True})
+    await _user(session_factory, "alex", role="admin")
+    await _user(session_factory, "chef", role="admin", new_requests=False, events=set())
+    wish_id = await _wish(session_factory, requested_by="oma", needs_approval=True)
+    async with session_factory() as session:
+        [created] = await session.scalars(
+            select(HistoryEvent).where(HistoryEvent.wish_id == wish_id)
+        )
+
+    await _send(runner, created.id)
+
+    titles = {push.endpoint.rsplit("/", 1)[1]: push.message.title for push in fakes.push.sent}
+    assert titles == {
+        "alex-0": "Neue Anfrage: „Die Jagd beginnt“",
+        "chef-0": "Wunsch wartet auf Freigabe",
+    }
+
+
+async def test_the_devices_of_the_admins_follow_the_choice_of_the_channel(
+    runner: NotificationRunner, session_factory: Sessions, store: SettingsStore, fakes: Fakes
+) -> None:
+    await _user(session_factory, "alex", role="admin")
+    await store.update("admin_push", {"enabled": True, "groups": ["report"]})
+    failed = await _event(session_factory, "import.failed", "Import fehlgeschlagen")
+    report = await _event(
+        session_factory, "report.created", "Kapitel fehlen", data={"report_id": 4}
+    )
+
+    await _send(runner, failed)
+    await _send(runner, report)
+
+    [push] = fakes.push.sent
+    assert push.message.title == "Problem gemeldet"
+    assert push.message.url == "/reports/4"
+
+
+async def test_a_device_of_an_admin_that_is_gone_is_removed(
+    runner: NotificationRunner, session_factory: Sessions, store: SettingsStore, fakes: Fakes
+) -> None:
+    await _user(session_factory, "alex", role="admin")
+    await store.update("admin_push", {"enabled": True})
+    fakes.push.gone.add("https://fcm.googleapis.com/fcm/send/alex-0")
+    failed = await _event(session_factory, "import.failed", "Import fehlgeschlagen")
+
+    assert await _send(runner, failed) == {"sent": 0}
+
+    async with session_factory() as session:
+        assert await session.scalar(select(PushSubscription)) is None
+    [row] = await _deliveries(session_factory)
+    assert row.status == "gone"

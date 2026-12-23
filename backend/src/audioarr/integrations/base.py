@@ -1,9 +1,9 @@
 """Types shared by all adapters."""
 
 from datetime import datetime, timedelta
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ConnectionTestResult(BaseModel):
@@ -12,6 +12,21 @@ class ConnectionTestResult(BaseModel):
     ok: bool
     message: str = ""
     version: str | None = None
+    refused: bool = Field(default=False, exclude=True)
+    """The system answered but rejected the credentials. For the watch over outages
+    (``core/system/outages.py``), not part of the answer of the API."""
+
+    @classmethod
+    def failed(
+        cls, error: "IntegrationError", *, message: str | None = None, version: str | None = None
+    ) -> Self:
+        """The result for an error of the adapter. ``message`` instead of the error's own."""
+        return cls(
+            ok=False,
+            message=str(error) if message is None else message,
+            version=version,
+            refused=isinstance(error, IntegrationAuthError),
+        )
 
 
 class ServiceMessage(BaseModel):

@@ -547,12 +547,12 @@ class SummaryText:
             title=self.subject, body=self.short, url=self.url, tag="audioarr-summary"
         )
 
-    def notification(self, *, waiting: bool, key: str) -> Notification:
-        """For the admin channels. Louder when something waits for a decision."""
+    def notification(self, *, key: str) -> Notification:
+        """For the admin channels."""
         return Notification(
             title=self.subject,
             message=self.body,
-            category=Category.ATTENTION if waiting else Category.ACTIVITY,
+            category=Category.SUMMARY,
             link=self.url,
             event_type=EVENT_TYPE,
             key=key,

@@ -16,19 +16,54 @@ class Channel(StrEnum):
     NTFY = "ntfy"
     WEBHOOK = "webhook"
     PUSH = "push"
-    """Web Push to a person's devices (AP-192), never an admin channel."""
+    """Web Push: to a person's devices (AP-192), and as admin channel to the devices of the
+    admins."""
     HERMES = "hermes"
     """Webhook of a chat agent, for the requests made through it (``core/hermes``)."""
 
 
 class Category(StrEnum):
-    """Kind of a message, for filters and for how urgently a channel shows it."""
+    """What a message is about. The admins choose per channel which of them it reports; a
+    channel that knows priorities shows the ``URGENT`` ones as urgent."""
 
     AVAILABLE = "available"
+    """A book arrived in the library."""
+    APPROVAL = "approval"
+    """A request waits for approval."""
     ATTENTION = "attention"
+    """Something needs a person: an import or a download stopped."""
+    REPORT = "report"
+    """Somebody reported a problem with a book."""
+    SERVICE = "service"
+    """A service went down or is back."""
     ERROR = "error"
+    """Something failed: an import, a download, a task of AudioARR itself."""
     ACTIVITY = "activity"
+    """Everyday steps: a request was made, a download started."""
+    SUMMARY = "summary"
+    """The weekly summary, once it is switched on (``core/notifications/summary.py``)."""
     TEST = "test"
+    """A test message from the settings. Never chosen, always sent."""
+
+
+SELECTABLE: tuple[Category, ...] = tuple(kind for kind in Category if kind is not Category.TEST)
+"""What can be chosen per channel, in the order the settings show it."""
+
+DEFAULT_CATEGORIES: tuple[Category, ...] = tuple(
+    kind for kind in SELECTABLE if kind is not Category.ACTIVITY
+)
+"""Chosen until someone changes it: everything but the everyday steps. The weekly summary is
+chosen too: it has a switch of its own, which is off."""
+
+URGENT = frozenset(
+    {
+        Category.APPROVAL,
+        Category.ATTENTION,
+        Category.REPORT,
+        Category.SERVICE,
+        Category.ERROR,
+    }
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,7 +72,10 @@ class Notification:
     message: str
     category: Category
     link: str | None = None
-    """Page in AudioARR that belongs to the message."""
+    """Page in AudioARR that belongs to the message, as a full address. ``None`` while AudioARR
+    does not know its own address."""
+    path: str | None = None
+    """The same page as a path (``/system``), for Web Push: the browser knows the address."""
     event_type: str | None = None
     """History event the message reports, ``None`` for a test message."""
     key: str | None = None

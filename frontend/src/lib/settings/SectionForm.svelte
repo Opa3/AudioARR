@@ -9,7 +9,7 @@
 		type SectionChanges
 	} from '#lib/api/settings.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
-	import { onMount } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import {
 		asSaved,
 		changesFrom,
@@ -34,11 +34,14 @@
 
 	let {
 		def,
-		onsaved
+		onsaved,
+		children
 	}: {
 		def: SectionDef;
 		/** Called with the section as it is after a save. */
 		onsaved?: (saved: Saved) => void;
+		/** More about the section, below its form. */
+		children?: Snippet;
 	} = $props();
 
 	let saved = $state<Saved | null>(null);
@@ -447,5 +450,8 @@
 				</p>
 			</div>
 		</form>
+	{/if}
+	{#if children && saved}
+		<div class="border-t border-border px-4 py-4">{@render children()}</div>
 	{/if}
 </section>

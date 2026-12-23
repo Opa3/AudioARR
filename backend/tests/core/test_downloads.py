@@ -384,6 +384,13 @@ async def test_an_error_needs_attention_and_a_new_pick_cleans_it_up(
     await _poll(session, client)
     assert wish.status is WishStatus.NEEDS_ATTENTION
     assert wish.status_message == "qBittorrent meldet einen Fehler: Dateien fehlen"
+    await _poll(session, client)  # said once, however often it is seen
+    events = await session.scalars(
+        select(HistoryEvent).where(HistoryEvent.event_type == "wish.needs_attention")
+    )
+    assert [(event.wish_id, event.message) for event in events] == [
+        (wish.id, "qBittorrent meldet einen Fehler: Dateien fehlen")
+    ]
 
     await _grab(session, cipher, client, wish, releases[1], automatic=False)
     await _poll(session, client)
