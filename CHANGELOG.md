@@ -5,6 +5,12 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+## 0.16.0 – 2026-12-23
+
+Ein Bücherregal als zweite Ansicht der Request-App, E-Books anfragen (ab Werk aus) und
+Korrekturen aus einer zweiten Durchsicht. Migration 0042; AudioARR legt vorher selbst eine
+Kopie der Datenbank an.
+
 ### Neu
 
 - **Bücherregal in der Request-App.** Eine zweite Ansicht der Startseite zum Zuschalten: Treffer als
