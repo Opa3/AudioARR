@@ -196,6 +196,7 @@ export const eventLabel: Partial<Record<string, MessageKey>> = {
 	'system.backup_uploaded': 'history.event.systemBackupUploaded',
 	'system.package': 'history.event.systemPackage',
 	'system.restart': 'history.event.systemRestart',
+	'system.update': 'history.event.systemUpdate',
 	'system.restore_planned': 'history.event.systemRestorePlanned',
 	'system.restored': 'history.event.systemRestored',
 	'system.restore_failed': 'history.event.systemRestoreFailed',

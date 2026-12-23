@@ -6,14 +6,19 @@
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/translate.ts';
 	import { checkUpdates, updateHint } from '#lib/updates/hint.svelte.ts';
+	import { finishedJob } from '#lib/updates/install.ts';
+	import { Installation } from '#lib/updates/installation.svelte.ts';
 	import ReleaseNotes from '#lib/updates/ReleaseNotes.svelte';
 	import { onMount } from 'svelte';
+	import UpdateInstall from './UpdateInstall.svelte';
 
 	/**
 	 * Whether a newer release exists: what changed since the running version, the line for the
-	 * compose file and the command that installs it (docs/updates.md). Nothing is installed from
-	 * here. The answer comes from GitHub, is kept for hours, and "Jetzt prüfen" asks again.
+	 * compose file and the command that installs it (docs/updates.md). Where `arr` runs on the
+	 * server and may do that, a button takes their place. The answer comes from GitHub, is kept
+	 * for hours, and "Jetzt prüfen" asks again.
 	 */
+	const installation = new Installation();
 	const info = $derived(updateHint.info);
 	const problem = $derived(
 		info && info.status !== 'ok' && info.status !== 'off'
@@ -21,8 +26,12 @@
 			: null
 	);
 
+	const updated = $derived(info ? finishedJob(installation.info, info.current) : null);
+
 	onMount(() => {
 		if (!updateHint.info) void checkUpdates();
+		void installation.load();
+		return () => installation.stop();
 	});
 </script>
 
@@ -80,7 +89,14 @@
 			</p>
 		</div>
 
-		{#if info.compose_line}
+		{#if installation.info?.available}
+			<UpdateInstall
+				{installation}
+				version={info.latest.version}
+				newer={info.newer.map((release) => release.version)}
+				service={info.service}
+			/>
+		{:else if info.compose_line}
 			<div class="grid gap-2 text-sm">
 				<h3 class="font-semibold">{t('updates.how.title')}</h3>
 				<p class="text-fg-muted">{t('updates.how.compose', { service: info.service })}</p>
@@ -139,6 +155,15 @@
 							when: formatRelative(info.checked_at, i18n.locale)
 						})}</time
 					>
+				</p>
+			{/if}
+			{#if updated?.finished_at}
+				<p class="text-fg-muted">
+					{t('updates.install.done', {
+						old: updated.old,
+						version: updated.new,
+						when: formatRelative(updated.finished_at, i18n.locale)
+					})}
 				</p>
 			{/if}
 		</div>
