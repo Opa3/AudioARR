@@ -5,6 +5,9 @@ import { apiRequest } from './client';
 
 export type BookState = 'owned' | 'wished' | 'missing';
 
+/** Order of the books: titles and authors from A to Z, days with the newest first. */
+export type BookSort = 'title' | 'added' | 'author' | 'released';
+
 export interface LibraryBook extends BookSummary {
 	state: BookState;
 	/** The open wish for the book. */
@@ -15,6 +18,9 @@ export interface LibraryBook extends BookSummary {
 	upgradable?: boolean;
 	/** The book in Audiobookshelf under its public address, once it is there. */
 	library_url?: string | null;
+	/** When the newest folder of the book came into the library. */
+	added_at?: string | null;
+	release_date?: string | null;
 }
 
 export interface Counts {
@@ -31,6 +37,8 @@ export interface AuthorSummary extends Counts {
 	/** New books of the author are wished on their own. */
 	monitored: boolean;
 	series: number;
+	/** When the newest book of the author came into the library. */
+	added_at: string | null;
 }
 
 /** Monitoring of a series or an author (backend/src/audioarr/api/v1/monitoring.py). */
@@ -103,6 +111,8 @@ export interface BookFilter {
 	state?: BookState;
 	q?: string;
 	language?: Language;
+	/** By title when left out. */
+	sort?: BookSort;
 	limit?: number;
 	offset?: number;
 }
@@ -124,6 +134,7 @@ export function listBooks(filter: BookFilter = {}): Promise<LibraryBook[]> {
 	if (filter.state) params.set('state', filter.state);
 	if (filter.q) params.set('q', filter.q);
 	if (filter.language) params.set('language', filter.language);
+	if (filter.sort) params.set('sort', filter.sort);
 	return apiRequest<LibraryBook[]>(`/library/books?${params}`);
 }
 

@@ -429,7 +429,9 @@
 				<section class={[card, 'px-4.5 pt-3.5 pb-4']}>
 					<div class="flex items-baseline gap-2">
 						<h2 class={[cardTitle, 'flex-1']}>{t('overview.added')}</h2>
-						<a href={resolve('/library')} class={quietLink}>{t('overview.added.more')}</a>
+						<a href={resolve('/library?view=books&sort=added')} class={quietLink}
+							>{t('overview.added.more')}</a
+						>
 					</div>
 					<ul class="mt-3 grid grid-cols-3 gap-2.5">
 						{#each overview.added as book (book.book_id)}

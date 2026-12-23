@@ -1,12 +1,21 @@
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import httpx
 from fastapi import FastAPI
 from sqlalchemy import select
 
+from audioarr.core.types import Language
 from audioarr.db.base import utcnow
-from audioarr.db.models import AudioFormat, Book, LibraryItem, Wish, WishStatus
+from audioarr.db.models import (
+    AudioFormat,
+    Author,
+    Book,
+    BookAuthor,
+    LibraryItem,
+    Wish,
+    WishStatus,
+)
 
 from ..fakes import WOT_DE, FakeMetadata
 
@@ -80,6 +89,123 @@ async def test_books_filter_by_state_text_and_language(
     assert await titles(q="eye") == ["The Eye of the World"]
     assert "Drohende Schatten" in await titles(q="jordan", language="de")
     assert (await client.get("/api/v1/library/books", params={"state": "lost"})).status_code == 422
+
+
+async def _catalog(app: FastAPI, *books: tuple[str, str, date | None]) -> dict[str, int]:
+    """Books given as title, author and release day; the id of each by its title."""
+    async with app.state.session_factory() as session:
+        authors: dict[str, Author] = {}
+        rows = []
+        for title, name, day in books:
+            author = authors.setdefault(name, Author(name=name))
+            book = Book(title=title, language=Language.DE, release_date=day)
+            book.author_links.append(BookAuthor(author=author, position=0))
+            rows.append(book)
+        session.add_all(rows)
+        await session.commit()
+        return {book.title: book.id for book in rows}
+
+
+async def _added(app: FastAPI, book_id: int, day: int, *, missing: bool = False) -> None:
+    async with app.state.session_factory() as session:
+        session.add(
+            LibraryItem(
+                book_id=book_id,
+                path=f"{book_id}/{day}",
+                is_missing=missing,
+                created_at=datetime(2026, 12, day, 8, tzinfo=UTC),
+            )
+        )
+        await session.commit()
+
+
+async def test_books_sort_by_title_author_and_release(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    await _catalog(
+        app,
+        ("Zorn", "Berta Özil", date(2020, 5, 1)),
+        ("Ärger", "Zoe Adam", date(2024, 5, 1)),
+        ("Offen", "Özlem Berg", None),
+        ("angst", "Berta Özil", date(2200, 1, 1)),
+        ("Morgen", "Paul Zander", date(2099, 1, 1)),
+    )
+
+    async def titles(**params: str) -> list[str]:
+        response = await client.get("/api/v1/library/books", params=params)
+        assert response.status_code == 200
+        return [book["title"] for book in response.json()]
+
+    by_title = ["angst", "Ärger", "Morgen", "Offen", "Zorn"]
+    assert await titles() == by_title
+    assert await titles(sort="title") == by_title
+    assert await titles(sort="author") == ["angst", "Zorn", "Offen", "Morgen", "Ärger"]
+    # Announced without a day (2200 at Audible) counts as no day.
+    assert await titles(sort="released") == ["Morgen", "Ärger", "Zorn", "angst", "Offen"]
+    assert (await client.get("/api/v1/library/books", params={"sort": "size"})).status_code == 422
+
+    books = (await client.get("/api/v1/library/books", params={"sort": "released"})).json()
+    assert [book["release_date"] for book in books] == [
+        "2099-01-01",
+        "2024-05-01",
+        "2020-05-01",
+        None,
+        None,
+    ]
+
+
+async def test_books_sort_by_when_they_came(app: FastAPI, client: httpx.AsyncClient) -> None:
+    ids = await _catalog(
+        app,
+        ("Alt", "Anna", None),
+        ("Neu", "Anna", None),
+        ("Wieder da", "Berta", None),
+        ("Weg", "Berta", None),
+        ("Nie da", "Clara", None),
+    )
+    await _added(app, ids["Alt"], 1)
+    await _added(app, ids["Neu"], 20)
+    # A second folder counts from its own day, one that is gone does not count.
+    await _added(app, ids["Wieder da"], 2)
+    await _added(app, ids["Wieder da"], 10)
+    await _added(app, ids["Wieder da"], 22, missing=True)
+    await _added(app, ids["Weg"], 21, missing=True)
+
+    books = (await client.get("/api/v1/library/books", params={"sort": "added"})).json()
+
+    assert [(book["title"], (book["added_at"] or "")[:10]) for book in books] == [
+        ("Neu", "2026-12-20"),
+        ("Wieder da", "2026-12-10"),
+        ("Alt", "2026-12-01"),
+        ("Nie da", ""),
+        ("Weg", ""),
+    ]
+    # Page by page the order stays.
+    paged = []
+    for offset in range(5):
+        params = {"sort": "added", "limit": "1", "offset": str(offset)}
+        [book] = (await client.get("/api/v1/library/books", params=params)).json()
+        paged.append(book["title"])
+    assert paged == [book["title"] for book in books]
+
+    authors = (await client.get("/api/v1/library/authors")).json()
+    assert [(author["name"], (author["added_at"] or "")[:10]) for author in authors] == [
+        ("Anna", "2026-12-20"),
+        ("Berta", "2026-12-10"),
+        ("Clara", ""),
+    ]
+
+
+async def test_search_ignores_capitals_and_umlauts(app: FastAPI, client: httpx.AsyncClient) -> None:
+    await _catalog(app, ("Über 100% Größe", "Özlem Berg", None), ("Anderes", "Paul", None))
+
+    for q in ("über", "ÜBER", "uber", "grösse", "100%", "özlem", "OZLEM"):
+        books = (await client.get("/api/v1/library/books", params={"q": q})).json()
+        assert [book["title"] for book in books] == ["Über 100% Größe"], q
+    # A percent sign is a letter like any other.
+    assert (await client.get("/api/v1/library/books", params={"q": "1%0"})).json() == []
+    authors = (await client.get("/api/v1/library/authors", params={"q": "ozl"})).json()
+    assert [author["name"] for author in authors] == ["Özlem Berg"]
 
 
 async def test_missing_item_does_not_count_as_owned(
