@@ -7,6 +7,8 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ### Geändert
 
+- **Zwei Farbthemen heißen anders.** „Hermes Teal“ heißt jetzt „Petrol“ und „Nous Blau“ heißt
+  „Kobalt“. Die Farben sind dieselben, und wer eines der beiden gewählt hat, behält es.
 - **Anmeldung über Keycloak und Audiobookshelf gilt höchstens sieben Tage.** Danach meldet man
   sich neu an, auch wenn die App täglich benutzt wird. Ein gesperrtes oder gelöschtes Konto
   verliert so spätestens dann den Zugang.
