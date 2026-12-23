@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from audioarr.core.history import record
+from audioarr.core.ebooks.people import ebook_event, follow, let_go
 from audioarr.core.importer.naming import clean_title, name_key, person_key
 from audioarr.core.types import Language, known_day
 from audioarr.db.models import EbookRequest, EbookStatus
@@ -136,22 +136,44 @@ async def create_request(
     )
     session.add(request)
     await session.flush()
-    _event(
+    await ebook_event(
         session,
         "ebook.requested",
         f"E-Book angefragt: {request.title}",
         request,
         by=requested_by,
-        awaiting=needs_approval,
+        data={"awaiting": True} if needs_approval else None,
     )
     return request
+
+
+async def request_or_join(
+    session: AsyncSession, wanted: WantedEbook, *, login: str, needs_approval: bool
+) -> tuple[EbookRequest, bool]:
+    """Like ``create_request``, for a person: a book someone else asked for (or that is there)
+    becomes theirs too. The second value says so. Raises only when they asked for it before."""
+    try:
+        request = await create_request(
+            session, wanted, requested_by=login, needs_approval=needs_approval
+        )
+    except EbookExistsError as exc:
+        existing = await session.get(EbookRequest, exc.request_id)
+        if existing is None or not await follow(session, existing, login):
+            raise
+        # Their own request would not have waited, so this one does not have to either.
+        if existing.status is EbookStatus.AWAITING_APPROVAL and not needs_approval:
+            await approve_request(session, existing, by=login)
+        return existing, True
+    return request, False
 
 
 async def approve_request(session: AsyncSession, request: EbookRequest, *, by: str) -> None:
     _expect(request, {EbookStatus.AWAITING_APPROVAL}, "Die Anfrage wartet nicht auf Freigabe")
     request.status = EbookStatus.SEARCHING
     request.status_message = None
-    _event(session, "ebook.approved", f"E-Book freigegeben: {request.title}", request, by=by)
+    await ebook_event(
+        session, "ebook.approved", f"E-Book freigegeben: {request.title}", request, by=by
+    )
 
 
 async def reject_request(
@@ -161,14 +183,33 @@ async def reject_request(
     reason = " ".join(reason.split())
     request.status = EbookStatus.REJECTED
     request.status_message = f"Abgelehnt: {reason}" if reason else "Abgelehnt"
-    _event(session, "ebook.rejected", f"E-Book abgelehnt: {request.title}", request, by=by)
+    await ebook_event(
+        session,
+        "ebook.rejected",
+        f"E-Book abgelehnt: {request.title}",
+        request,
+        by=by,
+        data={"reason": reason} if reason else None,
+    )
 
 
 async def cancel_request(session: AsyncSession, request: EbookRequest, *, by: str) -> None:
     _expect(request, OPEN_STATUSES, "Die Anfrage ist abgeschlossen")
     request.status = EbookStatus.CANCELLED
     request.status_message = None
-    _event(session, "ebook.cancelled", f"E-Book zurückgezogen: {request.title}", request, by=by)
+    await ebook_event(
+        session, "ebook.cancelled", f"E-Book zurückgezogen: {request.title}", request, by=by
+    )
+
+
+async def withdraw(session: AsyncSession, request: EbookRequest, login: str) -> bool:
+    """Someone takes their request back. The book is still fetched while others want it; then
+    ``False``. ``True``: they were the last one, the request is cancelled."""
+    _expect(request, WITHDRAWABLE, "Die Anfrage lädt schon oder ist abgeschlossen")
+    if await let_go(session, request, login):
+        return False
+    await cancel_request(session, request, by=login)
+    return True
 
 
 async def retry_request(session: AsyncSession, request: EbookRequest, *, by: str) -> None:
@@ -190,18 +231,3 @@ def _expect(
 ) -> None:
     if request.status not in allowed:
         raise EbookError(message)
-
-
-def _event(
-    session: AsyncSession,
-    event: str,
-    message: str,
-    request: EbookRequest,
-    *,
-    by: str | None = None,
-    awaiting: bool = False,
-) -> None:
-    data: dict[str, object] = {"ebook_request_id": request.id, "requested_by": request.requested_by}
-    if awaiting:
-        data["awaiting"] = True
-    record(session, event, message, actor=f"user:{by}" if by else "system", data=data)

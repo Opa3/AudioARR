@@ -993,6 +993,19 @@ export const ebooks: SectionDef = {
 			label: 'settings.ebooks.folder',
 			help: 'settings.ebooks.folderHelp',
 			placeholder: '/data/ebooks'
+		},
+		{
+			name: 'abs_library_id',
+			kind: 'library',
+			label: 'settings.ebooks.absLibrary',
+			help: 'settings.ebooks.absLibraryHelp',
+			savedConnection: true
+		},
+		{
+			name: 'portrait_covers',
+			kind: 'toggle',
+			label: 'settings.ebooks.portraitCovers',
+			help: 'settings.ebooks.portraitCoversHelp'
 		}
 	]
 };
@@ -1332,12 +1345,24 @@ export const hermes: SectionDef = {
 			label: 'settings.hermes.adminTools',
 			help: 'settings.hermes.adminToolsHelp'
 		},
+		{
+			name: 'people',
+			kind: 'toggle',
+			label: 'settings.hermes.people',
+			help: 'settings.hermes.peopleHelp'
+		},
 		{ name: 'heading_reports', kind: 'heading', label: 'settings.hermes.reports' },
 		{
 			name: 'webhook_enabled',
 			kind: 'toggle',
 			label: 'settings.hermes.webhookEnabled',
 			help: 'settings.hermes.webhookEnabledHelp'
+		},
+		{
+			name: 'all_requests',
+			kind: 'toggle',
+			label: 'settings.hermes.allRequests',
+			help: 'settings.hermes.allRequestsHelp'
 		},
 		{
 			name: 'webhook_url',

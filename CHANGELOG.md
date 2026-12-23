@@ -14,7 +14,7 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
   Audiobookshelf, SearXNG und Filmarr, soweit eingerichtet. Fällt einer aus oder lehnt er den
   Zugang ab, kommt eine Nachricht, und eine zweite, wenn er wieder da ist. Solange steht er in der
   Gesamtübersicht unter „Hängt“
-  ([docs/benachrichtigungen.md](docs/benachrichtigungen.md#ausfall-der-dienste)). Migration 0043.
+  ([docs/benachrichtigungen.md](docs/benachrichtigungen.md#ausfall-der-dienste)). Migration 0045.
 - **Push für Admins.** Freigaben, Eingriffe, Problemmeldungen, Ausfälle und Fehler kommen direkt
   aufs Handy, ohne einen Dienst dazwischen. Ab Werk aus: Einstellungen → Benachrichtigungen, dort
   „Push“ einschalten und das Handy anmelden
@@ -22,6 +22,26 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 - **Was wohin geht.** Für jeden Kanal lässt sich einzeln wählen, was er meldet. Die bisherige
   Auswahl gilt nach dem Update für jeden Kanal weiter.
 - **Nachricht, wenn ein Wunsch ohne Import stehen bleibt** („Wunsch braucht einen Eingriff“).
+- **Fertige E-Books melden sich und lassen sich öffnen.** Wer ein E-Book angefragt hat, bekommt eine
+  Nachricht, sobald es in Audiobookshelf steht, und den Knopf „In Audiobookshelf lesen“. Dafür unter
+  Einstellungen → Wunsch-Portal → E-Books die Bibliothek wählen. Eigene E-Books stehen jetzt auch
+  unter „Meine Hörbücher“ ([docs/ebooks.md](docs/ebooks.md#in-audiobookshelf-lesen)). Migration 0044.
+- **E-Books zeigen ihr Cover im Hochformat.** AudioARR sucht es bei Apple Books; abschaltbar in
+  denselben Einstellungen ([docs/ebooks.md](docs/ebooks.md#cover)).
+- **Der Chat-Agent sagt, wie es steht**, wie in Filmarr: „Wo bleibt …?“ (`get_status`), „Was lädt
+  gerade?“ (`queue`), „Was ist neu?“ (`whats_new`), „Was kommt?“ (`whats_coming`) und „Läuft
+  alles?“ (`service_status`), auch für E-Books. Dafür den Skill
+  [docs/hermes/SKILL.md](docs/hermes/SKILL.md) 1.4.0 nach Hermes kopieren, danach `/reset`.
+- **Der Chat-Agent unterscheidet Personen.** Mit „Personen unterscheiden“ (Einstellungen →
+  Hermes, ab Werk aus) fragt er unter dem Login der Person an, die schreibt, mit ihren Rechten,
+  Grenzen und der Freigabe. Name im Chat und Stufe („Nichts“, „Suchen und anfragen“, „Alles, wie
+  ein Admin“) stehen auf der Seite „Nutzer“ ([docs/hermes.md](docs/hermes.md#wer-schreibt)).
+  Migration 0043 (`users.chat_name`, `users.hermes_access`).
+- **„Alle Anfragen melden“** (Einstellungen → Hermes, ab Werk aus): Rückmeldungen an den Agenten
+  auch zu Anfragen aus der Oberfläche und der Request-App.
+- **Downloads anhalten über den Agenten**, wenn Eingriffe über ihn an sind: `pause_downloads` und
+  `resume_downloads` halten die laufenden Downloads von AudioARR an und setzen sie fort. Was
+  seedet, seedet weiter.
 
 ### Geändert
 
@@ -30,9 +50,13 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
   `service` statt `error`, die Wochenübersicht `summary` statt `attention` oder `activity`.
 - Im Verlauf ersetzen `service.down` und `service.up` die Einträge `download_client.unreachable`
   und `download_client.reachable`.
+- **Dasselbe E-Book kann mehrere Personen haben.** Wer eines anfragt, das schon jemand angefragt
+  hat, kommt dazu statt eine Fehlermeldung zu sehen.
 - **Die Suche in der Bibliothek läuft beim Tippen mit** und findet Umlaute auch klein
   geschrieben („über“ findet „Über“). Solche Titel stehen jetzt an ihrer Stelle im Alphabet und
   nicht mehr hinter Z.
+- Der Chat-Agent sagt bei `list_requests`, wie viele Anfragen es insgesamt gibt, und zu jeder
+  Anfrage einen fertigen Satz in der eingestellten Sprache.
 
 ## 0.16.0 – 2026-12-23
 

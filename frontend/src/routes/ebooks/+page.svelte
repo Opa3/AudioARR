@@ -17,6 +17,7 @@
 	import { problemOf } from '#lib/api/problems.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import EbookCover from '#lib/ebooks/EbookCover.svelte';
 	import { formatBytes, formatPercent } from '#lib/format.ts';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import { reloadOnLive } from '#lib/live.ts';
@@ -77,12 +78,14 @@
 		ebooks = (ebooks ?? []).map((ebook) => (ebook.id === changed.id ? changed : ebook));
 	}
 
-	async function run(id: number, step: () => Promise<Ebook>): Promise<boolean> {
+	async function run(id: number, step: () => Promise<Ebook | null>): Promise<boolean> {
 		if (busy !== null) return false;
 		busy = id;
 		problem = null;
 		try {
-			replace(await step());
+			const changed = await step();
+			if (changed) replace(changed);
+			else await load();
 			return true;
 		} catch (cause) {
 			problem = problemOf(cause).message ?? t('error.network');
@@ -98,7 +101,11 @@
 			reason = '';
 			return;
 		}
-		const step = { approve: approveEbook, retry: retryEbook, cancel: cancelEbook }[action];
+		const step: (id: number) => Promise<Ebook | null> = {
+			approve: approveEbook,
+			retry: retryEbook,
+			cancel: (id: number) => cancelEbook(id)
+		}[action];
 		void run(ebook.id, () => step(ebook.id));
 	}
 
@@ -180,27 +187,15 @@
 			{#each shown as ebook (ebook.id)}
 				<li class="grid gap-3 p-4">
 					<div class="flex flex-wrap items-start gap-3">
-						{#if ebook.cover_url}
-							<img
-								src={ebook.cover_url}
-								alt=""
-								loading="lazy"
-								referrerpolicy="no-referrer"
-								class="size-14 shrink-0 rounded-cover object-cover"
-							/>
-						{:else}
-							<span
-								class="grid size-14 shrink-0 place-items-center rounded-cover bg-surface-sunken"
-							>
-								<BookOpen class="size-5 text-fg-faint" aria-hidden="true" />
-							</span>
-						{/if}
+						<EbookCover portrait={ebook.portrait_url} square={ebook.cover_url} />
 						<div class="grid min-w-0 flex-1 basis-56 gap-0.5">
 							<p class="font-semibold wrap-break-word">{ebook.title}</p>
 							<p class="text-sm text-fg-muted">
 								{ebook.authors.join(', ')} · {t(`settings.language.${ebook.language}`)}
 								{#if ebook.requested_by}
-									· {t('ebooks.by', { name: ebook.requested_by })}
+									· {t('ebooks.by', {
+										name: [ebook.requested_by, ...ebook.followers].join(', ')
+									})}
 								{/if}
 							</p>
 							<p class={['text-sm font-medium', tones[ebook.status]]}>
@@ -214,6 +209,17 @@
 							</p>
 							{#if ebook.status_message}
 								<p class="text-sm wrap-break-word text-fg-muted">{ebook.status_message}</p>
+							{/if}
+							{#if ebook.library_url}
+								<p class="text-sm">
+									<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- Audiobookshelf -->
+									<a
+										href={ebook.library_url}
+										target="_blank"
+										rel="external noopener noreferrer"
+										class="link">{t('request.openInLibrary')}</a
+									>
+								</p>
 							{/if}
 						</div>
 						<div class="flex flex-wrap gap-2">

@@ -34,6 +34,7 @@ from audioarr.core.auth import AuthService
 from audioarr.core.companion.taste import films_of
 from audioarr.core.crypto import SecretCipher
 from audioarr.core.discover import ListeningHistory, OtherLanguages
+from audioarr.core.ebooks.covers import EbookCovers
 from audioarr.core.hermes import HermesTools
 from audioarr.core.history import record
 from audioarr.core.live import LiveFeed
@@ -49,6 +50,7 @@ from audioarr.db.engine import create_engine, create_session_factory
 from audioarr.db.migrate import upgrade_database
 from audioarr.integrations.knowledge.wikidata import WikidataAdaptations
 from audioarr.integrations.library.abs_events import AbsTaskProgress
+from audioarr.integrations.metadata.apple_books import AppleBooks
 from audioarr.integrations.metadata.covers import fetch_cover
 from audioarr.jobs import (
     JobQueue,
@@ -160,6 +162,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.other_languages = OtherLanguages()
         adaptations = Adaptations(WikidataAdaptations())
         app.state.adaptations = adaptations
+        ebook_covers = EbookCovers(AppleBooks(), session_factory)
+        app.state.ebook_covers = ebook_covers
         app.state.listening_stats = ListeningStatsCache()  # AP-222
         adapters = Adapters()
         app.state.adapters = adapters
@@ -213,6 +217,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             budget=search_budget,
             queue=jobs,
             mam=mam,
+            covers=lambda: app.state.ebook_covers,
         ).register(job_registry)
         # Better releases for books below the cutoff of their profile (core/upgrades.py).
         # Adapters are read late, so tests can swap ``app.state.adapters``.
@@ -244,6 +249,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 mam=mam,
                 imports=import_runner,
             ),
+            # Read late: the health checks are built further down, and tests swap them.
+            health=lambda: app.state.health.report(),
         )
         mcp = McpEndpoint(settings_store=settings_store, tools=lambda: app.state.hermes_tools)
         # Reading the library and moving folders in it never overlap (UP-25).
@@ -438,6 +445,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await encode_progress.aclose()
             await metadata.aclose()
             await adaptations.aclose()
+            await ebook_covers.aclose()
             await engine.dispose()
             instance_lock.release()
             logger.info("AudioARR stopped")

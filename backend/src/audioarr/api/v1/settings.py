@@ -55,7 +55,7 @@ from audioarr.integrations.github.releases import REPOSITORY
 from audioarr.integrations.indexers.prowlarr import mam_indexers
 from audioarr.integrations.notify.base import Category, Notification, Notifier
 from audioarr.jobs.ebooks import ebook_folder_problem
-from audioarr.jobs.kinds import queue_account_limits, queue_request_tags
+from audioarr.jobs.kinds import queue_account_limits, queue_ebook_links, queue_request_tags
 
 EXPOSED_SECTIONS: tuple[str, ...] = (
     "general",
@@ -206,6 +206,11 @@ class LibraryChoices(BaseModel):
 
 _ACCESS_FIELDS = frozenset({"tag_requesters", "requester_tag", "only_own_books"})
 """Fields of ``audiobookshelf`` that change the tags of books or what the accounts see."""
+_EBOOK_LINK_FIELDS = {
+    "audiobookshelf": frozenset({"url", "token"}),
+    "ebooks": frozenset({"folder", "abs_library_id"}),
+}
+"""Fields after which the e-books have to be looked up in Audiobookshelf again."""
 
 
 def _changes(body: BaseModel | None) -> dict[str, Any]:
@@ -292,6 +297,8 @@ def _add_section_routes(name: str) -> None:
             # again: the books and the accounts follow right away (``jobs/abs_access.py``).
             await queue_request_tags(jobs)
             await queue_account_limits(jobs)
+        if _EBOOK_LINK_FIELDS.get(name, frozenset()) & set(values):
+            await queue_ebook_links(jobs)
         return section.public_dump()
 
     read_section.__doc__ = f"The section ``{name}``. Secrets appear only as ``<field>_set``."

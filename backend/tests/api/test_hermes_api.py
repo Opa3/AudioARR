@@ -49,6 +49,8 @@ async def test_the_section_starts_switched_off(client: httpx.AsyncClient) -> Non
         "webhook_url": "",
         "webhook_secret_set": False,
         "admin_tools": False,
+        "people": False,
+        "all_requests": False,
     }
     assert "hermes_access" not in everything
 
@@ -99,6 +101,11 @@ async def test_status_lists_the_tools_and_whether_a_token_exists(
         "request_audiobook",
         "list_requests",
         "get_request",
+        "get_status",
+        "queue",
+        "whats_new",
+        "whats_coming",
+        "service_status",
         "answer_language_question",
         "answer_question",
         "cancel_request",
@@ -111,11 +118,13 @@ async def test_status_lists_the_tools_and_whether_a_token_exists(
         "import_folder",
         "decide_request",
         "search_again",
+        "pause_downloads",
+        "resume_downloads",
     ]
     assert status["tools"][0]["read_only"] is True
     assert status["tools"][1]["read_only"] is False
     # Listed on the settings page all the same, marked: the agent gets them only when switched on.
-    assert [tool["admin"] for tool in status["tools"]] == [False] * 7 + [True] * 9
+    assert [tool["admin"] for tool in status["tools"]] == [False] * 12 + [True] * 11
 
 
 async def test_a_token_is_shown_once_and_can_be_deleted(

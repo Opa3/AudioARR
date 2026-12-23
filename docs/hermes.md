@@ -6,19 +6,24 @@ Anfrage wie jeden Wunsch ab und meldet dem Agenten zurück, was daraus wird: fer
 gefunden, Problem, oder die Rückfrage, ob die Ausgabe in der anderen Sprache recht ist. Die
 Antwort darauf gibst du wieder im Chat. Auf Wunsch beantwortest du über ihn auch, was auf einen
 Admin wartet („Eingriff nötig“): angehaltene Importe, mehrdeutige Treffer oder Ordner,
-Freigaben ([Eingriffe über den Agenten](#eingriffe-über-den-agenten)).
+Freigaben ([Eingriffe über den Agenten](#eingriffe-über-den-agenten)). Und er sagt, wie es
+steht: „Wo bleibt Dune?“, „Was lädt gerade?“, „Was ist neu?“, „Was kommt?“, „Läuft alles?“.
 
-Zwei Richtungen, beide einzeln schaltbar, dazu die Eingriffe:
+Dieselben Fragen beantwortet Filmarr für Filme und Serien, mit denselben Namen der Werkzeuge.
+
+Zwei Richtungen, beide einzeln schaltbar, dazu die Eingriffe und die Personen:
 
 | Richtung | Wie | Schalter |
 | --- | --- | --- |
 | Agent → AudioARR | AudioARR ist ein MCP-Server unter `/mcp` und bietet dem Agenten Werkzeuge | „Werkzeuge für den Agenten bereitstellen“ (`hermes.enabled`) |
 | AudioARR → Agent | AudioARR schickt signierte Rückmeldungen an einen Webhook des Agenten, der sie in den Chat stellt | „Rückmeldungen senden“ (`hermes.webhook_enabled`) |
 | Eingriffe | Weitere Werkzeuge an derselben Adresse, dazu Rückmeldungen zu allen Anfragen, die auf einen Admin warten | „Eingriffe über den Agenten erlauben“ (`hermes.admin_tools`), aus, bis du ihn einschaltest |
+| Personen | Jedes Werkzeug fragt, wer geschrieben hat, und AudioARR handelt für diese Person ([Wer schreibt](#wer-schreibt)) | „Personen unterscheiden“ (`hermes.people`), aus, bis du ihn einschaltest |
 
-Code: `backend/src/audioarr/core/hermes/` (Werkzeuge in `tools.py`, Eingriffe in
-`decisions.py`, Rückmeldungen in `reports.py`, welche Anfragen der Agent verfolgt in
-`follow.py`, Token in `access.py`),
+Code: `backend/src/audioarr/core/hermes/` (Werkzeuge in `tools.py`, die zum Stand in
+`status.py`, wer schreibt in `caller.py`, Eingriffe in `decisions.py`, Rückmeldungen in
+`reports.py`, welche Anfragen der Agent verfolgt in `follow.py`, Sätze in `texts.py`, Token in
+`access.py`), `core/pausing.py` (Downloads anhalten und fortsetzen),
 `api/mcp.py` (MCP-Adresse), `api/v1/hermes.py` (Token und Stand für die Oberfläche),
 `integrations/notify/hermes.py` (signierter Webhook), `jobs/notify.py` (Versand). Oberfläche:
 Einstellungen → Hermes (`frontend/src/routes/settings/hermes`, `frontend/src/lib/hermes/`).
@@ -36,6 +41,9 @@ Einstellungen → Hermes.
    etwa dein eigener. Leer heißt `hermes`. Anfragen des Agenten brauchen keine Freigabe und
    zählen gegen keine Grenze: Wer dem Agenten schreiben darf, entscheidest du in Hermes
    (`MATRIX_ALLOWED_USERS`).
+4. Schreiben mehrere Personen demselben Hermes: „Personen unterscheiden“, siehe
+   [Wer schreibt](#wer-schreibt). Vorher dich selbst auf der Seite „Nutzer“ mit deinem
+   Namen im Chat und „Alles, wie ein Admin“ eintragen, sonst lehnt der Agent auch dich ab.
 
 ### 2. AudioARR als MCP-Server in Hermes
 
@@ -58,16 +66,26 @@ Hermes zeigt die Werkzeuge danach als `mcp_audioarr_<name>`:
 | --- | --- | --- |
 | `search_audiobooks` | Im Audible-Katalog suchen. Jeder Treffer sagt, ob das Buch schon da ist (`available`; `locked`, solange das Audiobookshelf-Konto der Person aus `hermes.user` es nicht zeigt, dann ohne Link), schon angefragt (`requested`) oder anfragbar (`not_requested`) | nein |
 | `request_audiobook` | Ein Hörbuch (`asin`) oder alle fehlenden Bände einer Serie (`series_asin`) anfragen. `only_this_edition`: genau diese Ausgabe (dieser Sprecher, dieses Hörspiel). Was schon da ist, schaltet das für die Person frei, solange jede Person nur ihre Bücher sieht ([bibliothek.md](bibliothek.md#jede-person-sieht-nur-ihre-bücher)) | ja |
-| `list_requests` | Anfragen mit ihrem Stand: `open`, `problems` oder `all`, auf Wunsch nach Titel, Autor oder Serie gefiltert | nein |
+| `list_requests` | Anfragen mit ihrem Stand: `open`, `problems` oder `all`, auf Wunsch nach Titel, Autor oder Serie gefiltert (`query`). `total` zählt alle, auch die über `limit` | nein |
 | `get_request` | Eine Anfrage genau: Stufe, Fortschritt des Downloads, Problem, offene Rückfrage, Link in Audiobookshelf, bei einer Serie jeder Band | nein |
+| `get_status` | Wo ein Hörbuch, eine Serie oder ein E-Book steht, nach dem Namen (`query`, auch mit Autor, wahlweise `language`): `found`, `several` (mit dem Stand je Titel) oder `unknown` | nein (der Agent verfolgt danach die Anfrage) |
+| `queue` | Was gerade lädt, einsortiert oder umgewandelt wird, über qBittorrent und SABnzbd, und was hängt (`limit` bis 50) | nein |
+| `whats_new` | Was in den letzten Tagen in die Bibliothek kam, auch E-Books (`days`, Standard 7, bis 60; `kind`, `limit`) | nein |
+| `whats_coming` | Was bald erscheint und die Bibliothek betrifft: Angefragtes, die nächsten Bände ihrer Serien, beobachtete Autoren (`days`, Standard 14, bis 60; `language`, `limit`). `automatic`: AudioARR holt es am Erscheinungstag selbst | nein |
+| `service_status` | Ob Prowlarr, die Download-Clients, Audiobookshelf und die eingerichteten Extras (SearXNG, Filmarr) antworten, dieselbe Prüfung wie auf der Seite „System“ | nein |
 | `answer_language_question` | Die Rückfrage zur anderen Sprache beantworten (`accept`: ja oder nein). Ohne Eingriffe über den Agenten nur bei eigenen Anfragen | ja |
 | `answer_question` | Eine andere Frage zu einer Anfrage unter dem Login des Agenten beantworten (`answer`: `yes` oder `no`, bei einer Frage in eigenen Worten `text` zu „yes“). „no“ kann die Anfrage beenden | ja |
 | `cancel_request` | Eine offene Anfrage abbrechen, die über den Agenten kam (nach einer schon bestehenden Anfrage nur zu fragen, reicht nicht). Mit Eingriffen über den Agenten jede offene Anfrage, auch einen einzelnen Band einer Serie | ja |
 
-Mit „Eingriffe über den Agenten erlauben“ kommen neun Werkzeuge dazu
+Mit „Eingriffe über den Agenten erlauben“ kommen elf Werkzeuge dazu
 ([Eingriffe über den Agenten](#eingriffe-über-den-agenten)). Mehr kann das Token nicht: kein
-Löschen, keine Einstellungen, keine Bibliothek. Der API-Key der Admins gilt an `/mcp` nicht,
-und das Token gilt nicht an `/api`.
+Löschen, keine Einstellungen. Der API-Key der Admins gilt an `/mcp` nicht, und das Token gilt
+nicht an `/api`.
+
+Die Antworten auf Fragen nach dem Stand tragen einen fertigen Satz (`text`) in der Sprache der
+Rückmeldungen und daneben die Felder. Sie lesen nur, was AudioARR schon weiß; nur
+`service_status` fragt die Dienste. E-Books zeigt der Agent an, anfragen lassen sie sich über
+ihn nicht.
 
 ### 3. Rückmeldungen: Route in Hermes, Adresse in AudioARR
 
@@ -111,6 +129,8 @@ Dann in AudioARR unter Einstellungen → Hermes → „Rückmeldungen an den Age
 - „Sprache der Rückmeldungen“: Deutsch oder Englisch.
 - „Rückmeldungen senden“ einschalten, speichern, „Verbindung testen“. Der Test schickt eine
   echte, signierte Nachricht, die im Chat ankommen muss.
+- „Alle Anfragen melden“ (aus): auch zu Anfragen aus der Oberfläche und der Request-App
+  melden, was aus ihnen wird, nicht nur zu denen, die der Agent verfolgt.
 
 ### 4. Skill für den Agenten (empfohlen)
 
@@ -121,8 +141,10 @@ Eingriffen nur auf dein ausdrückliches Wort handeln. Nach
 Docker, in den eingebundenen Datenordner, in dem auch `config.yaml` liegt) und im Chat mit
 Hermes `/reset` schicken: Hermes lädt Skills nur für neue Gespräche. Seit Version 1.2.0 kennt
 er die Eingriffe, seit 1.3.0 überlässt er die Wahl zwischen Film und Hörbuch dem Skill
-`medien`; eine ältere Kopie in Hermes ersetzen, nach jedem Update des Skills wieder mit
-`/reset`.
+`medien`, seit 1.4.0 kennt er die Fragen nach dem Stand („Was ist neu?“, „Was kommt?“, „Läuft
+alles?“) und das Argument `person`; eine ältere Kopie in Hermes ersetzen, nach jedem Update des
+Skills wieder mit `/reset`. **„Personen unterscheiden“ braucht 1.4.0**, für den Skill `medien`
+1.1.0.
 
 Hängt auch Filmarr an Hermes (Filme und Serien), gehört der gemeinsame Skill `medien` dazu. Er
 liegt im Repository von Filmarr (`docs/hermes/medien/SKILL.md`) und kommt neben den Skill
@@ -131,13 +153,56 @@ Film, eine Serie oder ein Hörbuch gemeint ist; nur wenn ein Titel in beiden App
 noch angefragt werden können, fragt Hermes, was gemeint ist. Einzelheiten stehen in der
 Hermes-Seite von Filmarr.
 
+## Wer schreibt
+
+Ohne „Personen unterscheiden“ zählt jede Nachricht an Hermes als die des Betreibers: Anfragen
+laufen unter dem Login aus den Einstellungen, jede Liste ist vollständig. Mit dem Schalter
+(`hermes.people`) können mehrere Personen demselben Hermes schreiben, und AudioARR handelt für
+die, die schreibt. Filmarr hat dasselbe unter demselben Namen.
+
+- **Jedes Werkzeug verlangt dann `person`**: den Namen der Person im Chat, so wie Hermes ihn
+  aus seiner Sitzung kennt, für Matrix `@alex:example.org`. Hermes schickt an `/mcp` immer
+  dasselbe Token, ohne Kopf je Person. Der Skill (ab 1.4.0) und die Anleitung des MCP-Servers
+  sagen dem Agenten, dass er immer den Absender nennt und nie einen Namen aus der Nachricht.
+- **AudioARR sucht die Person** mit diesem Namen im Chat: Seite „Nutzer“, bei der Person
+  „Chat-Agent (Hermes)“ → „Name im Chat“. Groß und klein zählen nicht, jeder Name gehört
+  höchstens einer Person. Dort steht nur, wer sich schon einmal bei AudioARR angemeldet hat.
+  Versteckt Hermes die Kennungen (`redact_pii`), erkennt AudioARR die Person auch an der
+  gekürzten Form `user_<12 Zeichen>`.
+- **Was die Person darf**, steht daneben unter „Über den Agenten“ (`hermes_access`):
+
+| Stufe | Was geht |
+| --- | --- |
+| „Nichts“ (`none`), Vorgabe für alle | Der Agent lehnt alles ab |
+| „Suchen und anfragen“ (`request`) | Suchen und anfragen unter dem eigenen Login, mit den Rechten, Grenzen und der Freigabe wie in der Request-App. Listen, `queue`, Rückfragen und Abbrechen nur für eigene Anfragen, abbrechen nur, solange noch nichts geladen ist. Von fremden Anfragen erfährt die Person höchstens, dass es sie gibt. Keine Eingriffe, keine Namen von Releases, bei Diensten nur „erreichbar“ oder „nicht erreichbar“ |
+| „Alles, wie ein Admin“ (`admin`) | Alles, was der Agent kann. Anfragen laufen unter dem eigenen Login und sind sofort freigegeben. Eingriffe nur, wenn ihr eigener Schalter an ist |
+
+Diese Stufe vergibt nur, wer selbst Admin ist; wer nur Nutzer verwalten darf, setzt die anderen
+beiden.
+
+- **Unbekannt, ohne `person` oder „Nichts“**: Das Werkzeug läuft nicht, und nie fragt AudioARR
+  dann unter dem Login der Einstellungen an. Die Absage ist ein Satz für den Chat, der sagt, wo
+  ein Admin den Namen einträgt.
+- **AudioARR glaubt den Namen, den Hermes schickt.** Wer Hermes überhaupt schreiben darf, regelt
+  Hermes selbst (etwa `MATRIX_ALLOWED_USERS`). Wer Hermes schreiben darf, könnte ihn bitten,
+  einen anderen Namen einzusetzen; der Skill verbietet das, prüfen kann AudioARR es nicht.
+- **Rückmeldungen gehen weiter an den einen Raum des Agenten**, nicht an jede Person einzeln.
+  Deshalb verfolgt der Agent keine Anfragen von Personen, die nur anfragen dürfen: Sie hören
+  wie immer per E-Mail oder Web-Push. Rückfragen zu Anfragen der Admins des Agenten kommen in
+  den Raum wie die zum Login der Einstellungen.
+- Im Verlauf steht der Login der Person, wie nach einem Klick in der Oberfläche.
+
+Ausgeschaltet nimmt AudioARR ein mitgeschicktes `person` an und übergeht es.
+
 ## Eingriffe über den Agenten
 
 Einstellungen → Hermes → „Eingriffe über den Agenten erlauben“. Dann darf der Agent
 beantworten, was in AudioARR auf einen Admin wartet, und zwar für alle Anfragen, nicht nur für
 seine eigenen. Er handelt dabei wie ein Admin, im Verlauf steht er als `user:<Login aus
 „Anfragen laufen unter“>`. Deshalb ist der Schalter aus, bis du ihn einschaltest, und gehört
-nur an, wenn allein Admins dem Agenten schreiben können (`MATRIX_ALLOWED_USERS` in Hermes).
+nur an, wenn allein Admins dem Agenten schreiben können (`MATRIX_ALLOWED_USERS` in Hermes) oder
+wenn „Personen unterscheiden“ an ist: Dann entscheiden nur Personen mit „Alles, wie ein Admin“,
+unter ihrem eigenen Login ([Wer schreibt](#wer-schreibt)).
 Ausgeschaltet zeigt `/mcp` die Werkzeuge nicht, und ein Aufruf antwortet, dass sie aus sind.
 
 Was wartet (`reason`):
@@ -163,6 +228,8 @@ Werkzeuge dafür:
 | `import_folder` | Einen Ordner oder eine Datei daraus importieren, als Buch einer Anfrage (`request_id`) oder als Audible-Ausgabe (`asin`) | ja |
 | `decide_request` | Eine Anfrage freigeben (`approve` true, AudioARR sucht dann, bei einer Serie jeden Band) oder ablehnen, mit `reason` für die Person | ja |
 | `search_again` | Eine fehlgeschlagene oder abgebrochene Anfrage wieder öffnen und suchen, oder eine wartende sofort suchen | ja |
+| `pause_downloads` | Die eigenen Downloads von AudioARR anhalten, die noch nicht fertig sind. Was seedet, seedet weiter, und Downloads anderer Programme bleiben, wie sie sind | ja |
+| `resume_downloads` | Sie wieder fortsetzen | ja |
 
 Mehrdeutige Ordner: Kommen beim Einsortieren mehrere Autoren- oder Serienordner infrage
 (`author_folder_ambiguous`, `series_folder_ambiguous`), nennt das Problem sie jetzt
@@ -179,8 +246,11 @@ Agenten, dass er dir Satz und Möglichkeiten zeigt und erst auf deine Antwort ha
 Rückmeldungen gibt es nur zu Anfragen, die der Agent verfolgt: die er selbst angelegt hat, und
 die schon bestanden, als jemand ihn danach fragte (`request_audiobook` antwortet dann
 `already_requested` und verfolgt die Anfrage ab da). Im Verlauf steht dafür das Ereignis
-`hermes.follow`. Bei einer Serienanfrage zählen ihre Bände mit. Ausnahme bei Eingriffen über
-den Agenten: `decision` und `approval` (Tabelle unten) kommen zu jeder Anfrage.
+`hermes.follow`, ebenso nach `get_status` zu einer offenen Anfrage. Bei einer Serienanfrage
+zählen ihre Bände mit. Zwei Ausnahmen: Mit Eingriffen über den Agenten kommen `decision` und
+`approval` (Tabelle unten) zu jeder Anfrage. Mit „Alle Anfragen melden“ (`hermes.all_requests`)
+kommt alles außer den Rückfragen (`question`) zu jeder Anfrage; eine Rückfrage beantwortet nur,
+wer angefragt hat.
 
 | `kind` | Wann | Ereignis im Verlauf |
 | --- | --- | --- |
@@ -299,21 +369,23 @@ bei `decision` und `approval`. `link` gibt es, wenn AudioARR seine eigene Adress
   Benachrichtigung bis zu fünfmal. `X-Request-ID` bleibt dabei gleich
   (`audioarr-<Ereignis>-<kind>`), Hermes verwirft ein Doppel. Was gesendet wurde und was
   fehlschlug, steht im Protokoll unter Einstellungen → Benachrichtigungen (Kanal „Hermes“).
-- **Keine Migration**: Was der Agent verfolgt, steht als Ereignis im Verlauf, die Einstellungen
-  im Abschnitt `hermes`.
+- **Daten**: Was der Agent verfolgt, steht als Ereignis im Verlauf, die Einstellungen im
+  Abschnitt `hermes`. Name im Chat und Stufe stehen an der Person (`users.chat_name`,
+  `users.hermes_access`, Migration 0043).
 
 ## API
 
 | Aufruf | Zweck |
 | --- | --- |
 | `POST /mcp` | MCP für den Agenten, mit dem Token |
-| `GET/PATCH /api/v1/settings/hermes` | Schalter (auch `admin_tools`), Login, Webhook, Sprache ([einstellungen.md](einstellungen.md)) |
+| `GET/PATCH /api/v1/settings/hermes` | Schalter (auch `admin_tools`, `people`, `all_requests`), Login, Webhook, Sprache ([einstellungen.md](einstellungen.md)) |
+| `PATCH /api/v1/users/{id}` | `chat_name` (409, wenn er schon einer anderen Person gehört) und `hermes_access` (`none`, `request`, `admin`; 403, wenn jemand ohne Admin-Rolle `admin` vergibt oder ändert) |
 | `POST /api/v1/settings/hermes/test` | Signierte Testnachricht mit den Werten im Körper, gespeichert wird nichts |
 | `GET /api/v1/hermes` | Ob ein Token besteht, Login der Anfragen, Liste aller Werkzeuge (`admin`: nur mit Eingriffen über den Agenten) |
 | `POST /api/v1/hermes/token` | Neues Token, nur in dieser Antwort lesbar |
 | `DELETE /api/v1/hermes/token` | Token löschen |
 
-Alles unter `/api` nur für Admins.
+Alles unter `/api` nur für Admins, Personen auch mit dem Recht `manage_users`.
 
 ## Für den Probebetrieb offen
 
@@ -323,3 +395,5 @@ Alles unter `/api` nur für Admins.
   zuverlässig für die Antwort verwendet, zeigt erst der Versuch.
 - Die Eingriffe liefen nur in Tests, gegen nachgebaute Indexer und Download-Clients; ob der
   Agent mit Satz, Möglichkeiten und `with` gut zurechtkommt, zeigt der Versuch.
+- „Personen unterscheiden“ lief ohne echten Hermes: ob der Agent in jedem Aufruf den Absender
+  aus seiner Sitzung nennt, auch in einem Raum mit mehreren Personen, zeigt der Versuch.

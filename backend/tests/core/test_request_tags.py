@@ -22,12 +22,16 @@ from audioarr.core.library.request_tags import (
 from audioarr.core.library.unlocks import UnlockReason, unlock, unlock_for
 from audioarr.core.settings import SettingsStore
 from audioarr.core.settings.schema import AudiobookshelfSettings
+from audioarr.core.types import Language
 from audioarr.core.upgrades import wish_upgrade
 from audioarr.core.wishes import wish_book, wish_series
 from audioarr.db.models import (
     AudioFormat,
     Book,
     BookUnlock,
+    EbookFollower,
+    EbookRequest,
+    EbookStatus,
     Edition,
     ImportJob,
     Job,
@@ -490,3 +494,30 @@ async def test_every_trigger_queues_a_run(setup: Setup) -> None:
     assert await _queued(setup, []) == [{"book_ids": [1, 3]}]
     assert await _queued(setup, [1, 3]) == [{"book_ids": [1, 3]}] * 2
     assert await _queued(setup, None) == [{"book_ids": [1, 3]}] * 2 + [{}]
+
+
+async def test_the_people_of_an_ebook_get_their_tag_too(session_factory: Sessions) -> None:
+    async with session_factory() as session:
+        await _users(session, "alex", "sam")
+        for number, status in ((1, EbookStatus.DONE), (2, EbookStatus.SEARCHING)):
+            session.add(
+                EbookRequest(
+                    id=number,
+                    requested_by="alex",
+                    title="Dune",
+                    authors=["Frank Herbert"],
+                    language=Language.DE,
+                    status=status,
+                    abs_item_id=f"li-{number}",
+                )
+            )
+        await session.flush()
+        session.add(EbookFollower(request_id=1, login="sam"))
+        session.add(EbookFollower(request_id=1, login="api-key"))
+        await session.flush()
+
+        assert await requesters_by_item(session) == {"li-1": {"alex", "sam"}}
+        assert await wanted_tags(session, TEMPLATE, lock=anyone) == {
+            "li-1": {"Angefragt von alex", "Angefragt von sam"}
+        }
+        assert await requesters_by_item(session, [1]) == {}, "asked about audiobooks only"

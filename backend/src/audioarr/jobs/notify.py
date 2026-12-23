@@ -32,7 +32,7 @@ from audioarr.connections import Adapters, NotConfiguredError, build_email_notif
 from audioarr.core.hermes import AGENT_RECIPIENT, Report, record_not_found, report_for
 from audioarr.core.hermes import wanted as agent_wants
 from audioarr.core.history import record
-from audioarr.core.library.links import book_links
+from audioarr.core.library.links import book_links, ebook_link
 from audioarr.core.library.unlocks import locked_books
 from audioarr.core.notifications import (
     admin_categories,
@@ -41,6 +41,7 @@ from audioarr.core.notifications import (
     link_base,
 )
 from audioarr.core.notifications.personal import (
+    EBOOK_READY,
     event_title,
     is_personal,
     personal_message,
@@ -62,6 +63,7 @@ from audioarr.core.users import can_request
 from audioarr.db.base import utcnow
 from audioarr.db.models import (
     Book,
+    EbookRequest,
     HistoryEvent,
     Job,
     JobStatus,
@@ -204,7 +206,10 @@ class NotificationRunner:
             await self._report_failed_jobs(session)
             # For the recap of the request app and the agent (Hermes).
             await record_not_found(
-                session, today=self._clock().date(), agent=settings.hermes.webhook_enabled
+                session,
+                today=self._clock().date(),
+                agent=settings.hermes.webhook_enabled,
+                every=settings.hermes.all_requests,
             )
             await session.flush()
             cursor = await session.get(NotificationCursor, "history")
@@ -431,6 +436,10 @@ class NotificationRunner:
             available = wish.book_id
             links = await book_links(session, settings.audiobookshelf, [wish.book_id])
             library_url = links.get(wish.book_id)
+        elif event.event_type == EBOOK_READY:
+            ebook = await session.get(EbookRequest, event.data.get("ebook_request_id") or 0)
+            if ebook is not None:
+                library_url = ebook_link(settings.audiobookshelf, ebook.abs_item_id)
         report_id = (
             await report_of_replacement(session, root_wish(wish).id) if wish is not None else None
         )

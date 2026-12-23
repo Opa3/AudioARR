@@ -54,7 +54,7 @@ Abschnitt des Kanals). Ein ausgeschalteter Kanal schickt nichts und behält sein
 | Wochenübersicht (`summary`) | an | die [Wochenübersicht](#wochenübersicht) der Admins, wenn sie eingeschaltet ist |
 
 Bis Version 0.16.0 galt eine Auswahl für alle Kanäle (`notifications.on_available`, …). Migration
-0043 überträgt sie auf jeden Kanal: „Entscheidung nötig“ wird zu Freigabe, Eingriff nötig und
+0045 überträgt sie auf jeden Kanal: „Entscheidung nötig“ wird zu Freigabe, Eingriff nötig und
 Problemmeldung, „Fehler“ zu Fehler und Dienste.
 
 ### Push für die Admins
@@ -166,6 +166,11 @@ und alle mit „Benachrichtige mich“. `watchlist.released`, `report.replied`, 
 ([meldungen.md](meldungen.md)). Fragen gehen nur an die Person, die angefragt hat. Was aus einer
 Frage folgt, schickt nichts mehr: weder die Ablehnung unter „Geht gerade nicht“ noch die
 Freigabe oder „ist da“, die die eigene Antwort ausgelöst hat. Jede Person bekommt nur die Anlässe, die sie gewählt hat.
+
+[E-Books](ebooks.md#benachrichtigungen) nutzen dieselben Anlässe: `ebook.approved`,
+`ebook.rejected`, `ebook.grabbed` und `ebook.available` („E-Book … ist da“). Die Empfänger, also
+alle, die das Buch angefragt haben, stehen in `data.logins`. Der Link führt auf „Meine Hörbücher“
+(`/app/mine`), bei Admins auf `/ebooks`.
 
 Der Link einer Nachricht führt Admins auf `/wishes/{id}`, alle anderen auf die Buchseite in der
 Request-App (`/app/books/{asin}`, die Ausgabe der Anfrage), ohne ASIN auf die Seite der Anfrage

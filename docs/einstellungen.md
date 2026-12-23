@@ -34,10 +34,11 @@ Die Einstellungen sind in Abschnitte gegliedert (`backend/src/audioarr/core/sett
 | `matrix` | Homeserver, Raum | `access_token` |
 | `ntfy` | Adresse, Thema | `token` |
 | `webhook` | Format (JSON oder Discord) | `url` |
-| `hermes` | Chat-Agent ([hermes.md](hermes.md)): Werkzeuge unter `/mcp` (`enabled`, aus), Login der Anfragen (`user`, leer = `hermes`), Eingriffe über den Agenten (`admin_tools`, aus), Rückmeldungen an den Webhook des Agenten (`webhook_enabled`, `webhook_url`), Sprache der Rückmeldungen (`language`); Test schickt eine signierte Nachricht | `webhook_secret` |
+| `hermes` | Chat-Agent ([hermes.md](hermes.md)): Werkzeuge unter `/mcp` (`enabled`, aus), Login der Anfragen (`user`, leer = `hermes`), Eingriffe über den Agenten (`admin_tools`, aus), Personen unterscheiden (`people`, aus), Rückmeldungen an den Webhook des Agenten (`webhook_enabled`, `webhook_url`), auch zu Anfragen, die der Agent nicht verfolgt (`all_requests`, aus), Sprache der Rückmeldungen (`language`); Test schickt eine signierte Nachricht | `webhook_secret` |
 | `filmarr` | Schwester-App für Filme und Serien ([filmarr.md](filmarr.md)): Adresse (`url`), Öffentliche Adresse für Links (`public_url`, leer = Adresse), Einstellungen an Filmarr weitergeben (`share_settings`, aus, [einstellungen-teilen.md](einstellungen-teilen.md)), Gesehene Filme und Serien in die Vorschläge einbeziehen (`films_in_suggestions`, aus, [vorschlaege-gemeinsam.md](vorschlaege-gemeinsam.md)); Test liest die Version | `api_key` |
 | `dashboard` | Gesamtübersicht ([gesamtuebersicht.md](gesamtuebersicht.md)): Seite anzeigen (`enabled`, aus), wie weit „Neu“ zurückreicht (`new_days`, 7, 1 bis 60) | – |
 | `settings_search` | Suche in den Einstellungen ([unten](#suche-in-den-einstellungen)): auch in den Einstellungen von Filmarr suchen (`other_app`, aus) | – |
+| `ebooks` | E-Books ([ebooks.md](ebooks.md)): anfragen erlauben (`enabled`, aus), E-Book-Ordner (`folder`), Bibliothek in Audiobookshelf (`abs_library_id`), Cover im Hochformat suchen (`portrait_covers`, an) | – |
 | `updates` | Update-Hinweis ([updates.md](updates.md)): auf neue Versionen hinweisen (`enabled`, aus); Test liest die Releases und nennt die neueste | `github_token` |
 | `hermes_access` | Prüfsumme des Tokens für den Agenten; nur über `/api/v1/hermes/token` | `token_hash` |
 | `m4b` | Zeitpunkt der Umwandlung (`timing`: nach dem Import, nach dem Seeden, von Hand), längste Wartezeit in Tagen, immer eine Kopie, Kapitel prüfen lassen, längste Dauer, Sicherungen löschen ([m4b.md](m4b.md#einstellungen-m4b)) | – |

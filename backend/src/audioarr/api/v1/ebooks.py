@@ -5,19 +5,21 @@ same limits. Whoever manages requests sees all of them and decides; picking a re
 is for admins.
 """
 
+from collections.abc import Sequence
 from contextlib import aclosing
 from datetime import datetime
 from typing import Annotated, Literal, Self
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator, model_validator
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from audioarr.api.deps import (
     AdaptersDep,
     CipherDep,
     CurrentUserDep,
+    EbookCoversDep,
     JobsDep,
     MamDep,
     MetadataDep,
@@ -29,6 +31,8 @@ from audioarr.api.v1.releases import ReleaseOut, release_out
 from audioarr.connections import NotConfiguredError, download_client_for
 from audioarr.core.auth import Principal
 from audioarr.core.downloads import GrabError, release_protocol
+from audioarr.core.ebooks.covers import cover_book
+from audioarr.core.ebooks.people import followers_of, people_of
 from audioarr.core.ebooks.releases import grab_release, stored_releases
 from audioarr.core.ebooks.requests import (
     OPEN_STATUSES,
@@ -38,19 +42,22 @@ from audioarr.core.ebooks.requests import (
     WantedEbook,
     approve_request,
     cancel_request,
-    create_request,
     from_edition,
     reject_request,
+    request_or_join,
     retry_request,
+    withdraw,
 )
+from audioarr.core.library.links import cover_link, item_url, web_base
 from audioarr.core.permissions import Permission
-from audioarr.core.settings import AppSettings
+from audioarr.core.settings import AppSettings, SettingsStore
 from audioarr.core.types import Language
 from audioarr.core.users import LimitReachedError, check_limits, find_user, limits_for
 from audioarr.db.base import utcnow
-from audioarr.db.models import Download, EbookRequest, EbookStatus, Release
+from audioarr.db.models import Download, EbookFollower, EbookRequest, EbookStatus, Release
 from audioarr.integrations.base import IntegrationError
 from audioarr.jobs.ebooks import queue_ebook_search
+from audioarr.jobs.kinds import queue_request_tags
 
 router = APIRouter()
 
@@ -61,6 +68,28 @@ NOT_ALLOWED_TO_REQUEST = "Du darfst nichts anfragen"
 class EbookConfig(BaseModel):
     enabled: bool
     """E-books can be requested."""
+    portrait_covers: bool
+    """Upright covers can be looked up (``POST /ebooks/covers``)."""
+
+
+class CoverQuery(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    authors: list[Annotated[str, Field(max_length=300)]] = Field(max_length=20)
+    series: str | None = Field(default=None, max_length=300)
+
+
+class CoversQuery(BaseModel):
+    language: Language
+    query: str | None = Field(default=None, max_length=200)
+    """The words that led to these books, which finds many covers with one call."""
+    books: list[CoverQuery] = Field(min_length=1, max_length=100)
+
+
+class CoversOut(BaseModel):
+    covers: list[str | None]
+    """One per book, in their order. ``null``: none known."""
+    pending: bool
+    """Ask again in a few seconds, more may be found."""
 
 
 class EbookOut(BaseModel):
@@ -72,6 +101,11 @@ class EbookOut(BaseModel):
     language: Language
     year: int | None
     cover_url: str | None
+    """The square cover of the audiobook."""
+    portrait_url: str | None
+    """The upright cover of the e-book, once one is known."""
+    library_url: str | None
+    """The book in Audiobookshelf, to read it there. Only when it shows the book."""
     asin: str | None
     status: EbookStatus
     status_message: str | None
@@ -83,8 +117,13 @@ class EbookOut(BaseModel):
     """Size of the download."""
     file_format: str | None
     requested_by: str | None
+    """Without ``view_requests`` only the own name."""
+    followers: list[str]
+    """Who asked for the same book after that. Empty without ``view_requests``."""
     created_at: datetime
     done_at: datetime | None
+    ready_at: datetime | None
+    """When the people who asked were told that they can read it."""
     actions: list[EbookAction]
 
 
@@ -120,9 +159,9 @@ def _sees_all(user: Principal) -> bool:
     return user.can(Permission.VIEW_REQUESTS) or user.can(Permission.MANAGE_REQUESTS)
 
 
-def _actions(request: EbookRequest, user: Principal) -> list[EbookAction]:
+def _actions(request: EbookRequest, user: Principal, followers: Sequence[str]) -> list[EbookAction]:
     manages = user.can(Permission.MANAGE_REQUESTS)
-    own = request.requested_by == user.name
+    own = request.requested_by == user.name or user.name in followers
     actions: list[EbookAction] = []
     if manages and request.status is EbookStatus.AWAITING_APPROVAL:
         actions += ["approve", "reject"]
@@ -137,17 +176,26 @@ def _actions(request: EbookRequest, user: Principal) -> list[EbookAction]:
     return actions
 
 
-async def _outs(session: AsyncSession, rows: list[EbookRequest], user: Principal) -> list[EbookOut]:
+async def _outs(
+    session: AsyncSession, rows: list[EbookRequest], user: Principal, settings: AppSettings
+) -> list[EbookOut]:
     ids = [row.download_id for row in rows if row.download_id is not None]
     downloads = {
         download.id: download
         for download in await session.scalars(select(Download).where(Download.id.in_(ids)))
     }
+    followers = await followers_of(session, [row.id for row in rows])
+    library = web_base(settings.audiobookshelf)
     sees_all = _sees_all(user)
     outs = []
     for row in rows:
         download = downloads.get(row.download_id) if row.download_id is not None else None
         loading = download is not None and row.status is EbookStatus.DOWNLOADING
+        others = followers.get(row.id, [])
+        shown = row.abs_item_id if row.status is EbookStatus.DONE else None
+        portrait = row.portrait_url
+        if portrait is None and library and shown:
+            portrait = cover_link(library, shown)  # taken from the file itself
         outs.append(
             EbookOut(
                 id=row.id,
@@ -158,6 +206,8 @@ async def _outs(session: AsyncSession, rows: list[EbookRequest], user: Principal
                 language=row.language,
                 year=row.year,
                 cover_url=row.cover_url,
+                portrait_url=portrait,
+                library_url=item_url(library, shown) if library and shown else None,
                 asin=row.asin,
                 status=row.status,
                 status_message=row.status_message
@@ -167,23 +217,29 @@ async def _outs(session: AsyncSession, rows: list[EbookRequest], user: Principal
                 eta_seconds=download.eta_seconds if download and loading else None,
                 size_bytes=download.size_bytes if download else None,
                 file_format=row.file_format,
-                requested_by=row.requested_by,
+                requested_by=row.requested_by
+                if sees_all or row.requested_by == user.name
+                else None,
+                followers=others if sees_all else [],
                 created_at=row.created_at,
                 done_at=row.done_at,
-                actions=_actions(row, user),
+                ready_at=row.ready_at,
+                actions=_actions(row, user, others),
             )
         )
     return outs
 
 
-async def _out(session: AsyncSession, row: EbookRequest, user: Principal) -> EbookOut:
-    return (await _outs(session, [row], user))[0]
+async def _out(
+    session: AsyncSession, row: EbookRequest, user: Principal, store: SettingsStore
+) -> EbookOut:
+    return (await _outs(session, [row], user, store.current))[0]
 
 
 async def _load(session: AsyncSession, request_id: int, user: Principal) -> EbookRequest:
     """The request; someone who does not see all of them only finds their own."""
     row = await session.get(EbookRequest, request_id)
-    if row is None or not (_sees_all(user) or row.requested_by == user.name):
+    if row is None or not (_sees_all(user) or user.name in await people_of(session, row)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Anfrage {request_id} gibt es nicht")
     return row
 
@@ -196,26 +252,48 @@ def _enabled(settings: AppSettings) -> None:
 @router.get("/config")
 @for_users
 async def config(store: SettingsStoreDep) -> EbookConfig:
-    return EbookConfig(enabled=store.current.ebooks.enabled)
+    ebooks = store.current.ebooks
+    return EbookConfig(
+        enabled=ebooks.enabled, portrait_covers=ebooks.enabled and ebooks.portrait_covers
+    )
+
+
+@router.post("/covers")
+@for_users
+async def covers(body: CoversQuery, store: SettingsStoreDep, found: EbookCoversDep) -> CoversOut:
+    """Upright covers of these books, for the page that shows them as e-books. Answers within a
+    few seconds, with those known by then."""
+    ebooks = store.current.ebooks
+    if not (ebooks.enabled and ebooks.portrait_covers):
+        return CoversOut(covers=[None] * len(body.books), pending=False)
+    answer = await found.find(
+        [cover_book(book.title, book.authors, body.language, book.series) for book in body.books],
+        query=" ".join((body.query or "").split()) or None,
+    )
+    return CoversOut(covers=answer.urls, pending=answer.pending)
 
 
 @router.get("/mine")
 @for_users
-async def own_requests(session: SessionDep, user: CurrentUserDep) -> list[EbookOut]:
-    """The own e-book requests, newest first."""
+async def own_requests(
+    session: SessionDep, store: SettingsStoreDep, user: CurrentUserDep
+) -> list[EbookOut]:
+    """The own e-book requests, newest first, with those someone else asked for before."""
+    followed = select(EbookFollower.request_id).where(EbookFollower.login == user.name)
     rows = await session.scalars(
         select(EbookRequest)
-        .where(EbookRequest.requested_by == user.name)
+        .where(or_(EbookRequest.requested_by == user.name, EbookRequest.id.in_(followed)))
         .order_by(EbookRequest.created_at.desc(), EbookRequest.id.desc())
         .limit(100)
     )
-    return await _outs(session, list(rows), user)
+    return await _outs(session, list(rows), user, store.current)
 
 
 @router.get("")
 @allow(Permission.MANAGE_REQUESTS, Permission.VIEW_REQUESTS)
 async def all_requests(
     session: SessionDep,
+    store: SettingsStoreDep,
     user: CurrentUserDep,
     status_filter: Annotated[list[EbookStatus] | None, Query(alias="status")] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
@@ -225,7 +303,7 @@ async def all_requests(
     if status_filter:
         query = query.where(EbookRequest.status.in_(status_filter))
     rows = await session.scalars(query.limit(limit).offset(offset))
-    return await _outs(session, list(rows), user)
+    return await _outs(session, list(rows), user, store.current)
 
 
 @router.post(
@@ -245,7 +323,9 @@ async def create(
     jobs: JobsDep,
     user: CurrentUserDep,
 ) -> EbookOut:
-    """Request an e-book and search it, at once or after approval."""
+    """Request an e-book and search it, at once or after approval. A book someone else asked
+    for, or that is there, becomes one of the own requests instead of being fetched twice; it
+    does not count towards the limits."""
     settings = store.current
     _enabled(settings)
     limits = None
@@ -270,10 +350,10 @@ async def create(
                 authors=[body.author or ""],
                 language=body.language or Language.DE,  # the model requires it
             )
-        request = await create_request(
-            session, wanted, requested_by=user.name, needs_approval=needs_approval
+        request, joined = await request_or_join(
+            session, wanted, login=user.name, needs_approval=needs_approval
         )
-        if limits is not None:
+        if limits is not None and not joined:
             await check_limits(session, user.name, limits, added=1, now=utcnow())
     except EbookExistsError as exc:
         raise HTTPException(
@@ -288,29 +368,54 @@ async def create(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     except IntegrationError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from None
-    if not needs_approval:
+    if request.status is EbookStatus.SEARCHING and request.searched_at is None:
         await queue_ebook_search(jobs, [request.id], session=session)
+    if joined and request.abs_item_id is not None:
+        # Theirs from now on: the account of someone who sees only their own books needs the tag.
+        await queue_request_tags(jobs, session=session)
     await session.commit()
-    return await _out(session, request, user)
+    return await _out(session, request, user, store)
 
 
 @router.delete("/{request_id}")
 @for_users
-async def cancel(request_id: int, session: SessionDep, user: CurrentUserDep) -> EbookOut:
-    """Withdraw a request. Whoever manages requests may also stop one that downloads; the
-    incomplete download is removed within a minute."""
+async def cancel(
+    request_id: int,
+    session: SessionDep,
+    store: SettingsStoreDep,
+    user: CurrentUserDep,
+    only_me: Annotated[bool, Query()] = False,
+) -> EbookOut | None:
+    """Take a request back. While others asked for the same book it is still fetched for them,
+    and the answer is ``null``. Whoever manages requests ends it for everyone, unless
+    ``only_me``, and may also stop one that downloads; the incomplete download is removed
+    within a minute."""
     request = await _load(session, request_id, user)
-    if "cancel" not in _actions(request, user):
+    people = await people_of(session, request)
+    if "cancel" not in _actions(request, user, people):
         raise HTTPException(status.HTTP_409_CONFLICT, "Das geht jetzt nicht mehr")
-    await cancel_request(session, request, by=user.name)
+    try:
+        if user.can(Permission.MANAGE_REQUESTS) and not (only_me and len(people) > 1):
+            await cancel_request(session, request, by=user.name)
+        elif user.name not in people:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Das ist nicht deine Anfrage")
+        elif not await withdraw(session, request, user.name):
+            await session.commit()
+            return None
+    except EbookError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
     await session.commit()
-    return await _out(session, request, user)
+    return await _out(session, request, user, store)
 
 
 @router.post("/{request_id}/approve")
 @allow(Permission.MANAGE_REQUESTS)
 async def approve(
-    request_id: int, session: SessionDep, jobs: JobsDep, user: CurrentUserDep
+    request_id: int,
+    session: SessionDep,
+    store: SettingsStoreDep,
+    jobs: JobsDep,
+    user: CurrentUserDep,
 ) -> EbookOut:
     request = await _load(session, request_id, user)
     try:
@@ -319,13 +424,17 @@ async def approve(
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
     await queue_ebook_search(jobs, [request.id], session=session)
     await session.commit()
-    return await _out(session, request, user)
+    return await _out(session, request, user, store)
 
 
 @router.post("/{request_id}/reject")
 @allow(Permission.MANAGE_REQUESTS)
 async def reject(
-    request_id: int, body: EbookRejection, session: SessionDep, user: CurrentUserDep
+    request_id: int,
+    body: EbookRejection,
+    session: SessionDep,
+    store: SettingsStoreDep,
+    user: CurrentUserDep,
 ) -> EbookOut:
     request = await _load(session, request_id, user)
     try:
@@ -333,7 +442,7 @@ async def reject(
     except EbookError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
     await session.commit()
-    return await _out(session, request, user)
+    return await _out(session, request, user, store)
 
 
 @router.post("/{request_id}/retry")
@@ -354,7 +463,7 @@ async def retry(
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
     await queue_ebook_search(jobs, [request.id], session=session)
     await session.commit()
-    return await _out(session, request, user)
+    return await _out(session, request, user, store)
 
 
 @router.get("/{request_id}/releases")
@@ -409,4 +518,4 @@ async def grab(
     except IntegrationError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from None
     await session.commit()
-    return await _out(session, request, user)
+    return await _out(session, request, user, store)

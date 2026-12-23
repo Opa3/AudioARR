@@ -250,10 +250,17 @@ class _WireLibraries(_Wire):
     libraries: list[_WireLibrary]
 
 
+class _WireListMedia(_Wire):
+    ebook_format: str | None = Field(default=None, alias="ebookFormat")
+    """Set when the item has an e-book the reader of Audiobookshelf opens."""
+
+
 class _WireListEntry(_Wire):
     id: str
     media_type: str = Field(default=_BOOK_MEDIA_TYPE, alias="mediaType")
     rel_path: str | None = Field(default=None, alias="relPath")
+    is_missing: bool = Field(default=False, alias="isMissing")
+    media: _WireListMedia = Field(default_factory=_WireListMedia)
 
 
 class _WireItemsPage(_Wire):
@@ -670,6 +677,13 @@ class AudiobookshelfTarget:
             if entry.rel_path is not None and normalize_rel_path(entry.rel_path) == wanted:
                 return await self.get_item(entry.id)
         return None
+
+    async def list_ebooks(self, library_id: str) -> dict[str, str]:
+        return {
+            normalize_rel_path(entry.rel_path): entry.id
+            for entry in await self._list_entries(library_id)
+            if entry.rel_path and entry.media.ebook_format and not entry.is_missing
+        }
 
     async def scan(self, library_id: str, *, force: bool = False) -> None:
         await request(

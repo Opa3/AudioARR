@@ -141,6 +141,11 @@ async def test_an_agent_lists_the_tools_and_requests_a_book(
             "request_audiobook",
             "list_requests",
             "get_request",
+            "get_status",
+            "queue",
+            "whats_new",
+            "whats_coming",
+            "service_status",
             "answer_language_question",
             "answer_question",
             "cancel_request",
@@ -203,7 +208,7 @@ async def test_the_tools_for_decisions_are_there_only_while_the_agent_may_decide
 
     assert refused.is_error is True
     assert "switched off" in refused.content[0].text  # type: ignore[union-attr]
-    assert [tool.name for tool in listed.tools][7:] == [
+    assert [tool.name for tool in listed.tools][12:] == [
         "list_decisions",
         "get_decision",
         "find_releases",
@@ -213,7 +218,36 @@ async def test_the_tools_for_decisions_are_there_only_while_the_agent_may_decide
         "import_folder",
         "decide_request",
         "search_again",
+        "pause_downloads",
+        "resume_downloads",
     ]
     assert found.is_error is not True
     assert found.structured_content is not None
     assert found.structured_content == {"message": "Nothing waits for a decision."}
+
+
+async def test_the_tools_ask_for_the_person_while_people_are_told_apart(
+    app: FastAPI, agent: httpx2.AsyncClient
+) -> None:
+    await app.state.settings_store.update("hermes", {"people": True})
+    async with _client(agent, "auto") as client:
+        listed = await client.list_tools()
+        nobody = await client.call_tool("list_requests", {})
+        stranger = await client.call_tool("list_requests", {"person": "@sam:example.org"})
+
+    assert all(tool.input_schema["required"][0] == "person" for tool in listed.tools)
+    assert nobody.is_error is True
+    assert "wer schreibt" in nobody.content[0].text  # type: ignore[union-attr]
+    assert stranger.is_error is True
+    assert "keiner Person zugeordnet" in stranger.content[0].text  # type: ignore[union-attr]
+
+
+async def test_the_state_of_the_services_comes_from_the_health_checks(
+    agent: httpx2.AsyncClient,
+) -> None:
+    async with _client(agent, "auto") as client:
+        found = await client.call_tool("service_status", {})
+
+    assert found.is_error is not True
+    assert found.structured_content is not None
+    assert found.structured_content["text"] == "In AudioARR ist noch kein Dienst verbunden."

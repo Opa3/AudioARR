@@ -807,6 +807,22 @@ async def test_resume_starts_a_stopped_download(fake: FakeQBittorrent, legacy: b
     assert torrent["state"] == "uploading"
 
 
+@pytest.mark.parametrize("legacy", [False, True])
+async def test_pause_stops_only_the_own_download(fake: FakeQBittorrent, legacy: bool) -> None:
+    fake.legacy = legacy
+    async with QBittorrentClient(
+        QBITTORRENT_URL, username=fake.username, password=fake.password, transport=fake.transport
+    ) as qbittorrent_client:
+        await qbittorrent_client.pause(DOWNLOADING, category=CATEGORY)
+        await qbittorrent_client.pause(FOREIGN, category=CATEGORY)
+        paused = await qbittorrent_client.get(DOWNLOADING, category=CATEGORY)
+
+    stopped = fake.calls_to("/api/v2/torrents/pause" if legacy else "/api/v2/torrents/stop")
+    assert [call.form for call in stopped] == [{"hashes": DOWNLOADING}]
+    assert paused is not None
+    assert paused.state is DownloadState.PAUSED
+
+
 async def test_find_answers_for_own_downloads_in_any_category(client: QBittorrentClient) -> None:
     found = await client.find([DOWNLOADING, FOREIGN, "6" * 40, "all"])
 

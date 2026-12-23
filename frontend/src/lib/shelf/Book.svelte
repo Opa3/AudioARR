@@ -9,12 +9,14 @@
 	/**
 	 * A book of the shelf (docs/portal.md): spine and cover are two sides of one body, and the
 	 * book turns to show either. Both come from the real cover: the front is the picture itself,
-	 * the spine has its colour and a small copy of it.
+	 * the spine has its colour and a small copy of it. An e-book has an upright cover; until one
+	 * is known, or without one, it wears the square cover of the audiobook on a jacket.
 	 */
 	let {
 		book,
 		media,
 		measures,
+		portrait = null,
 		facing,
 		selected,
 		onselect
@@ -22,6 +24,8 @@
 		book: CatalogHit;
 		media: Media;
 		measures: Measures;
+		/** The upright cover of an e-book, once its picture is there. */
+		portrait?: string | null;
 		/** The cover faces out, not the spine. */
 		facing: boolean;
 		selected: boolean;
@@ -41,17 +45,22 @@
 	let failed = $state(false);
 	$effect(() => {
 		const url = book.cover_url;
+		const upright = portrait;
 		let current = true;
 		failed = false;
-		void coverPixels(url).then((pixels) => {
+		void (async () => {
+			// A picture whose pixels may not be read: the other cover has much the same colours.
+			const pixels = (upright && (await coverPixels(upright))) || (await coverPixels(url));
 			if (current) paint = pixels && paintOf(pixels);
-		});
+		})();
 		return () => {
 			current = false;
 		};
 	});
 
-	const cover = $derived(failed ? null : book.cover_url);
+	const cover = $derived(portrait ?? (failed ? null : book.cover_url));
+	/** The square cover on an e-book. */
+	const jacket = $derived(media === 'ebook' && portrait === null);
 	const ground = $derived(
 		paint
 			? cssColor(paint.ground)
@@ -106,10 +115,10 @@
 		</span>
 		<span class="cover flex flex-col rounded-l-[0.125rem] rounded-r-[0.3125rem]">
 			{#if cover}
-				<!-- The catalog's covers are square: an e-book wears its cover on a jacket that says what
-					 it is, so nothing of the picture is cut off. -->
-				{@render art(media === 'ebook' ? 'aspect-square' : 'h-full')}
-				{#if media === 'ebook'}
+				<!-- The catalog's covers are square: on a jacket that says what it is, nothing of the
+					 picture is cut off. -->
+				{@render art(jacket ? 'aspect-square' : 'h-full')}
+				{#if jacket}
 					<span
 						class="grid min-h-0 flex-1 place-items-center text-[0.6875rem] font-bold tracking-[0.18em] uppercase"
 						>{t('shelf.kind.ebook')}</span

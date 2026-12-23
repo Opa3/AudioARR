@@ -156,6 +156,11 @@ def test_every_tool_has_a_schema_an_agent_can_read() -> None:
         "request_audiobook",
         "list_requests",
         "get_request",
+        "get_status",
+        "queue",
+        "whats_new",
+        "whats_coming",
+        "service_status",
         "answer_language_question",
         "answer_question",
         "cancel_request",
@@ -168,8 +173,10 @@ def test_every_tool_has_a_schema_an_agent_can_read() -> None:
         "import_folder",
         "decide_request",
         "search_again",
+        "pause_downloads",
+        "resume_downloads",
     ]
-    assert [spec.name for spec in TOOLS if spec.admin] == [spec.name for spec in TOOLS[7:]]
+    assert [spec.name for spec in TOOLS if spec.admin] == [spec.name for spec in TOOLS[12:]]
     for spec in TOOLS:
         schema = spec.input_schema
         assert schema["type"] == "object"

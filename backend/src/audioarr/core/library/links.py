@@ -38,6 +38,18 @@ def item_url(base: str, abs_item_id: str) -> str:
     return f"{base}/item/{quote(abs_item_id, safe='')}"
 
 
+def cover_link(base: str, abs_item_id: str) -> str:
+    """The cover of an item. Audiobookshelf hands covers out without a login."""
+    return f"{base}/api/items/{quote(abs_item_id, safe='')}/cover"
+
+
+def ebook_link(settings: AudiobookshelfSettings, abs_item_id: str | None) -> str | None:
+    """Link to the page of an e-book, from which its reader opens. Audiobookshelf has no
+    address for the reader itself."""
+    base = web_base(settings)
+    return item_url(base, abs_item_id) if base and abs_item_id else None
+
+
 def series_url(base: str, abs_library_id: str, abs_series_id: str) -> str:
     library = quote(abs_library_id, safe="")
     return f"{base}/library/{library}/series/{quote(abs_series_id, safe='')}"

@@ -239,8 +239,8 @@
 			label={labelOf(field.name)}
 			help={field.help ? t(field.help) : undefined}
 			bind:value={form.text[field.name]}
-			request={currentChanges}
-			ready={libraryReady}
+			request={field.savedConnection ? () => ({}) : currentChanges}
+			ready={field.savedConnection || libraryReady}
 			refresh={choicesRefresh}
 			{error}
 		/>

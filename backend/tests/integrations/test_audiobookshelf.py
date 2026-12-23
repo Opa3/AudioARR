@@ -397,6 +397,23 @@ async def test_find_item_by_rel_path_ignores_how_umlauts_are_stored(
     assert item.id == "li-moers"
 
 
+async def test_list_ebooks_names_what_can_be_read(server: FakeAudiobookshelf) -> None:
+    """Checked against 2.38.0 and 3.0.1: the light listing carries ``media.ebookFormat``."""
+    server.pages = copy.deepcopy(server.pages)
+    moers = next(e for e in server.pages[1]["results"] if e["id"] == "li-moers")
+    moers["media"] = {**moers.get("media", {}), "ebookFormat": "epub"}
+    moers["relPath"] = unicodedata.normalize("NFD", moers["relPath"])
+    gone = next(e for e in server.pages[0]["results"] if e["id"] == "li-percy-1")
+    gone["media"] = {**gone.get("media", {}), "ebookFormat": "pdf"}
+    gone["isMissing"] = True
+
+    async with target(server) as abs_target:
+        ebooks = await abs_target.list_ebooks("lib-books")
+
+    assert ebooks == {"Walter Moers/Die Stadt der Träumenden Bücher": "li-moers"}
+    assert server.calls("POST", "/api/items/batch/get") == []
+
+
 # --- scan --------------------------------------------------------------------------------
 
 

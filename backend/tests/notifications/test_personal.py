@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from audioarr.connections import Adapters
 from audioarr.core.catalog import add_edition
 from audioarr.core.crypto import SecretCipher
+from audioarr.core.ebooks.people import ebook_event, follow
+from audioarr.core.ebooks.requests import WantedEbook, create_request
 from audioarr.core.history import record
 from audioarr.core.notifications.personal import (
     PersonalEvent,
@@ -23,9 +25,11 @@ from audioarr.core.notifications.personal import (
 )
 from audioarr.core.notifications.push import ensure_vapid_keys, vapid_subject
 from audioarr.core.settings import AppSettings, SettingsStore
+from audioarr.core.types import Language
 from audioarr.core.wishes import approve_wish, wish_book
 from audioarr.db.models import (
     Book,
+    EbookRequest,
     Edition,
     HistoryEvent,
     NotificationDelivery,
@@ -620,6 +624,123 @@ async def test_what_follows_from_a_question_sends_nothing_more(
 
     assert fakes.push.sent == []
     assert fakes.mail.mails == []
+
+
+async def _ebook(
+    session_factory: Sessions, *, requested_by: str = "alex", abs_item_id: str | None = None
+) -> int:
+    async with session_factory() as session:
+        request = await create_request(
+            session,
+            WantedEbook(title="Dune", authors=["Frank Herbert"], language=Language.DE),
+            requested_by=requested_by,
+            needs_approval=True,
+        )
+        request.abs_item_id = abs_item_id
+        await session.commit()
+        return request.id
+
+
+async def _ebook_event(
+    session_factory: Sessions,
+    request_id: int,
+    event_type: str,
+    *,
+    by: str | None = None,
+    **data: object,
+) -> int:
+    async with session_factory() as session:
+        request = await session.get_one(EbookRequest, request_id)
+        event = await ebook_event(session, event_type, "x", request, by=by, data=data)
+        await session.commit()
+        return event.id
+
+
+async def test_everyone_who_asked_for_an_ebook_hears_that_it_is_there(
+    runner: NotificationRunner, store: SettingsStore, session_factory: Sessions, fakes: Fakes
+) -> None:
+    await store.update(
+        "audiobookshelf",
+        {"url": "http://abs.lan", "token": "t", "public_url": "https://books.example.org"},
+    )
+    await _user(session_factory, "alex", email="alex@example.org")
+    await _user(session_factory, "sam", events={PersonalEvent.AVAILABLE}, language="en")
+    await _user(session_factory, "kim", events={PersonalEvent.REJECTED})
+    request_id = await _ebook(session_factory, abs_item_id="li-1")
+    async with session_factory() as session:
+        request = await session.get_one(EbookRequest, request_id)
+        assert await follow(session, request, "sam")
+        assert await follow(session, request, "kim")
+        await session.commit()
+
+    await _send(runner, await _ebook_event(session_factory, request_id, "ebook.available"))
+
+    pushes = {push.endpoint.rsplit("/", 1)[1]: push.message for push in fakes.push.sent}
+    assert set(pushes) == {"alex-0", "sam-0"}
+    assert pushes["alex-0"].title == "E-Book „Dune“ ist da"
+    assert pushes["alex-0"].body == (
+        "Das E-Book „Dune“ ist jetzt in Audiobookshelf und kann dort gelesen werden."
+    )
+    assert pushes["alex-0"].url == "https://audioarr.example.org/app/mine"
+    assert pushes["alex-0"].tag == f"audioarr-ebook-{request_id}"
+    assert pushes["sam-0"].title == "E-book “Dune” is available"
+    [(to, subject, body)] = fakes.mail.mails
+    assert to == ["alex@example.org"]
+    assert subject == "AudioARR: E-Book „Dune“ ist da"
+    link = "https://books.example.org/audiobookshelf/item/li-1"
+    assert f"In Audiobookshelf öffnen: {link}" in body
+
+
+async def test_an_ebook_without_an_entry_in_audiobookshelf_promises_no_link(
+    runner: NotificationRunner, session_factory: Sessions, fakes: Fakes
+) -> None:
+    await _user(session_factory, "alex", email="alex@example.org")
+    request_id = await _ebook(session_factory)
+
+    await _send(runner, await _ebook_event(session_factory, request_id, "ebook.available"))
+
+    assert fakes.push.sent[0].message.body == "Das E-Book „Dune“ ist jetzt da."
+    assert "Audiobookshelf" not in fakes.mail.mails[0][2]
+
+
+async def test_the_decision_about_an_ebook_reaches_the_person(
+    runner: NotificationRunner, session_factory: Sessions, fakes: Fakes
+) -> None:
+    await _user(session_factory, "alex", email="alex@example.org")
+    request_id = await _ebook(session_factory)
+
+    for event_type, data in (
+        ("ebook.approved", {}),
+        ("ebook.grabbed", {"release_id": 1}),
+        ("ebook.rejected", {"reason": "Gibt es schon als Hörbuch"}),
+    ):
+        event_id = await _ebook_event(session_factory, request_id, event_type, by="chef", **data)
+        await _send(runner, event_id)
+
+    # "Wird geladen" is off until someone chooses it.
+    assert [push.message.title for push in fakes.push.sent] == [
+        "E-Book freigegeben: „Dune“",
+        "E-Book abgelehnt: „Dune“",
+    ]
+    assert "Grund: Gibt es schon als Hörbuch" in fakes.mail.mails[1][2]
+
+
+async def test_nobody_gets_a_message_about_what_they_did_or_as_silent_admin(
+    runner: NotificationRunner, session_factory: Sessions, fakes: Fakes
+) -> None:
+    await _user(session_factory, "alex")
+    await _user(session_factory, "chef", role="admin")
+    request_id = await _ebook(session_factory)
+    async with session_factory() as session:
+        await follow(session, await session.get_one(EbookRequest, request_id), "chef")
+        await session.commit()
+
+    event_id = await _ebook_event(session_factory, request_id, "ebook.approved", by="alex")
+    await _send(runner, event_id)
+    assert fakes.push.sent == []
+
+    await _send(runner, await _ebook_event(session_factory, request_id, "ebook.available"))
+    assert [push.endpoint.rsplit("/", 1)[1] for push in fakes.push.sent] == ["alex-0"]
 
 
 # --- Web Push for the admins (section ``admin_push``) -------------------------------------------

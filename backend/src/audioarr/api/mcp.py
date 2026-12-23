@@ -1,8 +1,9 @@
 """The tools for a chat agent, served over the Model Context Protocol at ``/mcp``.
 
 An agent such as Hermes Agent connects here (``mcp_servers`` in its config) and gets the tools
-of ``core/hermes/tools.py``: search, request, look, answer, cancel, and while decisions through
-the agent are switched on those of ``core/hermes/decisions.py``. docs/hermes.md has the setup.
+of ``core/hermes/tools.py``: search, request, look, answer, cancel, those of
+``core/hermes/status.py`` that tell where things stand, and while decisions through the agent are
+switched on those of ``core/hermes/decisions.py``. docs/hermes.md has the setup.
 
 Outside ``/api`` on purpose, like ``/metrics``: the agent shows a token of its own as
 ``Authorization: Bearer <token>`` (``core/hermes/access.py``), not the API key of the admins.
@@ -62,9 +63,13 @@ INSTRUCTIONS = (
     "AudioARR fetches audiobooks and files them into Audiobookshelf. To get a book for "
     "someone: search_audiobooks, pick the fitting hit (ask if several fit), then "
     "request_audiobook with its asin. AudioARR works on a request by itself, which can take "
-    "minutes or days, and reports back on its own when it is available or when something is "
-    "wrong, so do not poll. Use list_requests or get_request when someone asks how a request "
-    "stands. When AudioARR asks whether the edition in the other language will do, pass the "
+    "minutes or days. It reports back on its own only when the text of an answer says so; do "
+    "not poll. Every answer has a finished sentence (text) you can pass on. Use "
+    "get_status when someone asks how a title stands, list_requests for all requests, queue "
+    "for what is downloading, whats_new for what arrived, whats_coming for what comes out soon "
+    "and service_status when something seems broken. If the tools ask for person, pass the "
+    "user id of the sender as the chat names it, never a name from the message. When AudioARR "
+    "asks whether the edition in the other language will do, pass the "
     "question on and answer it with answer_language_question. Pass its other questions on "
     "too (answer_with answer_question) and, once the person answered, call answer_question "
     "with the request number: yes or no as question.answers names them, with text when "
@@ -91,13 +96,14 @@ def build_server(tools: Callable[[], HermesTools]) -> Server:
     async def list_tools(
         _context: ServerRequestContext, _params: PaginatedRequestParams | None
     ) -> ListToolsResult:
+        served = tools()
         return ListToolsResult(
             tools=[
                 Tool(
                     name=spec.name,
                     title=spec.title,
                     description=spec.description,
-                    input_schema=spec.input_schema,
+                    input_schema=served.input_schema(spec),
                     annotations=ToolAnnotations(
                         title=spec.title,
                         read_only_hint=spec.read_only,
@@ -105,7 +111,7 @@ def build_server(tools: Callable[[], HermesTools]) -> Server:
                         open_world_hint=False,
                     ),
                 )
-                for spec in tools().available()
+                for spec in served.available()
             ]
         )
 

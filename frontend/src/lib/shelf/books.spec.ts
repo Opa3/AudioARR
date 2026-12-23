@@ -14,7 +14,8 @@ import {
 	spineOf,
 	surname,
 	wishStep,
-	wordsOf
+	wordsOf,
+	type Media
 } from './books.ts';
 
 const ebook = (changes: Partial<Ebook>): Ebook => ({
@@ -26,6 +27,8 @@ const ebook = (changes: Partial<Ebook>): Ebook => ({
 	language: 'de',
 	year: null,
 	cover_url: null,
+	portrait_url: null,
+	library_url: null,
 	asin: 'B000000001',
 	status: 'searching',
 	status_message: null,
@@ -34,8 +37,10 @@ const ebook = (changes: Partial<Ebook>): Ebook => ({
 	size_bytes: null,
 	file_format: null,
 	requested_by: 'alex',
+	followers: [],
 	created_at: '2026-01-01T00:00:00Z',
 	done_at: null,
+	ready_at: null,
 	actions: [],
 	...changes
 });
@@ -90,8 +95,8 @@ describe('wordsOf', () => {
 
 describe('shelves', () => {
 	/** What the books of a shelf take when all of them are as thick as can be. */
-	function taken(books: number, fronts: number, width: number): number {
-		const { front, spine } = measuresFor(width);
+	function taken(books: number, fronts: number, width: number, media: Media): number {
+		const { front, spine } = measuresFor(width, media);
 		return fronts * front + (books - fronts) * spine[1] + (books - 1) * GAP;
 	}
 
@@ -106,15 +111,23 @@ describe('shelves', () => {
 		expect(full(2036)).toEqual([24, 4]);
 	});
 
-	it('never puts more on a shelf than fits, whatever its width', () => {
+	it('gives an e-book an upright cover as tall as the shelf allows', () => {
+		for (const width of [346, 948]) {
+			const { front, edge, height } = measuresFor(width, 'ebook');
+			expect(height[1] / (front - edge)).toBeCloseTo(1.5, 1);
+			expect(front).toBeLessThan(measuresFor(width).front);
+		}
+	});
+
+	it.each(['audio', 'ebook'] as const)('never puts more on a shelf than fits: %s', (media) => {
 		for (let width = 260; width <= 2100; width += 7) {
-			const measures = measuresFor(width);
+			const measures = measuresFor(width, media);
 			const books = perShelf(width, measures);
 			for (let count = 1; count <= books; count++) {
 				const fronts = frontsOf(count, width, measures);
 				expect(fronts).toBeGreaterThanOrEqual(1);
 				expect(fronts).toBeLessThanOrEqual(count);
-				expect(taken(count, fronts, width)).toBeLessThanOrEqual(width);
+				expect(taken(count, fronts, width, media)).toBeLessThanOrEqual(width);
 			}
 		}
 	});

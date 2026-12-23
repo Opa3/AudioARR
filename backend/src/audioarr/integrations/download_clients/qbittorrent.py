@@ -394,18 +394,24 @@ class QBittorrentClient:
             },
         )
 
+    async def pause(self, client_id: str, *, category: str) -> None:
+        await self._switch(client_id, category, "stop", "pause")
+
     async def resume(self, client_id: str, *, category: str) -> None:
+        await self._switch(client_id, category, "start", "resume")
+
+    async def _switch(self, client_id: str, category: str, call: str, before_5: str) -> None:
         if await self.get(client_id, category=category) is None:
-            logger.info("Not starting a download that is not in category %r", category)
+            logger.info("Not switching a download that is not in category %r", category)
             return
         data = {"hashes": client_id.lower()}
         try:
-            await self._api("POST", "torrents/start", data=data)
+            await self._api("POST", f"torrents/{call}", data=data)
         except IntegrationResponseError as exc:
             if exc.status_code != 404:
                 raise
-            # Before qBittorrent 5.0 the endpoint was called "resume".
-            await self._api("POST", "torrents/resume", data=data)
+            # Before qBittorrent 5.0 the endpoints were called "pause" and "resume".
+            await self._api("POST", f"torrents/{before_5}", data=data)
 
     async def connection_status(self) -> ConnectionStatus:
         """``connection_status`` of ``transfer/info``: what the status bar of qBittorrent shows."""

@@ -247,6 +247,10 @@ export interface EbookSettings {
 	enabled: boolean;
 	/** Where finished e-books go; not the audiobook library. */
 	folder: string;
+	/** The library in Audiobookshelf that shows this folder. Empty: no link and no scan. */
+	abs_library_id: string;
+	/** Look for the upright covers of e-books in Apple's book store. */
+	portrait_covers: boolean;
 }
 
 /** What every channel of the admins has. */
@@ -340,6 +344,12 @@ export interface HermesSettings {
 	webhook_enabled: boolean;
 	webhook_url: string;
 	webhook_secret_set: boolean;
+	/** The agent may answer what waits for an admin. */
+	admin_tools: boolean;
+	/** The agent says who wrote, and AudioARR acts for that person (page "Nutzer"). */
+	people: boolean;
+	/** Report about every request, not only those the agent follows. */
+	all_requests: boolean;
 }
 
 /** Films and series based on a book, from Wikidata (docs/verfilmungen.md). */

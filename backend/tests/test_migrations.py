@@ -154,6 +154,26 @@ def test_0038_never_hands_out_a_history_id_twice(tmp_path: Path) -> None:
     assert ids == [1, 2, 4]
 
 
+def test_0044_counts_finished_ebooks_as_told(tmp_path: Path) -> None:
+    database = tmp_path / "audioarr.db"
+    command.upgrade(alembic_config(database), "0043")
+    insert = (
+        "INSERT INTO ebook_requests (id, title, authors, language, status, done_at, created_at,"
+        " updated_at) VALUES (?, 'x', '[]', 'de', ?, ?, '2026-12-01 00:00:00',"
+        " '2026-12-01 00:00:00')"
+    )
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute(insert, (1, "done", "2026-12-02 08:00:00"))
+        connection.execute(insert, (2, "searching", None))
+        connection.commit()
+
+    command.upgrade(alembic_config(database), "0044")
+
+    with closing(sqlite3.connect(database)) as connection:
+        rows = connection.execute("SELECT id, ready_at FROM ebook_requests ORDER BY id").fetchall()
+    assert rows == [(1, "2026-12-02 08:00:00"), (2, None)]
+
+
 def _setting(connection: sqlite3.Connection, key: str, value: str) -> None:
     connection.execute(
         "INSERT INTO settings (key, value, is_secret, updated_at)"
@@ -166,9 +186,9 @@ def _settings(connection: sqlite3.Connection) -> dict[str, str]:
     return dict(connection.execute("SELECT key, value FROM settings").fetchall())
 
 
-def test_0043_carries_the_choice_of_messages_over_to_every_channel(tmp_path: Path) -> None:
+def test_0045_carries_the_choice_of_messages_over_to_every_channel(tmp_path: Path) -> None:
     database = tmp_path / "audioarr.db"
-    command.upgrade(alembic_config(database), "0042")
+    command.upgrade(alembic_config(database), "0044")
     with closing(sqlite3.connect(database)) as connection:
         _setting(connection, "notifications.on_attention", "false")
         _setting(connection, "notifications.on_activity", "true")
@@ -187,9 +207,9 @@ def test_0043_carries_the_choice_of_messages_over_to_every_channel(tmp_path: Pat
     }
 
 
-def test_0043_leaves_an_untouched_choice_to_the_defaults(tmp_path: Path) -> None:
+def test_0045_leaves_an_untouched_choice_to_the_defaults(tmp_path: Path) -> None:
     database = tmp_path / "audioarr.db"
-    command.upgrade(alembic_config(database), "0042")
+    command.upgrade(alembic_config(database), "0044")
     with closing(sqlite3.connect(database)) as connection:
         _setting(connection, "notifications.on_available", "true")
         _setting(connection, "notifications.on_activity", "false")

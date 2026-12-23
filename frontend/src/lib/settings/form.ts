@@ -48,6 +48,8 @@ export interface FieldDef {
 	 * while the list field `alsoIn` holds it (the key of a fallback AI provider).
 	 */
 	when?: { field: string; equals: string | boolean; alsoIn?: string };
+	/** Library fields outside Audiobookshelf's own section: they ask over its saved connection. */
+	savedConnection?: boolean;
 	/** Model fields: the AI provider whose models they list. */
 	provider?: string;
 	/** `providers` fields: how many entries at most. `heading`: no value, only `label`. */

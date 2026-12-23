@@ -367,6 +367,33 @@ async def test_remove_leaves_foreign_and_missing_jobs_alone(
     assert len(fake.queue) == 1
 
 
+# --- pause and resume ----------------------------------------------------------------------
+
+
+async def test_a_job_is_paused_and_goes_on(client: SabnzbdClient, fake: FakeSabnzbd) -> None:
+    fake.queue.append(queue_slot(QUEUED, "Book One"))
+
+    await client.pause(QUEUED, category=CATEGORY)
+    paused = await client.get(QUEUED, category=CATEGORY)
+    await client.resume(QUEUED, category=CATEGORY)
+
+    assert paused is not None
+    assert paused.state is DownloadState.PAUSED
+    assert fake.switched == [("pause", QUEUED), ("resume", QUEUED)]
+
+
+async def test_only_own_jobs_of_the_queue_are_paused(
+    client: SabnzbdClient, fake: FakeSabnzbd
+) -> None:
+    fake.queue.append(queue_slot(FOREIGN, "Some Show", cat="tv"))
+    fake.history.append(history_slot(DONE, "Book Two"))
+
+    await client.pause(FOREIGN, category=CATEGORY)
+    await client.pause(DONE, category=CATEGORY)
+
+    assert fake.switched == []
+
+
 # --- news servers --------------------------------------------------------------------------
 
 

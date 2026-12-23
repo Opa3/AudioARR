@@ -17,6 +17,10 @@ class Args(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class NoArgs(Args):
+    pass
+
+
 @dataclass(frozen=True, slots=True)
 class ToolSpec:
     name: str
