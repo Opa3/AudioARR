@@ -14,9 +14,10 @@ from audioarr.logging import register_secret
 
 DISCORD_LIMIT = 2000
 """Characters Discord accepts in ``content``."""
-_NO_MASKED_LINKS = str.maketrans({"[": "\\[", "]": "\\]"})
+_NO_MASKED_LINKS = str.maketrans({"\\": "\\\\", "[": "\\[", "]": "\\]"})
 """Titles and notes are other people's text: without this ``[words](address)`` in one would show
-as a link that hides where it goes."""
+as a link that hides where it goes. A backslash of the writer is escaped too, or it would undo
+the one set in front of the bracket."""
 
 
 class WebhookNotifier:
