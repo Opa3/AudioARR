@@ -1242,6 +1242,12 @@ class EbookSettings(SettingsSection):
     folder: TrimmedStr = ""
     """Folder the e-books are filed into, as AudioARR sees it. A folder of its own: not the
     audiobook library and not inside it. Audiobookshelf can show it as a second library."""
+    abs_library_id: TrimmedStr = ""
+    """The Audiobookshelf library that shows ``folder``. With it, AudioARR has the library read
+    after each e-book and links to the book there. Empty: no link."""
+    portrait_covers: bool = True
+    """Look up the upright cover of an e-book at Apple Books (``core/ebooks/covers.py``). The
+    catalog only has the square cover of the audiobook."""
 
 
 class UpdatesSettings(SettingsSection):

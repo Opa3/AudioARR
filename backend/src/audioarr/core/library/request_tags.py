@@ -22,6 +22,10 @@ Who counts as having requested an item, once its wish is fulfilled:
   series request skipped, a book of their watchlist or list, a book they listened to. Without
   that setting the rows wait. Tags written for them while it was on stay, like every tag.
 
+A finished e-book request counts the same way for its entry in the library of the e-books
+(``ebook_requests.abs_item_id``): for the person who asked and everyone who asked after them
+(``core/ebooks/people.py``).
+
 Only logins of people in ``users`` count: wishes made with the API key or by AudioARR itself
 tag nothing. Upgrade wishes tag nothing either, the wish of the book already does: a wish
 counts as an upgrade while it replaces an item and also afterwards, by the ``upgrade_of`` its
@@ -39,8 +43,11 @@ from collections.abc import Callable, Collection, Iterable, Sequence
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from audioarr.core.ebooks.people import readers
 from audioarr.db.models import (
     BookUnlock,
+    EbookRequest,
+    EbookStatus,
     HistoryEvent,
     ImportJob,
     LibraryItem,
@@ -186,7 +193,8 @@ async def requesters_by_item(
     """Logins of the people who requested each item, by its identifier in Audiobookshelf, as
     the module docstring says.
 
-    ``book_ids`` limits the answer to the items of these books; ``None`` looks at all items.
+    ``book_ids`` limits the answer to the items of these books; ``None`` looks at all items,
+    e-books included.
     Items whose folder is missing or that Audiobookshelf does not show (no identifier) are left
     out. ``lock``: as while each person sees only their own books (``MayRequest``).
     """
@@ -194,6 +202,18 @@ async def requesters_by_item(
     for abs_item_id, _, names in await _requesters(session, book_ids, lock=lock):
         if abs_item_id:
             by_item[abs_item_id] |= names
+    if book_ids is None:
+        ebooks = list(
+            await session.scalars(
+                select(EbookRequest).where(
+                    EbookRequest.status == EbookStatus.DONE, EbookRequest.abs_item_id.is_not(None)
+                )
+            )
+        )
+        people = await readers(session, ebooks)
+        for ebook in ebooks:
+            if ebook.abs_item_id and ebook.id in people:
+                by_item[ebook.abs_item_id] |= people[ebook.id]
     return dict(by_item)
 
 

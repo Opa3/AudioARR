@@ -84,3 +84,16 @@ async def test_waiting_callers_are_served_in_order() -> None:
 def test_invalid_limits_are_rejected(max_calls: int, period: float) -> None:
     with pytest.raises(ValueError, match="must be"):
         RateLimiter(max_calls, period)
+
+
+async def test_a_call_can_be_tried_without_waiting() -> None:
+    time = FakeTime()
+    limiter = _limiter(time, max_calls=2, period=10.0)
+
+    assert limiter.try_acquire()
+    await limiter.acquire()
+    assert not limiter.try_acquire()
+    time.now = 10.0
+
+    assert limiter.try_acquire()
+    assert time.sleeps == []

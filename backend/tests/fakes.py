@@ -536,6 +536,8 @@ class FakeLibraryTarget:
 
     def __init__(self) -> None:
         self.items: dict[str, LibraryItem] = {}
+        self.ebooks: set[str] = set()
+        """Identifiers of the items with an e-book (``show(ebook=True)``)."""
         self.scans: list[str] = []
         self.matches: list[tuple[str, str, str | None]] = []
         """(item id, provider, asin) of every quick match."""
@@ -571,6 +573,7 @@ class FakeLibraryTarget:
         library_id: str = "lib-books",
         asin: str | None = None,
         tags: Sequence[str] = (),
+        ebook: bool = False,
     ) -> LibraryItem:
         key = normalize_rel_path(rel_path)
         item = LibraryItem(
@@ -584,6 +587,8 @@ class FakeLibraryTarget:
             tags=list(tags),
         )
         self.items[key] = item
+        if ebook:
+            self.ebooks.add(item.id)
         return item
 
     async def test(self) -> ConnectionTestResult:
@@ -603,6 +608,15 @@ class FakeLibraryTarget:
     async def find_item_by_rel_path(self, library_id: str, rel_path: str) -> LibraryItem | None:
         item = self.items.get(normalize_rel_path(rel_path))
         return item if item is not None and item.library_id == library_id else None
+
+    async def list_ebooks(self, library_id: str) -> dict[str, str]:
+        if self.unreachable:
+            raise IntegrationUnavailableError("connection refused")
+        return {
+            key: item.id
+            for key, item in self.items.items()
+            if item.library_id == library_id and item.id in self.ebooks
+        }
 
     async def scan(self, library_id: str, *, force: bool = False) -> None:
         self.scans.append(library_id)

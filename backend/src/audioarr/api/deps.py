@@ -14,6 +14,7 @@ from audioarr.core.ai import AiService, WebResearch
 from audioarr.core.auth import AuthService, Principal
 from audioarr.core.crypto import SecretCipher
 from audioarr.core.discover import ListeningHistory, OtherLanguages
+from audioarr.core.ebooks.covers import EbookCovers
 from audioarr.core.mam import MamGuard
 from audioarr.core.search import SearchBudget
 from audioarr.core.settings import SettingsStore
@@ -153,6 +154,11 @@ def get_search_budget(request: Request) -> SearchBudget:
     return budget
 
 
+def get_ebook_covers(request: Request) -> EbookCovers:
+    covers: EbookCovers = request.app.state.ebook_covers
+    return covers
+
+
 SettingsDep = Annotated[Settings, Depends(get_app_settings)]
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 MetadataDep = Annotated[MetadataProvider, Depends(get_metadata)]
@@ -165,6 +171,7 @@ AdaptersDep = Annotated[Adapters, Depends(get_adapters)]
 ListeningDep = Annotated[ListeningHistory, Depends(get_listening)]
 OtherLanguagesDep = Annotated[OtherLanguages, Depends(get_other_languages)]
 AdaptationsDep = Annotated[Adaptations, Depends(get_adaptations)]
+EbookCoversDep = Annotated[EbookCovers, Depends(get_ebook_covers)]
 ListeningStatsDep = Annotated[ListeningStatsCache, Depends(get_listening_stats)]
 PipelineDep = Annotated[WishPipeline, Depends(get_pipeline)]
 MamDep = Annotated[MamGuard | None, Depends(get_mam)]
