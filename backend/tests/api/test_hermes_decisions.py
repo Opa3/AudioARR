@@ -23,6 +23,7 @@ from audioarr.db.models import (
     WishQuestion,
     WishStatus,
 )
+from audioarr.integrations.download_clients.base import AddDownload, DownloadState
 from audioarr.jobs.importing import IMPORT_RUN
 from audioarr.jobs.pipeline import SEARCH_WISH
 
@@ -127,7 +128,7 @@ async def test_the_tools_for_decisions_come_only_when_switched_on(
     app: FastAPI, tools: HermesTools
 ) -> None:
     names = [spec.name for spec in tools.available()]
-    assert names[7:] == [
+    assert names[12:] == [
         "list_decisions",
         "get_decision",
         "find_releases",
@@ -137,11 +138,13 @@ async def test_the_tools_for_decisions_come_only_when_switched_on(
         "import_folder",
         "decide_request",
         "search_again",
+        "pause_downloads",
+        "resume_downloads",
     ]
 
     await app.state.settings_store.update("hermes", {"admin_tools": False})
 
-    assert [spec.name for spec in tools.available()] == names[:7]
+    assert [spec.name for spec in tools.available()] == names[:12]
     with pytest.raises(ToolError, match="switched off"):
         await tools.call("list_decisions", {})
 
@@ -518,3 +521,91 @@ async def test_an_admin_through_the_agent_cancels_any_open_request(
     await app.state.settings_store.update("hermes", {"admin_tools": False})
     with pytest.raises(ToolError, match="not made through the agent"):
         await tools.call("cancel_request", {"request_id": other})
+
+
+async def _download(app: FastAPI, client: FakeDownloadClient, wish_id: int, **values: Any) -> str:
+    """A download AudioARR started, as the client knows it."""
+    client_id = await client.add(
+        AddDownload(source=f"magnet:?xt={wish_id}", category="audioarr", save_path="/downloads")
+    )
+    client.update(client_id, **values)
+    async with app.state.session_factory() as session:
+        session.add(
+            Download(
+                wish_id=wish_id,
+                client="qbittorrent",
+                client_id=client_id,
+                name=f"release {wish_id}",
+                stage=DownloadStage.DOWNLOADING,
+                progress=0.5,
+            )
+        )
+        await session.commit()
+    return client_id
+
+
+async def _stages(app: FastAPI) -> list[DownloadStage]:
+    async with app.state.session_factory() as session:
+        return list(await session.scalars(select(Download.stage).order_by(Download.id)))
+
+
+async def test_the_downloads_are_paused_and_go_on(
+    app: FastAPI, client: httpx.AsyncClient, tools: HermesTools, qbittorrent: FakeDownloadClient
+) -> None:
+    assert (await tools.call("pause_downloads", {}))["text"] == (
+        "Gerade lädt nichts, es gibt nichts anzuhalten."
+    )
+    loading = await _download(
+        app, qbittorrent, await _wish(client), state=DownloadState.DOWNLOADING, progress=0.5
+    )
+    # Complete since the last poll: it seeds, and the seed time must not stop.
+    done = await _download(
+        app,
+        qbittorrent,
+        await _wish(client, "B0RAD00001"),
+        state=DownloadState.SEEDING,
+        progress=1.0,
+    )
+    foreign = await qbittorrent.add(AddDownload(source="magnet:?xt=other", category="linux"))
+
+    paused = await tools.call("pause_downloads", {})
+
+    assert paused == {
+        "result": "paused",
+        "text": "Angehalten: 1 in qBittorrent.",
+        "count": 1,
+        "clients": [{"client": "qbittorrent", "count": 1}],
+    }
+    assert qbittorrent.paused == [loading]
+    assert await _stages(app) == [DownloadStage.PAUSED, DownloadStage.DOWNLOADING]
+
+    resumed = await tools.call("resume_downloads", {})
+
+    assert resumed["text"] == "Fortgesetzt: 1 in qBittorrent."
+    assert qbittorrent.resumed == [loading]
+    assert done not in qbittorrent.paused and foreign not in qbittorrent.paused
+    assert await _stages(app) == [DownloadStage.QUEUED, DownloadStage.DOWNLOADING]
+    async with app.state.session_factory() as session:
+        events = await session.scalars(
+            select(HistoryEvent)
+            .where(HistoryEvent.event_type.startswith("downloads."))
+            .order_by(HistoryEvent.id)
+        )
+        assert [(event.event_type, event.actor, event.message) for event in events] == [
+            ("downloads.paused", "user:hermes", "Angehalten: 1 in qBittorrent."),
+            ("downloads.resumed", "user:hermes", "Fortgesetzt: 1 in qBittorrent."),
+        ]
+    assert (await tools.call("resume_downloads", {}))["text"] == "Kein Download ist angehalten."
+
+
+async def test_a_client_that_does_not_answer_is_named(
+    app: FastAPI, client: httpx.AsyncClient, tools: HermesTools, qbittorrent: FakeDownloadClient
+) -> None:
+    await _download(app, qbittorrent, await _wish(client), state=DownloadState.DOWNLOADING)
+    qbittorrent.unreachable = True
+
+    answer = await tools.call("pause_downloads", {})
+
+    assert (answer["result"], answer["count"]) == ("nothing_changed", 0)
+    assert answer["text"] == ("qBittorrent hat nicht geantwortet: qBittorrent: connection refused")
+    assert await _stages(app) == [DownloadStage.DOWNLOADING]

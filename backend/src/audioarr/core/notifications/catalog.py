@@ -27,6 +27,8 @@ ADMIN_EVENTS: dict[str, dict[Category, str]] = {
     "system.restore_failed": {Category.ERROR: "Wiederherstellung fehlgeschlagen"},
     "job.failed": {Category.ERROR: "Aufgabe fehlgeschlagen"},
     "release.grabbed": {Category.ACTIVITY: "Download gestartet"},
+    "downloads.paused": {Category.ACTIVITY: "Downloads angehalten"},
+    "downloads.resumed": {Category.ACTIVITY: "Downloads fortgesetzt"},
     "import.rejected": {Category.ACTIVITY: "Download unbrauchbar, es wird weiter gesucht"},
     "system.restored": {Category.ACTIVITY: "Sicherung eingespielt"},
     # E-book requests (docs/ebooks.md). Like wishes, one that waits for approval is attention.

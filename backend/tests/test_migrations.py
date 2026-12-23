@@ -154,9 +154,9 @@ def test_0038_never_hands_out_a_history_id_twice(tmp_path: Path) -> None:
     assert ids == [1, 2, 4]
 
 
-def test_0043_counts_finished_ebooks_as_told(tmp_path: Path) -> None:
+def test_0044_counts_finished_ebooks_as_told(tmp_path: Path) -> None:
     database = tmp_path / "audioarr.db"
-    command.upgrade(alembic_config(database), "0042")
+    command.upgrade(alembic_config(database), "0043")
     insert = (
         "INSERT INTO ebook_requests (id, title, authors, language, status, done_at, created_at,"
         " updated_at) VALUES (?, 'x', '[]', 'de', ?, ?, '2026-12-01 00:00:00',"
@@ -167,7 +167,7 @@ def test_0043_counts_finished_ebooks_as_told(tmp_path: Path) -> None:
         connection.execute(insert, (2, "searching", None))
         connection.commit()
 
-    command.upgrade(alembic_config(database), "0043")
+    command.upgrade(alembic_config(database), "0044")
 
     with closing(sqlite3.connect(database)) as connection:
         rows = connection.execute("SELECT id, ready_at FROM ebook_requests ORDER BY id").fetchall()

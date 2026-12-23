@@ -175,7 +175,7 @@ Ihren Tag bekommt ein Buch, wenn die Person es angefragt hat oder der Anfrage fo
 | Grund | Wann |
 | --- | --- |
 | `button` | „Freischalten“ auf dem Hörbuch in der Request-App (`POST /api/v1/unlocks`, braucht `request`), nur für Bücher in der Bibliothek; ebenso, wenn der Chat-Agent ein Buch anfragt, das schon da ist |
-| `series` | Bände, die eine Serienanfrage übersprungen hat, weil sie schon da waren oder jemand anderes sie gewünscht hatte, auch bei einer Serienanfrage über den Chat-Agenten für die Person aus `hermes.user` ([hermes.md](hermes.md)) |
+| `series` | Bände, die eine Serienanfrage übersprungen hat, weil sie schon da waren oder jemand anderes sie gewünscht hatte, auch bei einer Serienanfrage über den Chat-Agenten für die Person, die schreibt, ohne „Personen unterscheiden“ für die aus `hermes.user` ([hermes.md](hermes.md#wer-schreibt)) |
 | `watchlist` | ein gemerktes Buch, das an seinem Erscheinungstag schon da ist oder das jemand anderes gewünscht hat |
 | `list` | Bücher einer Liste (Goodreads, Hardcover, Audible), die schon da sind, bei einer Liste zum Anfragen auch die, die jemand anderes gewünscht hat; nur wenn die Person anfragen darf |
 | `listened` | was das Konto in Audiobookshelf angefangen oder gehört hat, vor der ersten Einschränkung und danach; ein gehörter Podcast bekommt den Tag ohne Zeile |

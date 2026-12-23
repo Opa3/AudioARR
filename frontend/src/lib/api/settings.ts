@@ -342,6 +342,12 @@ export interface HermesSettings {
 	webhook_enabled: boolean;
 	webhook_url: string;
 	webhook_secret_set: boolean;
+	/** The agent may answer what waits for an admin. */
+	admin_tools: boolean;
+	/** The agent says who wrote, and AudioARR acts for that person (page "Nutzer"). */
+	people: boolean;
+	/** Report about every request, not only those the agent follows. */
+	all_requests: boolean;
 }
 
 /** Films and series based on a book, from Wikidata (docs/verfilmungen.md). */

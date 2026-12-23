@@ -1,5 +1,6 @@
-"""The tools a chat agent calls: search, request, look, answer, cancel, and, while decisions
-through the agent are switched on, what an admin decides (``decisions.py``).
+"""The tools a chat agent calls: search, request, look, answer, cancel, tell where things stand
+(``status.py``), and, while decisions through the agent are switched on, what an admin decides
+(``decisions.py``).
 
 Plain functions over the same core the web UI uses, so a request made in a chat is a request
 like any other. They return JSON-ready dictionaries with English keys; ``api/mcp.py`` serves
@@ -7,25 +8,37 @@ them over the Model Context Protocol. Texts AudioARR wrote itself (the status of
 stay German, the agent words its own answer anyway.
 
 Requests of the agent count for the login in the settings (``hermes.user``, else ``hermes``),
-need no approval and fit no limit: whoever may write to the agent is decided there. While each
-person sees only their own books in Audiobookshelf (``audiobookshelf.only_own_books``), a book
-asked for that is there already, and the volumes there of a series asked for, are unlocked for
-that login (``core/library/unlocks.py``); a search says which ones its account does not show.
+need no approval and fit no limit: whoever may write to the agent is decided there. With
+``hermes.people`` on, every tool asks who wrote and acts for that person instead
+(``caller.py``). While each person sees only their own books in Audiobookshelf
+(``audiobookshelf.only_own_books``), a book asked for that is there already, and the volumes
+there of a series asked for, are unlocked for that login (``core/library/unlocks.py``); a search
+says which ones its account does not show.
 """
 
+import logging
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.orm import aliased, selectinload
-from sqlalchemy.sql.base import ExecutableOption
 
 from audioarr.core.auth.principal import Role
+from audioarr.core.auto_approval import wants_presearch
 from audioarr.core.catalog import CatalogError, add_edition, add_series
 from audioarr.core.hermes.base import Args, ToolError, ToolSpec, compact, iso
+from audioarr.core.hermes.caller import (
+    OPERATOR,
+    PERSON_ARG,
+    Caller,
+    acting_as,
+    current_caller,
+    find_caller,
+    person_schema,
+)
 from audioarr.core.hermes.decisions import (
     CANCEL_TOOL,
     DECISION_TOOLS,
@@ -45,6 +58,19 @@ from audioarr.core.hermes.reports import (
     question_text,
     waiting_suggestion,
 )
+from audioarr.core.hermes.status import (
+    LIST_SPEC,
+    PROBLEMS,
+    STATUS_TOOLS,
+    Health,
+    StatusTools,
+    cut,
+    progress_sentence,
+    sentence,
+    wish_label,
+    wish_options,
+)
+from audioarr.core.hermes.texts import label, say
 from audioarr.core.language_fallback import (
     FallbackError,
     accept_fallback,
@@ -54,6 +80,7 @@ from audioarr.core.language_fallback import (
 from audioarr.core.library.links import book_links
 from audioarr.core.library.unlocks import UnlockReason, locked_books, unlock_for
 from audioarr.core.notifications.messages import wish_title
+from audioarr.core.permissions import Permission, has
 from audioarr.core.progress import RequestProgress, request_progress
 from audioarr.core.question_words import answer_words
 from audioarr.core.questions import (
@@ -64,7 +91,15 @@ from audioarr.core.questions import (
 )
 from audioarr.core.settings import AppSettings, HermesSettings, SettingsStore
 from audioarr.core.types import Language, known_day
-from audioarr.core.users import can_request, find_user
+from audioarr.core.users import (
+    LimitReachedError,
+    Limits,
+    can_request,
+    check_limits,
+    find_user,
+    limits_for,
+    permissions_of,
+)
 from audioarr.core.wishes import (
     OPEN_STATUSES,
     AlreadyOwnedError,
@@ -74,19 +109,16 @@ from audioarr.core.wishes import (
     owned_item,
     wish_book,
     wish_series,
+    withdrawable,
 )
 from audioarr.db.base import utcnow
 from audioarr.db.models import (
-    Author,
-    Book,
-    BookAuthor,
     Edition,
     FallbackState,
+    HermesAccess,
     LibraryItem,
     QuestionAnswer,
     QuestionReason,
-    Series,
-    SeriesBook,
     User,
     Wish,
     WishStatus,
@@ -94,7 +126,8 @@ from audioarr.db.models import (
 from audioarr.integrations.base import IntegrationError
 from audioarr.integrations.metadata.base import EditionMetadata, MetadataProvider
 
-_PROBLEMS = (WishStatus.NEEDS_ATTENTION, WishStatus.FAILED)
+logger = logging.getLogger(__name__)
+
 _QUESTION_STATUSES = frozenset({WishStatus.PENDING, WishStatus.NOT_FOUND})
 """A suggested edition in the other language is decided while the request finds nothing."""
 
@@ -103,6 +136,8 @@ _DECIDE_STATUSES = frozenset(
     {WishStatus.NEEDS_ATTENTION, WishStatus.FAILED, WishStatus.AWAITING_APPROVAL}
 )
 """A request in one of these states may wait for a decision (``get_decision``)."""
+_OWN_MESSAGES = frozenset({WishStatus.AWAITING_APPROVAL, WishStatus.REJECTED})
+"""Statuses whose message a person who may only request sees, as in the request app."""
 
 
 class SearchArgs(Args):
@@ -147,20 +182,6 @@ class RequestArgs(Args):
         if self.only_this_edition and self.asin is None:
             raise ValueError("only_this_edition needs asin")
         return self
-
-
-class ListArgs(Args):
-    filter: Literal["open", "problems", "all"] = Field(
-        default="open",
-        description=(
-            "open: still being worked on. problems: need a person. all: also finished, "
-            "cancelled and rejected ones."
-        ),
-    )
-    query: str | None = Field(
-        default=None, max_length=200, description="Only requests matching this title or author."
-    )
-    limit: int = Field(default=10, ge=1, le=50, description="How many requests at most.")
 
 
 class RequestIdArgs(Args):
@@ -216,25 +237,17 @@ _TOOLS: tuple[ToolSpec, ...] = (
         description=(
             "Request one audiobook (asin) or every missing volume of a series (series_asin). "
             "AudioARR then searches, downloads and files it into Audiobookshelf by itself, "
-            "which can take minutes or days, and reports back on its own when it is "
-            "available or when something is wrong. If the book is already requested or "
+            "which can take minutes or days. Only when the text of the answer says that "
+            "AudioARR will report does it do so on its own. If the book is already requested or "
             "already in the library, nothing new is created and the answer says so; a book "
             "in the library is unlocked for the person, their account in Audiobookshelf "
-            "shows it within a minute."
+            "shows it within a minute. With `person`, a request of someone who may only "
+            "request can wait for approval (result waiting_for_approval)."
         ),
         arguments=RequestArgs,
         read_only=False,
     ),
-    ToolSpec(
-        name="list_requests",
-        title="List requests",
-        description=(
-            "List audiobook requests with their status, newest first: what is still open, "
-            "what has a problem, or everything."
-        ),
-        arguments=ListArgs,
-        read_only=True,
-    ),
+    LIST_SPEC,
     ToolSpec(
         name="get_request",
         title="Show one request",
@@ -246,6 +259,7 @@ _TOOLS: tuple[ToolSpec, ...] = (
         arguments=RequestIdArgs,
         read_only=True,
     ),
+    *STATUS_TOOLS,
     ToolSpec(
         name=ANSWER_TOOL,
         title="Answer a language question",
@@ -261,8 +275,9 @@ _TOOLS: tuple[ToolSpec, ...] = (
         name=ANSWER_QUESTION_TOOL,
         title="Answer a question",
         description=(
-            "Answer a question AudioARR asked about a request of the agent's login, for "
-            "example whether the abridged version will do, whether to get a book once it is "
+            "Answer a question AudioARR asked about a request of the agent's login (with "
+            "`person`: of the sender), for example whether the abridged version will do, "
+            "whether to get a book once it is "
             "out, whether the copy already in the library is enough, or whether to keep "
             "searching (question of get_request, or of a report). Only call it after the "
             "person answered that question; the answer no can end the request."
@@ -275,9 +290,10 @@ _TOOLS: tuple[ToolSpec, ...] = (
         title="Cancel a request",
         description=(
             "Cancel a request that was made through this agent and is still open. A series "
-            "request cancels all its open volumes. While AudioARR lets the agent decide "
-            "(list_decisions is there), any open request, also one volume of a series "
-            "request. Only call it when the person asks for it."
+            "request cancels all its open volumes. With `person` also the sender's own, as "
+            "long as nothing is downloaded. While AudioARR lets the agent decide "
+            "(list_decisions is there), an admin cancels any open request, also one volume of "
+            "a series request. Only call it when the person asks for it."
         ),
         arguments=RequestIdArgs,
         read_only=False,
@@ -303,18 +319,12 @@ class _QueueTags(Protocol):
     ) -> Awaitable[None]: ...
 
 
-def _load_options() -> list[ExecutableOption]:
-    book = (
-        selectinload(Book.author_links).selectinload(BookAuthor.author),
-        selectinload(Book.series_links).selectinload(SeriesBook.series),
-    )
-    return [
-        selectinload(Wish.book).options(*book),
-        selectinload(Wish.series),
-        selectinload(Wish.fallback_book),
-        selectinload(Wish.children).selectinload(Wish.book).options(*book),
-        selectinload(Wish.children).selectinload(Wish.fallback_book),
-    ]
+@dataclass(frozen=True, slots=True)
+class _Rules:
+    """What a request has to pass (``HermesTools._rules``)."""
+
+    needs_approval: bool = False
+    limits: Limits | None = None
 
 
 class HermesTools:
@@ -327,9 +337,11 @@ class HermesTools:
         enqueue_search: _EnqueueSearch,
         queue_tags: _QueueTags | None = None,
         connections: Connections | None = None,
+        health: Health | None = None,
         clock: Callable[[], datetime] = utcnow,
     ) -> None:
-        """``connections``: what the decisions reach beyond the database (``decisions.py``)."""
+        """``connections``: what the decisions reach beyond the database (``decisions.py``).
+        ``health``: the health checks of the system page, for ``service_status``."""
         self._sessions = session_factory
         self._store = settings_store
         self._metadata = metadata
@@ -343,14 +355,27 @@ class HermesTools:
             enqueue_search=enqueue_search,
             connections=connections,
             summary=self._one,
+            clock=clock,
+        )
+        status = StatusTools(
+            session_factory=session_factory,
+            settings_store=settings_store,
+            summaries=self._summaries,
+            health=health,
+            clock=clock,
         )
         self._handlers: dict[
             str, tuple[type[BaseModel], Callable[[Any], Awaitable[dict[str, Any]]]]
         ] = {
             "search_audiobooks": (SearchArgs, self.search),
             "request_audiobook": (RequestArgs, self.request),
-            "list_requests": (ListArgs, self.list_requests),
+            "list_requests": (LIST_SPEC.arguments, status.list_requests),
             "get_request": (RequestIdArgs, self.get_request),
+            "get_status": (_SPECS["get_status"].arguments, status.get_status),
+            "queue": (_SPECS["queue"].arguments, status.queue),
+            "whats_new": (_SPECS["whats_new"].arguments, status.whats_new),
+            "whats_coming": (_SPECS["whats_coming"].arguments, status.whats_coming),
+            "service_status": (_SPECS["service_status"].arguments, status.service_status),
             ANSWER_TOOL: (AnswerArgs, self.answer),
             ANSWER_QUESTION_TOOL: (AnswerQuestionArgs, self.answer_question),
             CANCEL_TOOL: (RequestIdArgs, self.cancel),
@@ -360,6 +385,18 @@ class HermesTools:
     def available(self) -> list[ToolSpec]:
         """The tools the agent gets now: those for decisions only while ``decides``."""
         return [spec for spec in TOOLS if not spec.admin or self._decides]
+
+    def input_schema(self, spec: ToolSpec) -> dict[str, Any]:
+        """The arguments of ``spec`` as the agent sees them now: with ``person`` while the
+        agent tells people apart."""
+        schema = spec.input_schema
+        if not self._hermes.people:
+            return schema
+        return {
+            **schema,
+            "properties": {PERSON_ARG: person_schema(), **schema.get("properties", {})},
+            "required": [PERSON_ARG, *schema.get("required", [])],
+        }
 
     async def call(self, name: str, arguments: Mapping[str, Any] | None) -> dict[str, Any]:
         """Run the tool ``name``. Raises ``ToolError`` with a message for the agent."""
@@ -372,15 +409,38 @@ class HermesTools:
                 "waits for an admin (settings, chat agent)."
             )
         model, handler = entry
+        values = dict(arguments or {})
+        # Taken out always: an agent that names the sender while AudioARR does not tell people
+        # apart is not refused for it.
+        person = values.pop(PERSON_ARG, None)
+        caller = await self._caller(_SPECS[name], person)
         try:
-            args = model.model_validate(dict(arguments or {}))
+            args = model.model_validate(values)
         except ValidationError as exc:
             problems = "; ".join(
                 f"{'.'.join(str(part) for part in error['loc']) or 'arguments'}: {error['msg']}"
                 for error in exc.errors()
             )
             raise ToolError(f"Invalid arguments: {problems}") from None
-        return await handler(args)
+        with acting_as(caller):
+            return await handler(args)
+
+    async def _caller(self, spec: ToolSpec, person: object) -> Caller:
+        """For whom the tool runs. Refuses, before anything happens, anyone who may not."""
+        if not self._hermes.people:
+            return OPERATOR
+        if not isinstance(person, str) or not person.strip():
+            raise ToolError(self._say("error.who"))
+        async with self._sessions() as session:
+            caller = await find_caller(session, person)
+        if caller is None:
+            logger.info("Chat agent: %s belongs to nobody, refused %s", person, spec.name)
+            raise ToolError(self._say("error.unknown_person", person=person.strip()))
+        if caller.access is HermesAccess.NONE:
+            raise ToolError(self._say("error.not_allowed", name=caller.name))
+        if spec.admin and not caller.admin:
+            raise ToolError(self._say("error.admins_only"))
+        return caller
 
     @property
     def _settings(self) -> AppSettings:
@@ -393,6 +453,19 @@ class HermesTools:
     @property
     def _decides(self) -> bool:
         return decides(self._store.current.hermes)
+
+    @property
+    def _decides_now(self) -> bool:
+        """Whoever writes now decides as an admin: any request is theirs to change."""
+        return self._decides and current_caller().admin
+
+    @property
+    def _login(self) -> str:
+        """The login the running tool counts for."""
+        return current_caller().acting_login(self._hermes)
+
+    def _say(self, key: str, **params: Any) -> str:
+        return say(self._hermes.language, key, **params)
 
     # --- search ----------------------------------------------------------------------------
 
@@ -437,9 +510,8 @@ class HermesTools:
             }
         links = await book_links(session, self._settings.audiobookshelf, owned)
         # Not shown by the person's account in Audiobookshelf yet: requesting unlocks it.
-        locked = await locked_books(
-            session, login_of(self._hermes), owned, lock=can_request(self._settings)
-        )
+        locked = await locked_books(session, self._login, owned, lock=can_request(self._settings))
+        caller = current_caller()
         hits = []
         for edition, asin in zip(editions, asins, strict=True):
             book_id = known.get(asin)
@@ -469,21 +541,46 @@ class HermesTools:
                     hit["library_url"] = links.get(book_id)
             elif requested is not None:
                 hit["state"] = "requested"
-                hit["request_id"] = requested.parent_id or requested.id
+                if not caller.only_own or requested.requested_by == caller.login:
+                    hit["request_id"] = requested.parent_id or requested.id
             hits.append(compact(hit))
         return hits
 
     # --- request ---------------------------------------------------------------------------
 
+    async def _rules(self, session: AsyncSession, *, series: bool) -> _Rules:
+        """What a request has to pass. None for the operator and for admins; for a person who
+        may only request what the request app holds against them too: their permissions,
+        approval and limits (``api/v1/wishes.py``)."""
+        caller = current_caller()
+        if not caller.only_own:
+            return _Rules()
+        user = await find_user(session, caller.login or "")
+        granted = permissions_of(user, self._settings) if user is not None else frozenset()
+        if not has(granted, Permission.REQUEST):
+            raise ToolError(self._say("error.may_not_request", name=caller.name))
+        if series and not has(granted, Permission.REQUEST_SERIES):
+            raise ToolError(self._say("error.may_not_request_series", name=caller.name))
+        if has(granted, Permission.ADMIN):
+            return _Rules()
+        portal = self._settings.portal
+        return _Rules(
+            needs_approval=portal.require_approval and not has(granted, Permission.AUTO_APPROVE),
+            limits=limits_for(user, portal),
+        )
+
     async def request(self, args: RequestArgs) -> dict[str, Any]:
-        login = login_of(self._hermes)
+        login = self._login
         async with self._sessions() as session:
+            rules = await self._rules(session, series=args.series_asin is not None)
             book_id: int | None = None
+            name = ""
             try:
                 if args.asin is not None:
                     found = await self._metadata().get_edition(args.asin.upper())
                     if found is None:
                         raise ToolError(f"Audible does not know the ASIN {args.asin}")
+                    name = label(self._hermes.language, found.title, list(found.authors))
                     edition = await add_edition(session, found)
                     book_id = edition.book_id
                     wish = await wish_book(
@@ -491,6 +588,7 @@ class HermesTools:
                         edition.book,
                         edition_id=edition.id if args.only_this_edition else None,
                         requested_by=login,
+                        needs_approval=rules.needs_approval,
                     )
                     to_search = [wish.id]
                 else:
@@ -499,7 +597,9 @@ class HermesTools:
                     if series_found is None:
                         raise ToolError(f"Audible does not know the series {asin}")
                     series = await add_series(session, series_found)
-                    result = await wish_series(session, series, requested_by=login)
+                    result = await wish_series(
+                        session, series, requested_by=login, needs_approval=rules.needs_approval
+                    )
                     wish = result.wish
                     to_search = [child.id for child in result.created]
                     if result.unlocked and self._queue_tags is not None:
@@ -526,6 +626,7 @@ class HermesTools:
                 return compact(
                     {
                         "result": "already_available",
+                        "text": self._say("request.already_available", title=name),
                         "message": str(exc),
                         "library_url": links.get(book_id) if book_id is not None else None,
                     }
@@ -534,80 +635,99 @@ class HermesTools:
                 raise ToolError(str(exc)) from None
             except IntegrationError as exc:
                 raise ToolError(f"Audible could not be asked: {exc}") from None
+            if rules.limits is not None:
+                try:
+                    await check_limits(
+                        session, login, rules.limits, added=len(to_search), now=self._clock()
+                    )
+                except LimitReachedError as exc:
+                    await session.rollback()
+                    raise ToolError(self._say("error.limit", error=str(exc))) from None
 
             wish_id = wish.id
             if to_search:
-                await follow(session, wish, by=login, created=True)
-                await self._enqueue_search(to_search, session=session)
+                # The reports go to the agent's one room, not to a person who may only request.
+                if not current_caller().only_own:
+                    await follow(session, wish, by=login, created=True)
+                if not rules.needs_approval:
+                    await self._enqueue_search(to_search, session=session)
+                elif wants_presearch(wish, self._settings):
+                    await self._enqueue_search([wish_id], session=session)
             await session.commit()
-            summary = await self._one(session, wish_id)
+            wish = await self._load(session, wish_id)
+            [summary] = await self._summaries(session, [wish])
+            title = wish_label(self._hermes.language, wish)
             if not to_search:
                 return {
                     "result": "nothing_to_request",
+                    "text": self._say("request.nothing_to_request", title=title),
                     "message": summary.get("detail")
                     or "Every volume is already in the library or requested.",
                     "request": summary,
                 }
+            if rules.needs_approval:
+                return {
+                    "result": "waiting_for_approval",
+                    "text": self._say("request.waiting", title=title),
+                    "message": "Requested. It waits for an admin to approve it.",
+                    "request": summary,
+                }
             return {
                 "result": "requested",
-                "message": (
-                    "Requested. AudioARR searches now and reports back when it is available "
-                    "or when something is wrong."
-                ),
+                "text": self._promised(self._say("request.requested", title=title)),
+                "message": "Requested. AudioARR searches now.",
                 "request": summary,
             }
+
+    def _promised(self, text: str) -> str:
+        """``text`` with the promise to report, when the agent hears what becomes of the
+        request: its reports are on, and the person is no one who may only request."""
+        if current_caller().only_own or not self._hermes.webhook_enabled:
+            return text
+        return f"{text} {self._say('title.follow')}"
 
     async def _already_requested(
         self, session: AsyncSession, wish_id: int, login: str
     ) -> dict[str, Any]:
-        wish = await session.get(Wish, wish_id)
+        wish = await session.scalar(select(Wish).where(Wish.id == wish_id).options(*wish_options()))
         if wish is None:  # pragma: no cover - it was there a moment ago
             raise ToolError("The request is gone, please try again")
-        await follow(session, wish, by=login, created=False)
-        await session.commit()
+        title = wish_label(self._hermes.language, wish)
+        caller = current_caller()
+        if caller.only_own and wish.requested_by != caller.login:
+            return {
+                "result": "already_requested",
+                "text": self._say("request.already_requested_other", title=title),
+                "message": "Someone else requested this already. There is nothing to do.",
+            }
+        if not caller.only_own:
+            await follow(session, wish, by=login, created=False)
+            await session.commit()
         summary = await self._one(session, root_id(wish))
         return {
             "result": "already_requested",
-            "message": (
-                "This is already requested. AudioARR reports back when it is available or "
-                "when something is wrong."
-            ),
+            "text": self._promised(self._say("request.already_requested", title=title)),
+            "message": "This is already requested.",
             "request": summary,
         }
 
     # --- look ------------------------------------------------------------------------------
-
-    async def list_requests(self, args: ListArgs) -> dict[str, Any]:
-        conditions: list[ColumnElement[bool]] = [Wish.parent_id.is_(None)]
-        if args.filter == "open":
-            conditions.append(Wish.status.in_(OPEN_STATUSES))
-        elif args.filter == "problems":
-            conditions.append(Wish.status.in_(_PROBLEMS))
-        if args.query and args.query.strip():
-            conditions.append(_matches(args.query.strip()))
-        async with self._sessions() as session:
-            wishes = list(
-                await session.scalars(
-                    select(Wish)
-                    .where(*conditions)
-                    .options(*_load_options())
-                    .order_by(Wish.created_at.desc(), Wish.id.desc())
-                    .limit(args.limit)
-                )
-            )
-            return {"requests": await self._summaries(session, wishes)}
 
     async def get_request(self, args: RequestIdArgs) -> dict[str, Any]:
         async with self._sessions() as session:
             return await self._one(session, args.request_id, volumes=True)
 
     async def _load(self, session: AsyncSession, wish_id: int) -> Wish:
+        """The request. For a person who may only request only their own: others are not there."""
+        caller = current_caller()
         wish = await session.scalar(
             select(Wish)
             .where(Wish.id == wish_id)
-            .options(*_load_options())
+            .options(*wish_options())
             .execution_options(populate_existing=True)
         )
+        if caller.only_own and (wish is None or wish.requested_by != caller.login):
+            raise ToolError(self._say("error.no_request", name=caller.name, request_id=wish_id))
         if wish is None:
             raise ToolError(f"There is no request {wish_id}")
         return wish
@@ -628,6 +748,7 @@ class HermesTools:
         volumes_of = [
             child for wish in wishes if wish.series_id is not None for child in wish.children
         ]
+        logins = current_caller().logins(self._hermes)
         takes = {wish.id for wish in [*wishes, *volumes_of] if await self._takes(session, wish)}
         summaries = []
         for wish in wishes:
@@ -636,7 +757,7 @@ class HermesTools:
             question = asked.get(wish.id)
             if "question" not in summary and question is not None:
                 asked_wish = wish if question.wish_id == wish.id else question.wish
-                if for_agent(question, asked_wish, self._hermes):
+                if for_agent(question, asked_wish, logins):
                     text = asked_text(self._hermes, question, asked_wish)
                     summary["question"] = asked_facts(self._hermes, question, text)
             if wish.series_id is not None:
@@ -671,16 +792,26 @@ class HermesTools:
     ) -> dict[str, Any]:
         """``ask``: the language suggestion of ``wish`` waits (``_takes``)."""
         state = progress.get(wish.id)
+        # Its words can name releases: a person who may only request sees them as in the app.
+        detail = (
+            wish.status_message
+            if not current_caller().only_own or wish.status in _OWN_MESSAGES
+            else None
+        )
+        text = self._sentence(wish, state)
+        if detail and wish.status in PROBLEMS:
+            text = f"{text} {sentence(self._say('detail', detail=cut(detail)))}"
         summary: dict[str, Any] = {
             "request_id": wish.id,
             "type": "series" if wish.series_id is not None else "book",
             "title": wish_title(wish),
             "language": wish.language.value,
             "status": state.stage.value if state is not None else wish.status.value,
-            "problem": wish.status in _PROBLEMS or None,
-            "detail": wish.status_message,
+            "problem": wish.status in PROBLEMS or None,
+            "detail": detail,
             "requested_by": wish.requested_by,
             "requested_at": iso(wish.created_at),
+            "text": text,
         }
         book = wish.book
         if book is not None:
@@ -712,7 +843,7 @@ class HermesTools:
                 offered, question_text(self._hermes, wish, offered)
             )
         if (
-            self._decides
+            self._decides_now
             and wish.status in _DECIDE_STATUSES
             and (wish.series_id is None or wish.status is WishStatus.AWAITING_APPROVAL)
             and (wish.parent_id is None or wish.status is not WishStatus.AWAITING_APPROVAL)
@@ -720,10 +851,16 @@ class HermesTools:
             summary["decide_with"] = GET_TOOL
         return compact(summary)
 
+    def _sentence(self, wish: Wish, state: RequestProgress | None) -> str:
+        if state is None:  # pragma: no cover - a request is for a book or a series
+            return wish_title(wish)
+        return progress_sentence(self._hermes.language, wish, state)
+
     # --- answer and cancel -----------------------------------------------------------------
 
     async def answer(self, args: AnswerArgs) -> dict[str, Any]:
-        login = login_of(self._hermes)
+        login = self._login
+        logins = current_caller().logins(self._hermes)
         async with self._sessions() as session:
             wish = await self._load(session, args.request_id)
             if wish.series_id is not None:
@@ -734,7 +871,7 @@ class HermesTools:
                         "about (see volumes_with_question of get_request)."
                     )
                 wish = await self._load(session, asking[0].id)
-            if not self._decides and wish.requested_by != login:
+            if not self._decides_now and wish.requested_by not in logins:
                 raise ToolError(
                     "This is someone else's request. Its question can only be answered by "
                     "them, in AudioARR itself."
@@ -742,7 +879,7 @@ class HermesTools:
             today = self._clock().date()
             question = (await open_questions_by_wish(session, [wish], today=today)).get(wish.id)
             mine = (
-                question is not None and question.wish_id == wish.id and wish.requested_by == login
+                question is not None and question.wish_id == wish.id and wish.requested_by in logins
             )
             owned = (
                 mine
@@ -765,7 +902,7 @@ class HermesTools:
                         session,
                         question,
                         answer,
-                        user=await _answerer(session, login),
+                        user=await _answerer(session, wish.requested_by or login),
                         today=today,
                     )
                 except QuestionError as exc:
@@ -826,7 +963,7 @@ class HermesTools:
             }
 
     async def answer_question(self, args: AnswerQuestionArgs) -> dict[str, Any]:
-        login = login_of(self._hermes)
+        logins = current_caller().logins(self._hermes)
         today = self._clock().date()
         async with self._sessions() as session:
             wish = await self._load(session, args.request_id)
@@ -838,7 +975,7 @@ class HermesTools:
                 raise ToolError(
                     "That is no question but a note from an admin; it needs no answer here."
                 )
-            if asked.requested_by != login:
+            if asked.requested_by is None or asked.requested_by not in logins:
                 raise ToolError(
                     "This question is for the person who made the request; they answer it in "
                     "AudioARR itself."
@@ -849,7 +986,7 @@ class HermesTools:
                     session,
                     question,
                     answer,
-                    user=await _answerer(session, login),
+                    user=await _answerer(session, asked.requested_by),
                     text=args.text,
                     today=today,
                 )
@@ -868,30 +1005,45 @@ class HermesTools:
             }
 
     async def cancel(self, args: RequestIdArgs) -> dict[str, Any]:
-        login = login_of(self._hermes)
-        admin = self._decides
+        caller = current_caller()
         async with self._sessions() as session:
             wish = await self._load(session, args.request_id)
-            if wish.parent_id is not None and not admin:
+            if wish.parent_id is not None and not self._decides_now:
                 raise ToolError(
                     f"This is a volume of the series request {wish.parent_id}. Only the "
                     "whole series request can be cancelled here."
                 )
-            # Asking for a book somebody else requested makes the agent follow that request,
-            # it does not make it the agent's to cancel.
-            if not admin and (
-                wish.requested_by != login or not await followed_ids(session, [wish.id])
-            ):
+            if caller.only_own:
+                # As "Zurückziehen" in the request app: only while nothing is downloaded.
+                if not withdrawable(wish):
+                    raise ToolError(self._say("error.not_withdrawable", request_id=wish.id))
+            elif not self._decides_now and not await self._agents(session, wish):
                 raise ToolError(
                     "This request was not made through the agent. It can only be cancelled "
                     "in AudioARR itself."
                 )
             if wish.status not in OPEN_STATUSES:
                 raise ToolError("This request is not open any more.")
-            await cancel_wish(session, wish, by=login)
+            await cancel_wish(session, wish, by=self._login)
             wish_id = wish.id
+            title = wish_label(self._hermes.language, wish)
             await session.commit()
-            return {"result": "cancelled", "request": await self._one(session, wish_id)}
+            return {
+                "result": "cancelled",
+                "text": self._say("cancel.done", title=title),
+                "request": await self._one(session, wish_id),
+            }
+
+    async def _agents(self, session: AsyncSession, wish: Wish) -> bool:
+        """Whether an admin may cancel ``wish`` without deciding: their own request, or one the
+        agent made under its login. Asking for a book somebody else requested makes the agent
+        follow that request, it does not make it the agent's to cancel."""
+        caller = current_caller()
+        if caller.is_person and wish.requested_by == caller.login:
+            return True
+        return wish.requested_by == login_of(self._hermes) and bool(
+            await followed_ids(session, [wish.id])
+        )
 
     async def _tag_listened_now(self, session: AsyncSession, wish: Wish) -> None:
         """ "Ja, jetzt hören" took the book in the library: the person's own account in
@@ -909,27 +1061,6 @@ async def _answerer(session: AsyncSession, login: str) -> User:
     once, else one only for the answer. An answer reads no more than the login of it; only
     "Für später merken" needs the row, and that is not answered here."""
     return await find_user(session, login) or User(login=login, role=Role.USER.value)
-
-
-def _matches(term: str) -> ColumnElement[bool]:
-    """Requests whose book, author or series holds ``term``, also through their volumes."""
-    by_author = (
-        select(BookAuthor.book_id)
-        .join(Author, BookAuthor.author_id == Author.id)
-        .where(Author.name.icontains(term, autoescape=True))
-    )
-    series = select(Series.id).where(Series.name.icontains(term, autoescape=True))
-    in_series = select(SeriesBook.book_id).where(SeriesBook.series_id.in_(series))
-    books = select(Book.id).where(
-        Book.title.icontains(term, autoescape=True)
-        | Book.id.in_(by_author)
-        | Book.id.in_(in_series)
-    )
-    volume = aliased(Wish)
-    by_volume = select(volume.parent_id).where(
-        volume.parent_id.is_not(None), volume.book_id.in_(books)
-    )
-    return Wish.book_id.in_(books) | Wish.series_id.in_(series) | Wish.id.in_(by_volume)
 
 
 def _reading_order(series_id: int) -> Callable[[Wish], tuple[bool, float, int]]:

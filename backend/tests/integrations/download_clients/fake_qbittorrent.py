@@ -135,6 +135,7 @@ class FakeQBittorrent:
             "/api/v2/torrents/start" if not self.legacy else "/api/v2/torrents/resume": (
                 self._start
             ),
+            "/api/v2/torrents/stop" if not self.legacy else "/api/v2/torrents/pause": self._stop,
             "/api/v2/transfer/info": self._transfer_info,
         }.get(call.path)
         if handler is None:
@@ -253,6 +254,12 @@ class FakeQBittorrent:
         for item in self.torrents:
             if item["hash"] in call.form["hashes"].split("|") and item["state"] == "stoppedUP":
                 item["state"] = "uploading"
+        return httpx.Response(200)
+
+    def _stop(self, call: Call) -> httpx.Response:
+        for item in self.torrents:
+            if item["hash"] in call.form["hashes"].split("|"):
+                item["state"] = "stoppedUP" if item["progress"] >= 1 else "stoppedDL"
         return httpx.Response(200)
 
     def _delete(self, call: Call) -> httpx.Response:

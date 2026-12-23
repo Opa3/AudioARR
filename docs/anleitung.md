@@ -257,6 +257,9 @@ Einzelheiten stehen in [hermes.md](hermes.md#einrichten), in Kürze:
    einschalten, speichern, „Token erzeugen“ (es steht nur dieses eine Mal da). „Anfragen laufen
    unter“: der Login, unter dem die Anfragen des Agenten stehen; leer heißt `hermes`. Soll der
    Agent auch Eingriffe und Freigaben beantworten: „Eingriffe über den Agenten erlauben“.
+   Schreiben mehrere Personen demselben Hermes: erst auf der Seite „Nutzer“ bei jeder
+   Person „Name im Chat“ und „Über den Agenten“ setzen (dich selbst auf „Alles, wie ein Admin“),
+   dann „Personen unterscheiden“ einschalten ([hermes.md](hermes.md#wer-schreibt)).
 2. **In `~/.hermes/config.yaml`** AudioARR als MCP-Server eintragen, mit dem Token als
    `Authorization: "Bearer <TOKEN>"`. Adresse: im selben Docker-Netz
    `http://audioarr:8585/mcp`, läuft Hermes auf einem anderen Host
@@ -270,9 +273,10 @@ Einzelheiten stehen in [hermes.md](hermes.md#einrichten), in Kürze:
    einem selbst gewählten Secret anlegen. In AudioARR unter „Rückmeldungen an den Agenten“ den
    **Webhook des Agenten** (`http://<hermes>:8644/webhooks/audioarr`, so wie AudioARR Hermes
    erreicht) und das **Secret der Route** eintragen, „Rückmeldungen senden“ einschalten,
-   speichern, „Verbindung testen“. Die Testnachricht muss im Chat ankommen.
+   speichern, „Verbindung testen“. Die Testnachricht muss im Chat ankommen. „Alle Anfragen
+   melden“ schickt auch Rückmeldungen zu Anfragen aus der Oberfläche und der Request-App.
 5. **Ausprobieren**: Hermes im Chat um ein Hörbuch bitten, etwa „Hol mir Die Jagd beginnt als
-   Hörbuch“.
+   Hörbuch“, oder fragen: „Welche Hörbücher sind neu?“, „Was lädt gerade?“, „Läuft alles?“.
 
 ### 11. Zum Schluss prüfen
 
@@ -305,7 +309,7 @@ nur die Request-App.
 | Meldungen | Probleme, die Nutzer zu einem Buch gemeldet haben ([meldungen.md](meldungen.md)) |
 | Statistik | Speicher, Anfragen, Downloads, Hörzeit aus Audiobookshelf ([statistik.md](statistik.md)) |
 | System | Status, Updates ([updates.md](updates.md)), Dienste mit Version, was Prowlarr, SABnzbd und qBittorrent melden, Prüfungen, Protokoll, Sicherungen, Neustart ([betrieb.md](betrieb.md#systemseite)) |
-| Nutzer | Personen mit Rolle, Rechten, Grenzen und verknüpftem Audiobookshelf-Konto |
+| Nutzer | Personen mit Rolle, Rechten, Grenzen, verknüpftem Audiobookshelf-Konto und Namen im Chat |
 | Einstellungen | Alles aus Teil 1. Das Suchfeld über den Reitern findet jede Einstellung („Kategorie“, „KI“) und springt hin; auf Wunsch sucht es auch in den Einstellungen von Filmarr ([einstellungen.md](einstellungen.md#suche-in-den-einstellungen)) |
 
 ### Ein Hörbuch wünschen

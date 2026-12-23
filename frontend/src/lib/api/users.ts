@@ -65,7 +65,14 @@ export interface PortalUser {
 	abs_username?: string | null;
 	/** The link (or no link) was set by hand and stays as it is. */
 	abs_link_manual?: boolean;
+	/** The person's user id in the chat of the agent (Hermes), `null`: not known there. */
+	chat_name?: string | null;
+	/** What the agent does for the person while it tells people apart (`hermes.people`). */
+	hermes_access?: HermesAccess;
 }
+
+/** Nothing, what the person may do in the request app, or everything the agent can. */
+export type HermesAccess = 'none' | 'request' | 'admin';
 
 export type UserChanges = Partial<
 	Pick<
@@ -76,6 +83,8 @@ export type UserChanges = Partial<
 		| 'fallback_language'
 		| 'skip_approval'
 		| 'permission_overrides'
+		| 'chat_name'
+		| 'hermes_access'
 	>
 >;
 

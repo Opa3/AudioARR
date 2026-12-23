@@ -1,7 +1,8 @@
 """What AudioARR tells the agent about the requests it follows.
 
 Like every notification, a report starts from a history event. Only events of followed
-requests are reported (``follow.py``), and only those a person in a chat wants to hear:
+requests are reported (``follow.py``), with ``hermes.all_requests`` those of every request, and
+only those a person in a chat wants to hear:
 
 - the book is in Audiobookshelf,
 - the first search found nothing (AudioARR keeps searching), and later that it found something,
@@ -20,10 +21,14 @@ every request: an import that stopped or failed, and a request that waits for ap
 reports carry the options of ``get_decision`` (``decision``), and a stopped import of a followed
 request is reported that way instead of as a problem.
 
+Questions go only to the agent whose request it is: with ``hermes.all_requests`` too, only for
+the requests it follows. While the agent tells people apart (``caller.py``), those of its admins
+count as its own.
+
 "Nothing found" is no history event of its own, so ``record_not_found`` writes one
 (``wish.not_found``) the first time a request stands without a release: once for every request
 of a person (the recap of the request app reads the first one, ``core/recap.py``), and for a
-request the agent follows once that is meant for the agent (``data.for_agent``): the same
+request the agent hears about once that is meant for the agent (``data.for_agent``): the same
 event when the agent listened already, else one more once it follows and listens. Only those
 are reported, and only after one of those is "found after all" news.
 
@@ -32,6 +37,7 @@ agent can pass it on without thinking, and the facts next to it for an agent tha
 message itself.
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -41,8 +47,9 @@ from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from audioarr.core.hermes.caller import agent_logins
 from audioarr.core.hermes.decisions import Reason, decides, decision_report
-from audioarr.core.hermes.follow import FOLLOW_EVENT, is_followed, login_of
+from audioarr.core.hermes.follow import FOLLOW_EVENT, is_followed
 from audioarr.core.history import record
 from audioarr.core.library.links import book_links
 from audioarr.core.notifications.messages import wish_title
@@ -254,7 +261,7 @@ async def report_for(
         return None
     if kind in _WHOLE_REQUEST and wish.parent_id is not None:
         return None
-    if not await is_followed(session, wish):
+    if not await is_followed(session, wish) and (not hermes.all_requests or kind is Kind.QUESTION):
         return None
 
     language = hermes.language
@@ -315,7 +322,7 @@ async def report_for(
         if event.event_type == "import.needs_attention":
             text = f"{text.rstrip('.')}. {texts['needs_decision']}"
     elif kind is Kind.CANCELLED:
-        if event.actor == f"user:{login_of(hermes)}":
+        if event.actor in {f"user:{login}" for login in await agent_logins(session, hermes)}:
             return None  # cancelled through the agent: it knows
         text = texts["cancelled"].format(title=title)
     else:
@@ -401,10 +408,11 @@ def question_text(settings: HermesSettings, wish: Wish, offered: Book) -> str:
     )
 
 
-def for_agent(question: WishQuestion, wish: Wish, settings: HermesSettings) -> bool:
-    """Whether the agent hears and answers ``question`` of ``wish``: asked of its own login
-    (``login_of``), not one it hears otherwise (``NOT_IN_CHAT``)."""
-    return question.reason not in NOT_IN_CHAT and wish.requested_by == login_of(settings)
+def for_agent(question: WishQuestion, wish: Wish, logins: Collection[str]) -> bool:
+    """Whether the agent hears and answers ``question`` of ``wish``: asked of a login it speaks
+    for (``caller.agent_logins``, for a tool ``Caller.logins``), not one it hears otherwise
+    (``NOT_IN_CHAT``)."""
+    return question.reason not in NOT_IN_CHAT and wish.requested_by in logins
 
 
 def asked_text(
@@ -455,11 +463,12 @@ async def _asked(
         return None
     if not still_open(question, wish, today=utcnow().date()):
         return None
-    if for_agent(question, wish, settings):
+    logins = await agent_logins(session, settings)
+    if for_agent(question, wish, logins):
         return question
     if (
         question.reason is QuestionReason.OTHER_LANGUAGE
-        and wish.requested_by == login_of(settings)
+        and wish.requested_by in logins
         and not await _told_suggestion(session, wish, question.offer_book_id)
     ):
         return question
@@ -508,7 +517,7 @@ async def _open_question(
     if event.data.get("sure") is not False:
         return None
     book = await waiting_suggestion(session, wish)
-    if book is None or wish.requested_by != login_of(settings):
+    if book is None or wish.requested_by not in await agent_logins(session, settings):
         return book
     asked = await session.scalar(
         select(WishQuestion.id)
@@ -559,12 +568,16 @@ def _heard() -> ColumnElement[bool]:
     return marked
 
 
-async def record_not_found(session: AsyncSession, *, today: date, agent: bool) -> int:
+async def record_not_found(
+    session: AsyncSession, *, today: date, agent: bool, every: bool = False
+) -> int:
     """Write ``wish.not_found`` for requests that stand without a release.
 
     For a request of a person once. For a request the agent follows once that the agent hears
     (``FOR_AGENT``), while it listens (``agent``: ``hermes.webhook_enabled``): the event of the
-    person if the agent followed and listened already, else one more. A book request counts
+    person if the agent followed and listened already, else one more. ``every``: the agent
+    hears about every request (``hermes.all_requests``), so the event of a person is meant for it
+    too; one written before is not repeated. A book request counts
     when its search found nothing, unless the book is not out yet. While a question about the
     other language waits (``waiting_suggestion``), it says that already: nothing for the agent,
     which hears it as ``wish.fallback_found``, and nothing for the person while the request app
@@ -601,7 +614,8 @@ async def record_not_found(session: AsyncSession, *, today: date, agent: bool) -
     )
     written = 0
     for wish, follow_id, reported_id in rows:
-        extra = {FOR_AGENT: True} if agent and follow_id is not None else {}
+        hears = follow_id is not None or (every and reported_id is None)
+        extra = {FOR_AGENT: True} if agent and hears else {}
         if wish.series_id is None:
             if wish.status is not WishStatus.NOT_FOUND or _announced(wish, today):
                 continue

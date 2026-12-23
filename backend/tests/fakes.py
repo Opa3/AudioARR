@@ -427,6 +427,7 @@ class FakeDownloadClient:
         self.share_limits: list[tuple[str, float | None, int | None]] = []
         """(client id, ratio limit, seed time limit in minutes) of every change."""
         self.resumed: list[str] = []
+        self.paused: list[str] = []
         self.closed = False
         self.connection = ConnectionStatus.CONNECTED
         self.unreachable = False
@@ -524,6 +525,15 @@ class FakeDownloadClient:
         self.resumed.append(client_id)
         if status.state is DownloadState.COMPLETED:
             self.update(client_id, state=DownloadState.SEEDING)
+        elif status.state is DownloadState.PAUSED:
+            self.update(client_id, state=DownloadState.DOWNLOADING)
+
+    async def pause(self, client_id: str, *, category: str) -> None:
+        self._reachable()
+        if await self.get(client_id, category=category) is None:
+            return
+        self.paused.append(client_id)
+        self.update(client_id, state=DownloadState.PAUSED)
 
     async def aclose(self) -> None:
         self.closed = True

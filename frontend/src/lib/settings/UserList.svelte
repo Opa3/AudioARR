@@ -17,6 +17,7 @@
 	import { permissionHelp, permissionLabel, roleLabel } from '#lib/roles.ts';
 	import { onMount } from 'svelte';
 	import AbsLink from './AbsLink.svelte';
+	import HermesPerson from './HermesPerson.svelte';
 
 	/** `''`: as the role, `'allow'` / `'deny'`: granted or taken away for this user (AP-180). */
 	type Override = '' | 'allow' | 'deny';
@@ -158,10 +159,14 @@
 		}
 	}
 
-	function linked(updated: PortalUser): void {
+	function changed(updated: PortalUser): void {
 		if (!users) return;
 		const index = users.findIndex((item) => item.id === updated.id);
 		if (index >= 0) users[index] = updated;
+	}
+
+	function linked(updated: PortalUser): void {
+		changed(updated);
 		void loadAccounts();
 	}
 
@@ -286,6 +291,7 @@
 								: t('users.abs.currentNone')}
 						</p>
 					{/if}
+					<HermesPerson {user} onchange={changed} />
 					{#if user.role === 'admin'}
 						<p class="text-sm text-fg-muted">{t('users.adminNoLimits')}</p>
 					{:else if draft}
