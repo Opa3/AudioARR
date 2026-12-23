@@ -36,5 +36,17 @@ export const ebooksDe = {
 		'Freigabe und Grenzen gelten wie bei Hörbüchern. Dafür muss Prowlarr einen Indexer mit Büchern haben.',
 	'settings.ebooks.folder': 'E-Book-Ordner',
 	'settings.ebooks.folderHelp':
-		'Zum Beispiel der Ordner einer E-Book-Bibliothek in Audiobookshelf. Er muss existieren und beschreibbar sein und darf nicht im Hörbuch- oder Download-Ordner liegen.'
+		'Zum Beispiel der Ordner einer E-Book-Bibliothek in Audiobookshelf. Er muss existieren und beschreibbar sein und darf nicht im Hörbuch- oder Download-Ordner liegen.',
+	'settings.ebooks.absLibrary': 'Bibliothek in Audiobookshelf',
+	'settings.ebooks.absLibraryHelp':
+		'Die Bücher-Bibliothek, die diesen Ordner zeigt. Damit erscheint ein fertiges E-Book dort sofort und lässt sich aus der App zum Lesen öffnen. „Nur Hörbücher“ muss in dieser Bibliothek aus sein.',
+	'settings.ebooks.portraitCovers': 'Cover im Hochformat suchen',
+	'settings.ebooks.portraitCoversHelp':
+		'Fragt Apple Books nach dem Cover des E-Books. Dafür gehen Titel und Autor an Apple. Aus: Es bleibt beim quadratischen Cover des Hörbuchs.',
+	/** The way into the reader of Audiobookshelf. */
+	'ebooks.read': 'In Audiobookshelf lesen',
+	'ebooks.readTitle': '„{title}“ in Audiobookshelf lesen',
+	/** E-books on "Meine Hörbücher". */
+	'ebooks.mine.ready': 'Bereit zum Lesen',
+	'ebooks.mine.way': 'E-Books unterwegs'
 } as const;

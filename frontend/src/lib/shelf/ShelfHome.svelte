@@ -24,6 +24,8 @@
 		typedIn
 	} from '#lib/discover/search.ts';
 	import { followTyping } from '#lib/discover/searching.ts';
+	import EbookCover from '#lib/ebooks/EbookCover.svelte';
+	import { portraits, seekPortraits } from '#lib/ebooks/portraits.svelte.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { reloadOnLive } from '#lib/live.ts';
 	import Choice from '#lib/portal/Choice.svelte';
@@ -51,10 +53,15 @@
 	// --- audiobooks or e-books ------------------------------------------------------------
 
 	let ebooksOn = $state(false);
+	/** The server can look for the upright covers of e-books. */
+	let upright = $state(false);
 	$effect(() => {
 		ebookConfig().then(
-			(config) => (ebooksOn = config.enabled),
-			() => (ebooksOn = false)
+			(config) => {
+				ebooksOn = config.enabled;
+				upright = config.portrait_covers;
+			},
+			() => (ebooksOn = upright = false)
 		);
 	});
 	let wantedMedia = $state<Media>(lastMedia);
@@ -153,6 +160,16 @@
 		};
 	});
 	const settled = $derived(found !== null && found.key === key);
+
+	// The list shows all hits at once; a shelf asks for its own books (Shelf.svelte).
+	$effect(() => {
+		const results = found;
+		const filter = language;
+		if (view !== 'list' || media !== 'ebook' || !upright || !results || !filter) return;
+		return untrack(() =>
+			seekPortraits({ books: results.hits, language: filter, query: results.query })
+		);
+	});
 
 	// --- the picked book ------------------------------------------------------------------
 
@@ -425,6 +442,8 @@
 							onselect={(next) => pick('search', next)}
 							label={t('shelf.resultsLabel', { query: found.query })}
 							best
+							{upright}
+							query={found.query}
 						/>
 						{#if book}
 							<SelectedBook
@@ -456,7 +475,9 @@
 										data-shelf-book={hit.asin}
 										class="flex w-full items-center gap-3 rounded-panel border border-border bg-surface-raised p-2.5 text-left hover:bg-surface-hover"
 									>
-										{#if hit.cover_url}
+										{#if media === 'ebook'}
+											<EbookCover portrait={portraits.of(hit.asin)} square={hit.cover_url} />
+										{:else if hit.cover_url}
 											<img
 												src={hit.cover_url}
 												alt=""
@@ -508,6 +529,7 @@
 						selected={book?.asin ?? null}
 						onselect={(next) => pick(row.key, next)}
 						label={row.title}
+						{upright}
 					/>
 					{#if book}
 						<SelectedBook {book} {media} {ebooks} onebook={addEbook} />

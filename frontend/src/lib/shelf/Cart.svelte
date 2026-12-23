@@ -3,8 +3,9 @@
 	import { refreshBadge } from '#lib/app/badge.svelte.ts';
 	import { refreshMe } from '#lib/app/me.svelte.ts';
 	import { rememberWish } from '#lib/book/known.svelte.ts';
+	import EbookCover from '#lib/ebooks/EbookCover.svelte';
 	import { t } from '#lib/i18n/index.svelte.ts';
-	import { BookAudio, BookOpen, ShoppingBasket, Trash2, X } from '@lucide/svelte';
+	import { BookAudio, ShoppingBasket, Trash2, X } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { cart, type CartResult } from './cart.svelte.ts';
 
@@ -104,22 +105,24 @@
 					{#each cart.items as item (`${item.media}:${item.asin}`)}
 						{@const reason = reasonOf(item.asin, item.media)}
 						<li class="flex items-center gap-3">
-							<span
-								class="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-cover bg-surface-sunken"
-							>
-								{#if item.cover_url}
-									<img
-										src={item.cover_url}
-										alt=""
-										referrerpolicy="no-referrer"
-										class="size-full object-cover"
-									/>
-								{:else if item.media === 'ebook'}
-									<BookOpen class="size-6 text-fg-faint" aria-hidden="true" />
-								{:else}
-									<BookAudio class="size-6 text-fg-faint" aria-hidden="true" />
-								{/if}
-							</span>
+							{#if item.media === 'ebook'}
+								<EbookCover portrait={item.portrait_url} square={item.cover_url} />
+							{:else}
+								<span
+									class="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-cover bg-surface-sunken"
+								>
+									{#if item.cover_url}
+										<img
+											src={item.cover_url}
+											alt=""
+											referrerpolicy="no-referrer"
+											class="size-full object-cover"
+										/>
+									{:else}
+										<BookAudio class="size-6 text-fg-faint" aria-hidden="true" />
+									{/if}
+								</span>
+							{/if}
 							<span class="grid min-w-0 flex-1 text-sm">
 								<span class="truncate font-bold">{item.title}</span>
 								<span class="truncate text-fg-muted">

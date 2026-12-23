@@ -951,8 +951,9 @@ gilt auf allen Geräten.
   davon. Je länger das Buch, desto dicker der Rücken. Den besten Treffer nennt ein Schild am Brett.
 - Ein Tippen auf einen Rücken dreht das Buch mit dem Cover nach vorn, ein Nachbar dreht sich dafür
   zurück. Unter der Maus schaut das Cover schon ein Stück hervor.
-- Die Cover kommen aus dem Katalog von Audible, auch bei E-Books. Dort sitzen sie auf einem Umschlag
-  mit der Aufschrift „E-Book“. Ohne Cover stehen Titel und Autor auf einem einfarbigen Buch.
+- Die Cover kommen aus dem Katalog von Audible. E-Books haben ihr eigenes im Hochformat
+  ([ebooks.md](ebooks.md#cover)); solange keines da ist, sitzt das quadratische auf einem Umschlag mit
+  der Aufschrift „E-Book“. Ohne Cover stehen Titel und Autor auf einem einfarbigen Buch.
 - Das angetippte Buch liegt auf einer Karte darunter: **Anfragen** oder **In den Korb**.
 - Der **Korb** sammelt mehrere Bücher und fragt sie auf einmal an. Er bleibt auf dem Gerät
   gespeichert, je Person. Was nicht angefragt werden kann (zum Beispiel wegen der Grenze), bleibt
@@ -960,7 +961,7 @@ gilt auf allen Geräten.
 - **Unterwegs** zeigt die eigenen Downloads mit den vier Schritten Angefragt, Wird geladen, Wird
   eingeräumt, Im Regal.
 - Sind [E-Books](ebooks.md) eingeschaltet, wechselt ein Schalter im Suchfeld zwischen Hörbüchern
-  und E-Books.
+  und E-Books. Ein fertiges E-Book hat den Knopf **In Audiobookshelf lesen**.
 
 Die Farbe eines Rückens liest der Browser aus dem Cover (`lib/shelf/paint.ts`): die Farbe, die den
 größten Teil des Bildes füllt, auch Weiß und Schwarz. Der linke Rand zählt doppelt, weil dort der

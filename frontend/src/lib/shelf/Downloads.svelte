@@ -1,13 +1,15 @@
 <script lang="ts">
-	import { cancelEbook, type Ebook } from '#lib/api/ebooks.ts';
-	import { problemOf } from '#lib/api/problems.ts';
+	import type { Ebook } from '#lib/api/ebooks.ts';
 	import type { Wish } from '#lib/api/wishes.ts';
 	import { withdrawRequest } from '#lib/book/requesting.svelte.ts';
 	import LanguageBadge from '#lib/components/LanguageBadge.svelte';
+	import EbookCover from '#lib/ebooks/EbookCover.svelte';
+	import ReadLink from '#lib/ebooks/ReadLink.svelte';
+	import { withdrawEbook } from '#lib/ebooks/withdraw.ts';
 	import { durationParts, formatBytes } from '#lib/format.ts';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import { toast } from '#lib/portal/toast.svelte.ts';
-	import { BookAudio, BookOpen, Check, X } from '@lucide/svelte';
+	import { BookAudio, Check, X } from '@lucide/svelte';
 	import { ebookStep, STEPS, wishStep, type Media } from './books.ts';
 
 	/**
@@ -33,22 +35,17 @@
 		authors: string;
 		language: 'de' | 'en';
 		cover: string | null;
+		/** The upright cover of an e-book. */
+		portrait: string | null;
 		step: number;
 		/** Said under the steps: why it waits, else nothing. */
 		note: string | null;
 		percent: number | null;
 		eta: number | null;
 		size: number | null;
+		/** Where it can be read. */
+		read: string | null;
 		cancel: (() => Promise<void>) | null;
-	}
-
-	async function withdrawEbook(ebook: Ebook): Promise<void> {
-		try {
-			await cancelEbook(ebook.id);
-		} catch (cause) {
-			toast.show({ title: problemOf(cause).message ?? t('error.network'), text: ebook.title });
-		}
-		onchange();
 	}
 
 	async function withdraw(wish: Wish, title: string): Promise<void> {
@@ -71,11 +68,13 @@
 			authors: wish.book?.authors.map((author) => author.name).join(', ') ?? '',
 			language: wish.language,
 			cover: wish.book?.cover_url ?? null,
+			portrait: null,
 			step: wishStep(wish.status) ?? 0,
 			note: null,
 			percent,
 			eta: wish.progress?.eta_seconds ?? null,
 			size: null,
+			read: null,
 			cancel: wish.actions.includes('cancel') ? () => withdraw(wish, title) : null
 		};
 	}
@@ -93,12 +92,14 @@
 			authors: ebook.authors.join(', '),
 			language: ebook.language,
 			cover: ebook.cover_url,
+			portrait: ebook.portrait_url,
 			step: ebookStep(ebook.status) ?? 0,
 			note: noted ? t(`shelf.ebook.${ebook.status}`) : null,
 			percent: ebook.progress === null ? null : ebook.progress * 100,
 			eta: ebook.eta_seconds,
 			size: ebook.status === 'downloading' ? ebook.size_bytes : null,
-			cancel: ebook.actions.includes('cancel') ? () => withdrawEbook(ebook) : null
+			read: ebook.library_url,
+			cancel: ebook.actions.includes('cancel') ? () => withdrawEbook(ebook).then(onchange) : null
 		};
 	}
 
@@ -128,22 +129,24 @@
 			{#each items as item (item.key)}
 				<li class="grid gap-3 rounded-card border border-border bg-surface-raised p-4">
 					<div class="flex items-center gap-3">
-						<span
-							class="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-cover bg-surface-sunken"
-						>
-							{#if item.cover}
-								<img
-									src={item.cover}
-									alt=""
-									referrerpolicy="no-referrer"
-									class="size-full object-cover"
-								/>
-							{:else if item.media === 'ebook'}
-								<BookOpen class="size-6 text-fg-faint" aria-hidden="true" />
-							{:else}
-								<BookAudio class="size-6 text-fg-faint" aria-hidden="true" />
-							{/if}
-						</span>
+						{#if item.media === 'ebook'}
+							<EbookCover portrait={item.portrait} square={item.cover} />
+						{:else}
+							<span
+								class="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-cover bg-surface-sunken"
+							>
+								{#if item.cover}
+									<img
+										src={item.cover}
+										alt=""
+										referrerpolicy="no-referrer"
+										class="size-full object-cover"
+									/>
+								{:else}
+									<BookAudio class="size-6 text-fg-faint" aria-hidden="true" />
+								{/if}
+							</span>
+						{/if}
 						<span class="grid min-w-0 flex-1 gap-0.5">
 							<span class="truncate font-title text-lg leading-tight">{item.title}</span>
 							<span class="flex min-w-0 items-center gap-1.5 text-sm text-fg-muted">
@@ -206,7 +209,9 @@
 						</div>
 					{/if}
 
-					{#if item.note}
+					{#if item.read}
+						<ReadLink href={item.read} title={item.title} />
+					{:else if item.note}
 						<p class="text-sm text-warn">{item.note}</p>
 					{:else if facts(item).length > 0}
 						<p class="text-sm text-fg-muted tabular-nums">{facts(item).join(' · ')}</p>

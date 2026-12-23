@@ -993,6 +993,19 @@ export const ebooks: SectionDef = {
 			label: 'settings.ebooks.folder',
 			help: 'settings.ebooks.folderHelp',
 			placeholder: '/data/ebooks'
+		},
+		{
+			name: 'abs_library_id',
+			kind: 'library',
+			label: 'settings.ebooks.absLibrary',
+			help: 'settings.ebooks.absLibraryHelp',
+			savedConnection: true
+		},
+		{
+			name: 'portrait_covers',
+			kind: 'toggle',
+			label: 'settings.ebooks.portraitCovers',
+			help: 'settings.ebooks.portraitCoversHelp'
 		}
 	]
 };

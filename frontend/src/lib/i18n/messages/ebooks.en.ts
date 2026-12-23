@@ -37,5 +37,15 @@ export const ebooksEn: Record<keyof typeof ebooksDe, string> = {
 		'Approval and limits work as for audiobooks. Prowlarr needs an indexer that has books.',
 	'settings.ebooks.folder': 'E-book folder',
 	'settings.ebooks.folderHelp':
-		'For example the folder of an e-book library in Audiobookshelf. It has to exist and be writable, and must not lie in the audiobook or download folders.'
+		'For example the folder of an e-book library in Audiobookshelf. It has to exist and be writable, and must not lie in the audiobook or download folders.',
+	'settings.ebooks.absLibrary': 'Library in Audiobookshelf',
+	'settings.ebooks.absLibraryHelp':
+		'The book library that shows this folder. With it, a finished e-book appears there at once and opens from the app for reading. “Audiobooks only” has to be off in that library.',
+	'settings.ebooks.portraitCovers': 'Look for upright covers',
+	'settings.ebooks.portraitCoversHelp':
+		'Asks Apple Books for the cover of the e-book. Title and author go to Apple for that. Off: the square cover of the audiobook stays.',
+	'ebooks.read': 'Read in Audiobookshelf',
+	'ebooks.readTitle': 'Read in Audiobookshelf: “{title}”',
+	'ebooks.mine.ready': 'Ready to read',
+	'ebooks.mine.way': 'E-books on the way'
 };

@@ -15,6 +15,8 @@ export interface CartItem {
 	title: string;
 	authors: string[];
 	cover_url: string | null;
+	/** The upright cover of an e-book, where one was known. */
+	portrait_url?: string | null;
 }
 
 /** How one item of the cart ended; `message`: the server's words for a refusal. */

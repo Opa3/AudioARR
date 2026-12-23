@@ -1,11 +1,15 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { ownEbooks, type Ebook } from '#lib/api/ebooks.ts';
 	import { problemOf } from '#lib/api/problems.ts';
 	import { listWatchlist, type WatchlistItem } from '#lib/api/watchlist.ts';
 	import { listWishes, type Wish } from '#lib/api/wishes.ts';
 	import { seeMine } from '#lib/app/badge.svelte.ts';
 	import { me } from '#lib/app/me.svelte.ts';
+	import { myEbooks } from '#lib/ebooks/mine.ts';
+	import MyEbookCard from '#lib/ebooks/MyEbookCard.svelte';
+	import MyEbookRow from '#lib/ebooks/MyEbookRow.svelte';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import { reloadOnLive } from '#lib/live.ts';
 	import { answering, enterMine, placeCards, reloadQuestions } from '#lib/mine/answering.svelte.ts';
@@ -21,7 +25,8 @@
 
 	// "Meine Hörbücher" (prototype-spec §8, docs/oberflaeche.md#request-app-nutzer): the questions
 	// to the person, what is ready to listen, what is on its way, what they saved, and behind a
-	// button what is older. Each own request stands in one group (`mineGroups`).
+	// button what is older. Each own request stands in one group (`mineGroups`). E-books, for whom
+	// asked for one, have sections of their own next to those (`myEbooks`).
 
 	// Own requests only: the API filters for users of the request app; whoever sees everyone's
 	// (admins, approvers) asks for their own by name.
@@ -29,6 +34,7 @@
 
 	let wishes = $state.raw<Wish[] | null>(null);
 	let bookmarks = $state.raw<WatchlistItem[]>([]);
+	let ownBooks = $state.raw<Ebook[]>([]);
 	/** When the groups were made: "the last 30 days" count from here. */
 	let now = $state(Date.now());
 	let problem = $state<string | null>(null);
@@ -49,7 +55,10 @@
 	);
 	const cards = $derived(answering.cards ?? groups?.questions ?? []);
 	const saved = $derived(groups && wishes ? savedHits(groups.saved, wishes) : []);
-	const empty = $derived(groups !== null && groups.empty && cards.length === 0);
+	const ebooks = $derived(myEbooks(ownBooks, now));
+	const empty = $derived(
+		groups !== null && groups.empty && cards.length === 0 && ownBooks.length === 0
+	);
 
 	/** Only the newest load counts, should two cross. */
 	let loads = 0;
@@ -57,14 +66,16 @@
 	async function load(): Promise<void> {
 		const turn = ++loads;
 		try {
-			const [found, kept] = await Promise.all([
+			const [found, kept, books] = await Promise.all([
 				listWishes([], { requestedBy: login }),
 				watching.canWatch ? listWatchlist().catch(() => bookmarks) : Promise.resolve([]),
+				ownEbooks().catch(() => ownBooks),
 				reloadQuestions()
 			]);
 			if (turn !== loads) return;
 			wishes = found;
 			bookmarks = kept;
+			ownBooks = books;
 			now = Date.now();
 			problem = null;
 			// The cards keep their order; one answered in this visit stays as its thank-you card.
@@ -86,7 +97,9 @@
 
 	// Something happened to an own request (asked, answered, found, arrived): show it at once.
 	$effect(() =>
-		reloadOnLive(() => void load(), { kinds: ['wish.', 'release.', 'download.', 'import.'] })
+		reloadOnLive(() => void load(), {
+			kinds: ['wish.', 'release.', 'download.', 'import.', 'ebook.']
+		})
 	);
 
 	// A book saved or no longer saved (on a book over the page): "Gemerkt" follows.
@@ -168,20 +181,37 @@
 		<div
 			class={[
 				'grid grid-cols-1',
-				groups.ready.length > 0 && 'wide:grid-cols-2 wide:items-start wide:gap-x-12'
+				groups.ready.length + ebooks.ready.length > 0 &&
+					'wide:grid-cols-2 wide:items-start wide:gap-x-12'
 			]}
 		>
-			{#if groups.ready.length > 0}
-				<section aria-labelledby="mine-ready">
-					<div class={sectionHead}>
-						<h2 id="mine-ready" class="title-section">{t('portal.mine.ready')}</h2>
-					</div>
-					<div class="grid gap-2.5 uw:grid-cols-2">
-						{#each groups.ready as { wish } (wish.id)}
-							<ReadyCard {wish} {now} />
-						{/each}
-					</div>
-				</section>
+			{#if groups.ready.length + ebooks.ready.length > 0}
+				<div>
+					{#if groups.ready.length > 0}
+						<section aria-labelledby="mine-ready">
+							<div class={sectionHead}>
+								<h2 id="mine-ready" class="title-section">{t('portal.mine.ready')}</h2>
+							</div>
+							<div class="grid gap-2.5 uw:grid-cols-2">
+								{#each groups.ready as { wish } (wish.id)}
+									<ReadyCard {wish} {now} />
+								{/each}
+							</div>
+						</section>
+					{/if}
+					{#if ebooks.ready.length > 0}
+						<section aria-labelledby="mine-ebooks-ready">
+							<div class={sectionHead}>
+								<h2 id="mine-ebooks-ready" class="title-section">{t('ebooks.mine.ready')}</h2>
+							</div>
+							<div class="grid gap-2.5 uw:grid-cols-2">
+								{#each ebooks.ready as ebook (ebook.id)}
+									<MyEbookCard {ebook} {now} />
+								{/each}
+							</div>
+						</section>
+					{/if}
+				</div>
 			{/if}
 
 			<div>
@@ -196,6 +226,22 @@
 						<ul class="divide-y divide-border">
 							{#each groups.way as { wish, line } (wish.id)}
 								<li><WayRow {wish} {line} /></li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
+
+				{#if ebooks.way.length > 0}
+					<section aria-labelledby="mine-ebooks-way">
+						<div class={sectionHead}>
+							<h2 id="mine-ebooks-way" class="title-section">{t('ebooks.mine.way')}</h2>
+							<span class="text-sm text-fg-muted tabular-nums" aria-hidden="true">
+								{ebooks.way.length}
+							</span>
+						</div>
+						<ul class="divide-y divide-border">
+							{#each ebooks.way as ebook (ebook.id)}
+								<li><MyEbookRow {ebook} onchange={() => void load()} /></li>
 							{/each}
 						</ul>
 					</section>
@@ -216,7 +262,7 @@
 			</div>
 		</div>
 
-		{#if groups.earlier.length > 0}
+		{#if groups.earlier.length + ebooks.earlier.length > 0}
 			<section aria-labelledby="mine-earlier">
 				<div class={sectionHead}>
 					<h2 id="mine-earlier" class="title-section text-fg-muted">
@@ -225,6 +271,14 @@
 				</div>
 				{#if earlierOpen}
 					<Earlier items={groups.earlier} bind:list={earlierList} />
+					{#if ebooks.earlier.length > 0}
+						<h3 class="mt-5 font-semibold text-fg-muted">{t('ebooks.title')}</h3>
+						<ul class="divide-y divide-border">
+							{#each ebooks.earlier as ebook (ebook.id)}
+								<li><MyEbookRow {ebook} onchange={() => void load()} /></li>
+							{/each}
+						</ul>
+					{/if}
 				{:else}
 					<button type="button" onclick={showEarlier} aria-expanded="false" class={ghost}>
 						{t('portal.mine.showEarlier')}
