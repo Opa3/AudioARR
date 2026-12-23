@@ -195,7 +195,11 @@
 				{/if}
 			</button>
 		{/if}
-		<a href={bookHref(book.asin)} class="ml-auto text-sm font-bold underline underline-offset-4">
+		<!-- Not at the far right: the cart button floats there. -->
+		<a
+			href={bookHref(book.asin)}
+			class="py-1 text-sm font-bold underline underline-offset-4 desktop:ml-2"
+		>
 			{t('shelf.more')}
 		</a>
 	</div>
