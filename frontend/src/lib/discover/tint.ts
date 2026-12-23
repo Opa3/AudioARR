@@ -21,13 +21,18 @@ function channel(value: number): number {
 	return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
 }
 
-/** Contrast of white text on the colour, 1 to 21. */
-export function contrastWithWhite({ r, g, b }: Rgb): number {
-	const luminance = 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-	return 1.05 / (luminance + 0.05);
+/** How bright the colour is to the eye, 0 to 1 (WCAG). */
+export function luminance({ r, g, b }: Rgb): number {
+	return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 }
 
-function toHsl({ r, g, b }: Rgb): [number, number, number] {
+/** Contrast of white text on the colour, 1 to 21. */
+export function contrastWithWhite(colour: Rgb): number {
+	return 1.05 / (luminance(colour) + 0.05);
+}
+
+/** Hue in degrees, saturation and lightness 0 to 1. */
+export function toHsl({ r, g, b }: Rgb): [number, number, number] {
 	const [red, green, blue] = [r / 255, g / 255, b / 255];
 	const max = Math.max(red, green, blue);
 	const min = Math.min(red, green, blue);
@@ -42,7 +47,7 @@ function toHsl({ r, g, b }: Rgb): [number, number, number] {
 	return [(hue * 60 + 360) % 360, saturation, lightness];
 }
 
-function fromHsl(hue: number, saturation: number, lightness: number): Rgb {
+export function fromHsl(hue: number, saturation: number, lightness: number): Rgb {
 	const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
 	const part = chroma * (1 - Math.abs(((hue / 60) % 2) - 1));
 	const base = lightness - chroma / 2;
@@ -129,17 +134,17 @@ export function cssColor({ r, g, b }: Rgb): string {
 }
 
 const SAMPLE = 24;
-const known = new Map<string, Promise<string | null>>();
+const known = new Map<string, Promise<ArrayLike<number> | null>>();
 
 /**
- * The ground for the cover at `url` as a CSS colour, or `null` when the picture cannot be read
- * or has no colour.
+ * The cover at `url`, shrunk to a small square, as RGBA bytes row by row; `null` when the
+ * picture cannot be read. Every cover is read once.
  */
-export function coverTint(url: string | null | undefined): Promise<string | null> {
+export function coverPixels(url: string | null | undefined): Promise<ArrayLike<number> | null> {
 	if (!url || typeof document === 'undefined') return Promise.resolve(null);
 	let found = known.get(url);
 	if (!found) {
-		found = new Promise<string | null>((resolve) => {
+		found = new Promise<ArrayLike<number> | null>((resolve) => {
 			const image = new Image();
 			image.crossOrigin = 'anonymous';
 			image.referrerPolicy = 'no-referrer';
@@ -153,8 +158,7 @@ export function coverTint(url: string | null | undefined): Promise<string | null
 					const context = canvas.getContext('2d', { willReadFrequently: true });
 					if (!context) return resolve(null);
 					context.drawImage(image, 0, 0, SAMPLE, SAMPLE);
-					const tint = tintOf(context.getImageData(0, 0, SAMPLE, SAMPLE).data);
-					resolve(tint ? cssColor(tint) : null);
+					resolve(context.getImageData(0, 0, SAMPLE, SAMPLE).data);
 				} catch {
 					// The server did not allow reading the picture.
 					resolve(null);
@@ -165,4 +169,14 @@ export function coverTint(url: string | null | undefined): Promise<string | null
 		known.set(url, found);
 	}
 	return found;
+}
+
+/**
+ * The ground for the cover at `url` as a CSS colour, or `null` when the picture cannot be read
+ * or has no colour.
+ */
+export async function coverTint(url: string | null | undefined): Promise<string | null> {
+	const pixels = await coverPixels(url);
+	const tint = pixels && tintOf(pixels);
+	return tint ? cssColor(tint) : null;
 }

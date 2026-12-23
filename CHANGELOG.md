@@ -8,9 +8,10 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 ### Neu
 
 - **Bücherregal in der Request-App.** Eine zweite Ansicht der Startseite zum Zuschalten: Treffer als
-  Bücher im Regal oder als Liste, ein Korb für mehrere Bücher auf einmal und eine Anzeige mit vier
-  Schritten für die eigenen Downloads. Jede Person wählt selbst, Vorgabe bleibt die klassische
-  Ansicht ([docs/portal.md](docs/portal.md#bücherregal)).
+  Bücher mit ihren Covern im Regal oder als Liste, ein Korb für mehrere Bücher auf einmal und eine
+  Anzeige mit vier Schritten für die eigenen Downloads. Ein angetipptes Buch dreht sich mit dem
+  Cover nach vorn. Jede Person wählt selbst, Vorgabe bleibt die klassische Ansicht
+  ([docs/portal.md](docs/portal.md#bücherregal)).
 - **E-Books anfragen.** Eigener Ordner, Freigabe und Grenzen wie bei Hörbüchern, eine Admin-Seite
   für die Anfragen. Ab Werk aus ([docs/ebooks.md](docs/ebooks.md)). Migration 0042
   (`ebook_requests`, `users.portal_view`).

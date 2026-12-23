@@ -24,6 +24,7 @@
 		book,
 		media,
 		best = false,
+		cover = false,
 		ebooks,
 		onebook
 	}: {
@@ -31,6 +32,8 @@
 		media: Media;
 		/** It is the best match of the search. */
 		best?: boolean;
+		/** With its cover: in the list, where no shelf above shows it. */
+		cover?: boolean;
 		/** The own e-book requests. */
 		ebooks: readonly Ebook[];
 		/** An e-book was requested here. */
@@ -121,29 +124,40 @@
 	<p class="text-[0.6875rem] font-bold tracking-[0.14em] text-cream-muted uppercase">
 		{t(best ? 'shelf.selectedBest' : 'shelf.selected')}
 	</p>
-	<div class="grid gap-1">
-		<h3 id="shelf-selected-title" class="font-title text-2xl leading-tight italic">
-			{book.title}
-		</h3>
-		<p class="text-sm">
-			{book.authors.join(', ')}{#if year}&nbsp;· {year}{/if}
-		</p>
-		{#if media === 'audio' && book.narrators.length > 0}
-			<p class="text-sm text-cream-muted">
-				{t('shelf.byNarrator', { names: book.narrators.join(', ') })}
-			</p>
+	<div class="flex items-start gap-4">
+		{#if cover && book.cover_url}
+			<img
+				src={book.cover_url}
+				alt=""
+				referrerpolicy="no-referrer"
+				data-shelf-book={book.asin}
+				class="size-20 shrink-0 rounded-cover object-cover desktop:size-28"
+			/>
 		{/if}
-		<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-cream-muted">
-			<LanguageBadge language={book.language} />
-			{#if series}
-				<span>
-					{series.position
-						? t('shelf.series', { name: series.name, position: series.position })
-						: series.name}
-				</span>
+		<div class="grid min-w-0 gap-1">
+			<h3 id="shelf-selected-title" class="font-title text-2xl leading-tight italic">
+				{book.title}
+			</h3>
+			<p class="text-sm">
+				{book.authors.join(', ')}{#if year}&nbsp;· {year}{/if}
+			</p>
+			{#if media === 'audio' && book.narrators.length > 0}
+				<p class="text-sm text-cream-muted">
+					{t('shelf.byNarrator', { names: book.narrators.join(', ') })}
+				</p>
 			{/if}
-			{#each facts as fact (fact)}<span>{fact}</span>{/each}
-		</p>
+			<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-cream-muted">
+				<LanguageBadge language={book.language} />
+				{#if series}
+					<span>
+						{series.position
+							? t('shelf.series', { name: series.name, position: series.position })
+							: series.name}
+					</span>
+				{/if}
+				{#each facts as fact (fact)}<span>{fact}</span>{/each}
+			</p>
+		</div>
 	</div>
 
 	<div class="flex flex-wrap items-center gap-2.5">

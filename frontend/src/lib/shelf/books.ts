@@ -8,11 +8,10 @@ import type { Ebook, EbookStatus } from '#lib/api/ebooks.ts';
 
 export type Media = 'audio' | 'ebook';
 
-/** How many flat spine colours `routes/layout.css` has (`--spine-1` …). */
+/** How many flat spine colours `routes/layout.css` has (`--spine-1` …), for books without a cover. */
 export const SPINE_COLOURS = 8;
-/** Spines are this wide at least and at most, in pixels; a shelf counts with the widest. */
-export const SPINE_WIDTH = { min: 36, max: 52 } as const;
-export const SPINE_GAP = 4;
+/** Pixels between two books. */
+export const GAP = 5;
 
 function hash(text: string): number {
 	let value = 2166136261;
@@ -23,41 +22,131 @@ function hash(text: string): number {
 	return value >>> 0;
 }
 
+/** The measures of the books on a shelf, in pixels. */
+export interface Measures {
+	/** Width of a book that faces out, with the edge of its spine. */
+	front: number;
+	/** How much of its spine still shows then. */
+	edge: number;
+	/** The thinnest and the thickest spine. */
+	spine: readonly [number, number];
+	/** The lowest and the tallest spine. */
+	height: readonly [number, number];
+}
+
+/** Below this width the shelf has the measures of a phone. */
+const NARROW = 560;
+
+export function isNarrow(width: number): boolean {
+	return width < NARROW;
+}
+
+/** The measures for a shelf with `width` pixels for its books. */
+export function measuresFor(width: number): Measures {
+	return isNarrow(width)
+		? {
+				front: Math.min(150, Math.floor(width * 0.42)),
+				edge: 5,
+				spine: [34, 45],
+				height: [158, 196]
+			}
+		: { front: 222, edge: 6, spine: [36, 50], height: [204, 268] };
+}
+
 export interface Spine {
 	/** 1 to `SPINE_COLOURS`. */
 	colour: number;
-	/** Pixels. */
 	width: number;
-	/** Share of the shelf's height, 0.78 to 1. */
 	height: number;
 }
 
-/** The same book looks the same on every shelf: all of it follows from its `key`. */
-export function spineOf(key: string): Spine {
-	const value = hash(key);
-	const span = SPINE_WIDTH.max - SPINE_WIDTH.min + 1;
+/** Books of this many minutes and fewer are the thinnest, of this many and more the thickest. */
+const THICKNESS = [240, 1440] as const;
+
+/**
+ * The spine of a book: the longer the book, the thicker. The rest follows from its ASIN, so it
+ * looks the same on every shelf.
+ */
+export function spineOf(
+	book: Pick<CatalogHit, 'asin' | 'runtime_minutes'>,
+	{ spine, height }: Measures
+): Spine {
+	const value = hash(book.asin);
+	const [thin, thick] = THICKNESS;
+	const share =
+		book.runtime_minutes === null
+			? ((value >>> 8) % 100) / 99
+			: Math.min(1, Math.max(0, (book.runtime_minutes - thin) / (thick - thin)));
 	return {
 		colour: (value % SPINE_COLOURS) + 1,
-		width: SPINE_WIDTH.min + ((value >>> 8) % span),
-		height: (78 + ((value >>> 16) % 23)) / 100
+		width: Math.round(spine[0] + share * (spine[1] - spine[0])),
+		height: height[0] + ((value >>> 16) % (height[1] - height[0] + 1))
 	};
 }
 
-/** How many spines stand beside a cover of `cover` pixels on a shelf of `width` pixels. */
-export function spinesPerShelf(width: number, cover: number): number {
-	const room = width - cover - SPINE_GAP * 3;
-	return Math.max(3, Math.floor(room / (SPINE_WIDTH.max + SPINE_GAP)));
+/** What a letter takes on a spine, in pixels. */
+const LETTER = { title: 7, author: 7.5 } as const;
+/** The lines at the head of a spine and the air between its parts. */
+const SPINE_AIR = 30;
+
+/**
+ * How title and author share a spine: the title comes first, the author stands below it where
+ * both fit in one line, and the letters are smaller when the title is long or one of its words
+ * is. An estimate by the number of letters; a title that turns out longer takes another line.
+ */
+export function wordsOf(
+	title: string,
+	author: string,
+	{ width, height }: Spine
+): { author: boolean; small: boolean } {
+	const room = height - SPINE_AIR - width;
+	const line = title.length * LETTER.title;
+	const longest = Math.max(...title.split(/[\s-]+/).map((word) => word.length));
+	return {
+		author: line + 8 + author.length * LETTER.author <= room,
+		small: line > room * 1.6 || longest * LETTER.title > room
+	};
 }
 
-/** How many shelves `count` books fill when each holds the face-out cover and `spines`. */
-export function shelfCount(count: number, spines: number): number {
-	return Math.max(1, Math.ceil(count / (spines + 1)));
+/** One book in this many pixels faces out on a full shelf. */
+const FRONT_EVERY = 470;
+
+/** How many books a full shelf holds: some with the cover to the front, the others beside them. */
+export function perShelf(width: number, { front, spine }: Measures): number {
+	const fronts = Math.max(1, Math.round(width / FRONT_EVERY));
+	const rest = width + GAP - fronts * (front + GAP);
+	return fronts + Math.max(2, Math.floor(rest / (spine[1] + GAP)));
 }
 
-/** The books on shelf `page` (from 0): the first faces out, the others show their spine. */
-export function shelfOf<T>(books: readonly T[], page: number, spines: number): T[] {
-	const from = page * (spines + 1);
-	return books.slice(from, from + spines + 1);
+/** How many of `count` books on one shelf can face out: as many as fit, at least one. */
+export function frontsOf(count: number, width: number, { front, spine }: Measures): number {
+	const spare = width + GAP - count * (spine[1] + GAP);
+	return Math.min(count, Math.max(1, Math.floor(spare / (front - spine[1]))));
+}
+
+/** How many shelves `count` books fill. */
+export function shelfCount(count: number, size: number): number {
+	return Math.max(1, Math.ceil(count / size));
+}
+
+/** The books on shelf `page` (from 0). */
+export function shelfOf<T>(books: readonly T[], page: number, size: number): T[] {
+	return books.slice(page * size, (page + 1) * size);
+}
+
+/**
+ * The books of one shelf in `fronts` groups of neighbours, about equally many in each. One book
+ * of every group faces out, so the shelf stays full whichever it is.
+ */
+export function groupsOf<T>(books: readonly T[], fronts: number): T[][] {
+	const groups: T[][] = [];
+	let from = 0;
+	for (let left = Math.min(fronts, books.length); left > 0; left--) {
+		const size = Math.ceil((books.length - from) / left);
+		groups.push(books.slice(from, from + size));
+		from += size;
+	}
+	return groups;
 }
 
 /** The surname for the foot of a spine. */

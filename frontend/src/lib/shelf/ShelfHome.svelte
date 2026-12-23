@@ -385,7 +385,7 @@
 						{t('discover.search.searching')}
 					{/if}
 				</h2>
-				<div class="w-44">
+				<div class="w-36 desktop:w-44">
 					<Choice
 						labelledby="shelf-results"
 						value={view}
@@ -443,6 +443,7 @@
 										book={hit}
 										{media}
 										best={hit.asin === hits[0]?.asin}
+										cover
 										{ebooks}
 										onebook={addEbook}
 									/>

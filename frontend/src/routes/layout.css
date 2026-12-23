@@ -112,6 +112,7 @@
 	--motion-intro-rise: 360ms;
 	--motion-intro-fan: 600ms;
 	--motion-intro-dots: 240ms;
+	--motion-book-turn: 520ms;
 	--motion-ease-answer: cubic-bezier(0.2, 0.8, 0.2, 1);
 	--motion-ease-travel: cubic-bezier(0.65, 0, 0.35, 1);
 	--motion-ease-leave: cubic-bezier(0.4, 0, 1, 1);
@@ -621,7 +622,8 @@
 	--cream-border: #d9c9aa;
 	--wood: #7b5130;
 	--wood-edge: #4f321c;
-	/* The spines: flat colours, each dark enough for the light letters on them (4.5:1). */
+	/* The spines of books without a cover (the others take its colour, lib/shelf/paint.ts): flat
+	   colours, each dark enough for the light letters on them (4.5:1). */
 	--spine-1: #9c4630;
 	--spine-2: #2f655e;
 	--spine-3: #8a6118;
@@ -630,7 +632,9 @@
 	--spine-6: #5a6b2f;
 	--spine-7: #8c4368;
 	--spine-8: #6f472f;
+	/* The letters on a spine: light, or dark on a bright one. */
 	--spine-fg: #fdf6ea;
+	--spine-ink: #1d1712;
 }
 
 @theme inline {
@@ -640,7 +644,6 @@
 	--color-cream-border: var(--cream-border);
 	--color-wood: var(--wood);
 	--color-wood-edge: var(--wood-edge);
-	--color-spine-fg: var(--spine-fg);
 	--color-surface: var(--surface);
 	--color-surface-raised: var(--surface-raised);
 	--color-surface-sunken: var(--surface-sunken);
