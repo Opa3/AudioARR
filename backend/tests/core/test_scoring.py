@@ -377,6 +377,22 @@ def test_a_title_with_further_words_is_never_sure(wanted: WantedBook, name: str)
 @pytest.mark.parametrize(
     "name",
     [
+        "Nora_Feld-Der_Leuchtturm-ABOOK-DE-2019-GRP",
+        "Nora Feld - Der Leuchtturm - Komplett [GER / M4B]",
+        "Nora Feld - Der Leuchtturm (2019) 128kbps CBR [GER]",
+        "Nora Feld - Der Leuchtturm 6CD Stereo 44.1kHz [GER]",
+        "Nora Feld - Der Leuchtturm - Chaptered - Sprecher [GER]",
+    ],
+)
+def test_what_a_release_says_about_its_files_is_no_further_word(name: str) -> None:
+    result = _score(name, _wanted("Der Leuchtturm"))
+
+    assert result.sure, [part.reason for part in result.parts]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
         "Nora Feld - Die Küstenchronik 01 - Der Leuchtturm [GER]",
         "Die Küstenchronik - Der Leuchtturm - Roman - Hörbuch - 2021 by Nora Feld [GER]",
         "Nora Feld - Der Leuchtturm. Psychothriller - gesprochen von Jan Holm [GER]",

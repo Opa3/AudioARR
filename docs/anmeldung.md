@@ -102,8 +102,8 @@ bei AudioARR anmelden (AP-092). Eingeschaltet wird das unter Einstellungen → A
 - **Rolle bei jeder Anfrage neu:** Wie bei Keycloak rechnet AudioARR die Rolle mit den
   aktuellen Einstellungen aus. Wird der Kontotyp auf „Nicht anmelden“ gestellt oder die
   Anmeldung ausgeschaltet, enden diese Sitzungen sofort. Ein Konto, das in Audiobookshelf
-  gelöscht oder gesperrt wird, bleibt bis zum Ablauf seiner Sitzung angemeldet; „Überall
-  abmelden“ beendet es sofort.
+  gelöscht oder gesperrt wird, bleibt höchstens bis zum Ende seiner Sitzung angemeldet, also
+  sieben Tage nach der Anmeldung; „Überall abmelden“ beendet es sofort.
 - **Nur Konten mit eigenem Passwort:** Wer sich in Audiobookshelf über Keycloak anmeldet, hat
   dort kein Passwort und nimmt bei AudioARR den Knopf „Mit Keycloak anmelden“.
 - **Gleicher Name:** Ein Konto heißt in AudioARR so wie in Audiobookshelf. Gibt es denselben
@@ -176,6 +176,10 @@ Ohne diese Variable:
 
 - Cookie `audioarr_session`: verschlüsselt und signiert (Fernet), `HttpOnly`, `SameSite=Lax`,
   `Secure` bei HTTPS. Gilt 30 Tage ab der letzten Nutzung und wird einmal am Tag erneuert.
+- **Keycloak und Audiobookshelf:** Eine solche Anmeldung endet spätestens sieben Tage nach der
+  Anmeldung, auch wenn die App täglich benutzt wird. AudioARR fragt nur bei der Anmeldung nach
+  dem Konto: Wer in Keycloak gesperrt, gelöscht oder aus einer Gruppe genommen wird, verliert
+  Zugang oder Rolle also erst dann. Sofort geht es mit „Überall abmelden“.
 - Der Schlüssel dafür steht verschlüsselt im Einstellungsabschnitt `auth`. Ein neues Passwort
   oder „Überall abmelden“ erzeugt einen neuen Schlüssel. Alle anderen Sitzungen enden damit
   sofort, die eigene bekommt ein neues Cookie.
@@ -198,6 +202,9 @@ Ohne diese Variable:
 - Login, Einrichtung und Passwortänderung: höchstens 5 Fehlversuche je Adresse und 50 insgesamt
   in 15 Minuten. Danach antwortet AudioARR mit 429 und `Retry-After`, auch bei richtigem
   Passwort. Die Zählung liegt im Speicher, ein Neustart setzt sie zurück.
+- Die Grenze für alle zusammen gilt nicht für das Heimnetz (private Adressen): Wer aus dem
+  Internet rät, sperrt den Zugang von zu Hause nicht. Hinter einem Reverse-Proxy braucht es
+  dafür `FORWARDED_ALLOW_IPS`, sonst zählt alles unter der Adresse des Proxys.
 - Passwörter werden mit scrypt gehasht (N = 2¹⁵, r = 8, p = 1, etwa 32 MiB und 100 ms je
   Prüfung). Prüfungen laufen nacheinander, damit viele gleichzeitige Versuche weder den Speicher
   füllen noch die Zählung umgehen.

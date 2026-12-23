@@ -63,24 +63,32 @@ def normalize(text: str) -> str:
     return " ".join(_NOT_WORD.sub(" ", plain).split())
 
 
-def _title_forms(title: str, subtitle: str | None = None) -> set[str]:
-    forms = {search_title(title), _TRAILING_BRACKETS.sub("", title)}
-    for form in list(forms):
-        if ":" in form:
-            forms.add(form.split(":", 1)[0])
+def _title_forms(title: str, subtitle: str | None = None) -> tuple[set[str], set[str]]:
+    """The full forms of a title, and those cut off before a ":"."""
+    full = {search_title(title), _TRAILING_BRACKETS.sub("", title)}
+    short = {form.split(":", 1)[0] for form in full if ":" in form}
     if subtitle:
-        forms.add(f"{title} {subtitle}")
-    return {normalize(form) for form in forms if normalize(form)}
+        full.add(f"{title} {subtitle}")
+    return _normalized(full), _normalized(short)
+
+
+def _normalized(forms: set[str]) -> set[str]:
+    return {normalize(form) for form in forms} - {""}
 
 
 def title_score(entry_title: str, edition: EditionMetadata) -> float:
-    """How alike the titles are, 0 to 1, the best of their usual forms."""
-    wanted = _title_forms(entry_title)
-    offered = _title_forms(edition.title, edition.subtitle)
-    return max(
-        (SequenceMatcher(None, one, other).ratio() for one in wanted for other in offered),
-        default=0.0,
-    )
+    """How alike the titles are, 0 to 1, the best of their usual forms.
+
+    A cut off form is only compared with a full one: two of them may be nothing but the name of
+    the series, which every volume shares.
+    """
+    wanted, wanted_short = _title_forms(entry_title)
+    offered, offered_short = _title_forms(edition.title, edition.subtitle)
+    pairs = [
+        *((one, other) for one in wanted for other in offered | offered_short),
+        *((one, other) for one in wanted_short for other in offered),
+    ]
+    return max((SequenceMatcher(None, one, other).ratio() for one, other in pairs), default=0.0)
 
 
 def _surname(name: str) -> str:

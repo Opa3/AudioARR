@@ -105,3 +105,24 @@ def test_choose_without_hits() -> None:
     assert match.edition is None
     assert match.candidates == []
     assert match.reason == "Kein Treffer bei Audible"
+
+
+def test_choose_takes_the_listed_volume_of_a_series_not_the_longest() -> None:
+    prince = edition(
+        "B0NARN0002",
+        "Die Chroniken von Narnia: Prinz Kaspian von Narnia",
+        authors=("C. S. Lewis",),
+        runtime_minutes=300,
+    )
+    voyage = edition(
+        "B0NARN0003",
+        "Die Chroniken von Narnia: Die Reise auf der Morgenröte",
+        authors=("C. S. Lewis",),
+        runtime_minutes=420,
+    )
+
+    match = choose(prince.title, ["C. S. Lewis"], [voyage, prince], language=Language.DE)
+
+    assert match.edition is not None
+    assert match.edition.asin == "B0NARN0002"
+    assert title_score(prince.title, voyage) < 0.9

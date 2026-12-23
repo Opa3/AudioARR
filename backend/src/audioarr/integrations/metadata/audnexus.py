@@ -702,7 +702,7 @@ def _normalise_asin(value: str) -> str | None:
 def _products(data: Any) -> list[Mapping[str, Any]]:
     products = data.get("products") if isinstance(data, Mapping) else None
     if not isinstance(products, list):
-        raise IntegrationResponseError("Audible: response has no product list")
+        raise IntegrationResponseError("Audible: Antwort ohne Produktliste")
     return [product for product in products if isinstance(product, Mapping)]
 
 

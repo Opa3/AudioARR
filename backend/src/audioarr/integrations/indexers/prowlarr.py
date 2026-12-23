@@ -240,7 +240,7 @@ class ProwlarrIndexer:
     async def list_indexers(self) -> list[IndexerInfo]:
         payload = await request_json(self._client, "GET", "/api/v1/indexer", system=SYSTEM)
         if not isinstance(payload, list):
-            raise IntegrationResponseError(f"{SYSTEM}: unexpected indexer list")
+            raise IntegrationResponseError(f"{SYSTEM}: unerwartete Indexer-Liste")
         return [_parse_indexer(raw) for raw in payload]
 
     async def search(

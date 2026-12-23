@@ -1,5 +1,6 @@
 """Login via Keycloak over HTTP, against the simulated realm."""
 
+import time
 from collections.abc import AsyncIterator
 from urllib.parse import parse_qs, urlsplit
 
@@ -94,6 +95,41 @@ async def test_login_via_keycloak(
         "area": "admin",
         **KEYCLOAK_ADMIN_RIGHTS,
     }
+
+
+@pytest.mark.usefixtures("configured")
+async def test_a_keycloak_login_keeps_its_age_and_ends_after_a_week(
+    app: FastAPI, anonymous_client: httpx.AsyncClient, keycloak: FakeKeycloak
+) -> None:
+    # Keycloak is asked at the login only: a locked account must not stay in for good.
+    auth: AuthService = app.state.auth
+    await keycloak_login(anonymous_client, keycloak)
+    session = auth.read_session(anonymous_client.cookies["audioarr_session"])
+    assert session is not None
+
+    def browser_from(days: float) -> None:
+        older = auth.codec.issue_session(
+            session.principal,
+            csrf_token=session.csrf_token,
+            logged_in_at=int(time.time() - days * 86400),
+        )
+        anonymous_client.cookies.clear()
+        anonymous_client.cookies.set("audioarr_session", auth.encode_session(older))
+
+    browser_from(days=6)
+    revoked = await anonymous_client.post(
+        "/api/v1/auth/sessions/revoke", headers={"X-CSRF-Token": session.csrf_token}
+    )
+    assert revoked.status_code == 204, revoked.text
+    cookie = next(
+        c for c in revoked.headers.get_list("set-cookie") if c.startswith("audioarr_session=")
+    )
+    fresh = auth.read_session(cookie.split(";")[0].split("=", 1)[1])
+    assert fresh is not None
+    assert time.time() - fresh.logged_in_at > 5 * 86400
+
+    browser_from(days=8)
+    assert (await anonymous_client.get("/api/v1/auth/me")).status_code == 401
 
 
 @pytest.mark.usefixtures("configured")

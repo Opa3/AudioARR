@@ -214,15 +214,15 @@ def scan_library(root: Path) -> ScanResult:
     try:
         is_directory = root.is_dir()
     except OSError as exc:
-        raise LibraryScanError(f"library folder is not readable: {exc.strerror}") from exc
+        raise LibraryScanError(f"keine Berechtigung oder Lesefehler ({exc.strerror})") from exc
     if not is_directory:
-        raise LibraryScanError("library folder does not exist or is not a folder")
+        raise LibraryScanError("es gibt ihn nicht oder er ist kein Ordner")
 
     books: list[ScannedBook] = []
     issues: list[ScanIssue] = []
     top = _list_directory(root)
     if top is None:
-        raise LibraryScanError("library folder is not readable")
+        raise LibraryScanError("sein Inhalt lässt sich nicht auflisten")
     _walk(root, (), top, books, issues)
     return ScanResult(root=root, books=books, issues=issues)
 

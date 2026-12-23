@@ -16,6 +16,7 @@ from audioarr.db.models import (
     Book,
     Download,
     DownloadStage,
+    HistoryEvent,
     ImportJob,
     ImportStatus,
     LibraryItem,
@@ -434,3 +435,20 @@ async def test_listening_when_audiobookshelf_does_not_answer(
     assert again["status"] == "unavailable"
     fresh = (await client.get("/api/v1/stats/listening", params={"refresh": True})).json()
     assert fresh["status"] == "ok"
+
+
+async def test_failed_downloads_stay_counted_after_they_are_gone(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    async with app.state.session_factory() as session:
+        healed = Download(name="Band 1", stage=DownloadStage.REMOVED)
+        dropped = Download(name="Band 2", stage=DownloadStage.REMOVED, error="kaputt")
+        fine = Download(name="Band 3", stage=DownloadStage.REMOVED)
+        session.add_all([healed, dropped, fine])
+        await session.flush()
+        session.add(HistoryEvent(event_type="download.healed", message="x", download_id=healed.id))
+        await session.commit()
+
+    downloads = (await client.get("/api/v1/stats")).json()["downloads"]
+
+    assert (downloads["total"], downloads["failed"]) == (3, 2)

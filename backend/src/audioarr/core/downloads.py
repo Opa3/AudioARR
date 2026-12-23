@@ -665,8 +665,11 @@ async def poll_downloads(
             cancelled = wish is not None and wish.status is WishStatus.CANCELLED
             if cancelled and not was_complete and download.stage not in COMPLETE_STAGES:
                 # Nothing to seed yet: the incomplete files in AudioARR's own folder go too.
-                if here:
-                    await client.remove(download.client_id or "", category=here, delete_files=True)
+                # A download that was moved away stays where it is.
+                if moved is None:
+                    await client.remove(
+                        download.client_id or "", category=category, delete_files=True
+                    )
                 download.stage = DownloadStage.REMOVED
                 download.removed_at = now
                 result.removed.append(download.id)

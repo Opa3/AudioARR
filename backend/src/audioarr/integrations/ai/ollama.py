@@ -103,7 +103,7 @@ class OllamaClient:
         payload = await request_json(self._client, "GET", "/api/tags", system=self.name)
         raw = payload.get("models") if isinstance(payload, dict) else None
         if not isinstance(raw, list):
-            raise IntegrationResponseError(f"{self.name}: unexpected model list")
+            raise IntegrationResponseError(f"{self.name}: unerwartete Modellliste")
         names = {
             str(item.get("name") or item.get("model"))
             for item in raw
