@@ -30,7 +30,7 @@ x-common: &common
 services:
   audioarr:
     <<: *common
-    image: ghcr.io/opa3/audioarr:${AUDIOARR_VERSION:-0.15.0} # a fixed version, never main
+    image: ghcr.io/opa3/audioarr:${AUDIOARR_VERSION:-0.16.0} # a fixed version, never main
     container_name: audioarr
     ports:
       - "8585:8585"
