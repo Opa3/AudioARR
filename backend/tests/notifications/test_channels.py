@@ -189,6 +189,24 @@ async def test_webhook_for_discord_neither_pings_nor_hides_links() -> None:
     assert "\\[hier freigeben\\](https://boese.example/login)" in body["content"]
 
 
+async def test_webhook_for_discord_a_backslash_does_not_bring_the_link_back() -> None:
+    recorder = Recorder()
+    note = Notification(
+        title="Wunsch wartet auf Freigabe",
+        message=r"\[hier freigeben\](https://boese.example/login)",
+        category=Category.ERROR,
+    )
+    async with WebhookNotifier(
+        "https://discord.com/api/webhooks/1/token",
+        discord=True,
+        transport=httpx.MockTransport(recorder),
+    ) as hook:
+        await hook.send(note)
+    content = json.loads(recorder.requests[0].content)["content"]
+    # The writer's backslash is shown as one, the bracket behind it stays a plain bracket.
+    assert r"\\\[hier freigeben\\\](https://boese.example/login)" in content
+
+
 async def test_webhook_errors_never_name_the_address() -> None:
     def fail(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(404)
