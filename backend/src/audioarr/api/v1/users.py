@@ -31,6 +31,7 @@ from audioarr.core.users import (
     AppLocale,
     Limits,
     Palette,
+    PortalView,
     Quota,
     SeenHint,
     Theme,
@@ -193,6 +194,8 @@ class MeOut(BaseModel):
     """The colour theme the person chose; ``None``: never chose (the default look)."""
     locale: AppLocale | None
     """The language of the app the person chose; ``None``: never chose."""
+    portal_view: PortalView | None
+    """The look of the request app the person chose; ``None``: never chose (``classic``)."""
     seen: list[SeenHint]
     """The parts of the introduction the person saw: they do not come again."""
 
@@ -209,6 +212,8 @@ class MeUpdate(BaseModel):
     """The colour theme; ``null`` forgets the choice."""
     locale: AppLocale | None = None
     """The language of the app; ``null`` forgets the choice."""
+    portal_view: PortalView | None = None
+    """The look of the request app; ``null`` forgets the choice."""
     seen: list[SeenHint] | None = None
     """Parts of the introduction seen, added to those known (nothing is taken away)."""
 
@@ -323,6 +328,7 @@ async def _me(session: SessionDep, store: SettingsStoreDep, user: Principal) -> 
         theme=_known(row.theme if row else None, get_args(Theme)),
         palette=_known(row.palette if row else None, get_args(Palette)),
         locale=_known(row.locale if row else None, get_args(AppLocale)),
+        portal_view=_known(row.portal_view if row else None, get_args(PortalView)),
         seen=seen_hints_of(row),
     )
 
@@ -345,8 +351,8 @@ async def update_me(
     body: MeUpdate, session: SessionDep, store: SettingsStoreDep, user: CurrentUserDep
 ) -> MeOut:
     """Own settings: the preferred language and the fallback language, the look, the colour
-    theme and the language of the app, and the parts of the introduction seen. Needs a row
-    (any login records one).
+    theme and the language of the app, the look of the request app, and the parts of the
+    introduction seen. Needs a row (any login records one).
 
     A new preferred language that was the own fallback language swaps the two, unless the
     fallback language is sent as well.
@@ -369,6 +375,8 @@ async def update_me(
         row.palette = body.palette
     if "locale" in fields:
         row.locale = body.locale
+    if "portal_view" in fields:
+        row.portal_view = body.portal_view
     if body.seen:
         add_seen_hints(row, body.seen)
     await session.commit()

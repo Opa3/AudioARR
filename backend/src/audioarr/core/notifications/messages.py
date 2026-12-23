@@ -31,6 +31,8 @@ def _link(base: str, event: HistoryEvent) -> str | None:
         return f"{base}/reports/{event.data['report_id']}"
     if event.wish_id is not None:
         return f"{base}/wishes/{event.wish_id}"
+    if event.event_type.startswith("ebook."):
+        return f"{base}/ebooks"
     if event.event_type.startswith(("system.", "job.")):
         return f"{base}/system"
     return f"{base}/activity"
@@ -45,9 +47,12 @@ def admin_message(event: HistoryEvent, wish: Wish | None, *, base_url: str) -> A
     if event.event_type == "wish.created":
         awaiting = wish is not None and wish.status is WishStatus.AWAITING_APPROVAL
         category = Category.ATTENTION if awaiting else Category.ACTIVITY
+    if event.event_type == "ebook.requested":
+        category = Category.ATTENTION if event.data.get("awaiting") else Category.ACTIVITY
     message = event.message or ""
-    if category is Category.ATTENTION and wish is not None and wish.requested_by:
-        message = f"{message} (von {wish.requested_by})"
+    asked_by = wish.requested_by if wish is not None else event.data.get("requested_by")
+    if category is Category.ATTENTION and asked_by:
+        message = f"{message} (von {asked_by})"
     if event.event_type == "wish.created" and wish is not None and wish.note:
         # What the person asking wrote is for whoever decides about the wish.
         message = f"{message}. Hinweis: „{' '.join(wish.note.split())}“"

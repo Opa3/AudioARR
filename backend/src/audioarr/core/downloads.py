@@ -20,7 +20,7 @@ import asyncio
 import logging
 import posixpath
 import shutil
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -53,6 +53,8 @@ from audioarr.db.base import utcnow
 from audioarr.db.models import (
     Download,
     DownloadStage,
+    EbookRequest,
+    EbookStatus,
     ImportJob,
     ImportStatus,
     Release,
@@ -343,51 +345,21 @@ async def grab(
         except SeedProtectionError as exc:
             raise SeedProtectionRefusal(str(exc)) from exc
 
-    # Usenet downloads are not seeded.
-    limits = seed_limits(release, download_settings) if setup.seeds else SeedLimits(0, None, None)
-    category = setup.category
-    save_path = setup.save_path
-    torrent_file, wedge_note = await _wedge_torrent(release, plan, mam)
-    await client.ensure_category(category, save_path)
-    await _drop_failed(session, wish, client, setup, now)
-    client_id = await client.add(
-        AddDownload(
-            source=cipher.decrypt(release.download_url_encrypted),
-            torrent_file=torrent_file,
-            category=category,
-            name=release.title,
-            save_path=save_path,
-            tags=["audioarr"],
-            # qBittorrent stops at the first limit it reaches: a ratio limit before the
-            # minimum seed time would end seeding too early (hit and run). It follows then.
-            seed_ratio_limit=limits.ratio_limit if limits.required_seconds <= 0 else None,
-            seed_time_limit_minutes=limits.time_limit_minutes,
-        )
+    download, wedged, wedge_note = await hand_to_client(
+        session,
+        release,
+        client,
+        cipher=cipher,
+        setup=setup,
+        download_settings=download_settings,
+        plan=plan,
+        mam=mam,
+        automatic=automatic,
+        now=now,
+        wish_id=wish.id,
+        # A failed download of the wish goes first: the client would take the release for it.
+        before_add=lambda: _drop_failed(session, wish, client, setup, now),
     )
-
-    download = await session.scalar(
-        select(Download).where(Download.client == setup.key, Download.client_id == client_id)
-    )
-    if download is None:
-        download = Download(client=setup.key, client_id=client_id)
-        session.add(download)
-    download.release_id = release.id
-    download.wish_id = wish.id
-    download.name = release.title
-    download.stage = DownloadStage.QUEUED
-    download.category = category
-    download.size_bytes = release.size_bytes
-    download.min_seed_seconds = limits.required_seconds
-    download.automatic = automatic
-    download.freeleech_wedge = torrent_file is not None
-    download.seed_satisfied_at = None
-    download.seed_warning = None
-    download.seed_warned_at = None
-    download.progress = 0.0
-    download.progress_changed_at = now
-    download.removed_at = None
-    download.error = None
-    await session.flush()
     if replaced is not None:
         await _retire(session, replaced, release, wish, client, setup, now, by=by)
 
@@ -410,7 +382,7 @@ async def grab(
         for other in (await volume_wishes(session, pack, volumes, wish)).values():
             if other.id != wish.id:
                 other.status_message = f"Kommt mit dem Sammel-Release: {release.title}"
-    wedge = " (mit Freeleech-Wedge)" if torrent_file is not None else ""
+    wedge = " (mit Freeleech-Wedge)" if wedged else ""
     record(
         session,
         "release.grabbed",
@@ -424,11 +396,83 @@ async def grab(
             "automatic": automatic,
             "indexer": release.indexer_name,
             "client": setup.key,
-            "wedge": torrent_file is not None,
+            "wedge": wedged,
         },
     )
     await session.flush()
     return download
+
+
+async def hand_to_client(
+    session: AsyncSession,
+    release: Release,
+    client: DownloadClient,
+    *,
+    cipher: SecretCipher,
+    setup: ClientSetup,
+    download_settings: DownloadSettings,
+    plan: GrabPlan,
+    mam: MamGuard | None,
+    automatic: bool,
+    now: datetime,
+    wish_id: int | None = None,
+    before_add: Callable[[], Awaitable[None]] | None = None,
+) -> tuple[Download, bool, str]:
+    """Give a release to the download client and record it in ``downloads`` (flushed).
+
+    The part of a grab that is the same for audiobooks (``grab``) and e-books
+    (``core/ebooks``): seed rules, freeleech wedge, category, the row. The checks before it are
+    the caller's. Returns the row, whether a wedge was spent and what to add to the message.
+    """
+    if not release.download_url_encrypted:
+        raise GrabError("Das Release hat keinen Download-Link")
+    # Usenet downloads are not seeded.
+    limits = seed_limits(release, download_settings) if setup.seeds else SeedLimits(0, None, None)
+    category = setup.category
+    save_path = setup.save_path
+    torrent_file, wedge_note = await _wedge_torrent(release, plan, mam)
+    await client.ensure_category(category, save_path)
+    if before_add is not None:
+        await before_add()
+    client_id = await client.add(
+        AddDownload(
+            source=cipher.decrypt(release.download_url_encrypted),
+            torrent_file=torrent_file,
+            category=category,
+            name=release.title,
+            save_path=save_path,
+            tags=["audioarr"],
+            # qBittorrent stops at the first limit it reaches: a ratio limit before the
+            # minimum seed time would end seeding too early (hit and run). It follows then.
+            seed_ratio_limit=limits.ratio_limit if limits.required_seconds <= 0 else None,
+            seed_time_limit_minutes=limits.time_limit_minutes,
+        )
+    )
+
+    download = await session.scalar(
+        select(Download).where(Download.client == setup.key, Download.client_id == client_id)
+    )
+    if download is None:
+        download = Download(client=setup.key, client_id=client_id)
+        session.add(download)
+    download.release_id = release.id
+    download.wish_id = wish_id
+    download.name = release.title
+    download.stage = DownloadStage.QUEUED
+    download.category = category
+    download.size_bytes = release.size_bytes
+    download.min_seed_seconds = limits.required_seconds
+    download.automatic = automatic
+    download.freeleech_wedge = torrent_file is not None
+    download.seed_satisfied_at = None
+    download.seed_warning = None
+    download.seed_warned_at = None
+    download.progress = 0.0
+    download.progress_changed_at = now
+    download.removed_at = None
+    download.error = None
+    await session.flush()
+    return download, torrent_file is not None, wedge_note
 
 
 async def _replaceable(
@@ -801,7 +845,24 @@ async def _usenet_failed(
 
 async def _imported(session: AsyncSession, download: Download) -> bool:
     """The book is in the library and no import of the download still reads its files."""
+    if await _ebook_waiting(session, download):
+        return False
     return _settled(download, await _import_statuses(session, download))
+
+
+async def _ebook_waiting(session: AsyncSession, download: Download) -> bool:
+    """An e-book request still has to file this download: its files must stay."""
+    if download.wish_id is not None:
+        return False
+    waiting = await session.scalar(
+        select(EbookRequest.id)
+        .where(
+            EbookRequest.download_id == download.id,
+            EbookRequest.status.in_((EbookStatus.DOWNLOADING, EbookStatus.FAILED)),
+        )
+        .limit(1)
+    )
+    return waiting is not None
 
 
 async def _import_statuses(session: AsyncSession, download: Download) -> set[ImportStatus]:
@@ -1146,6 +1207,8 @@ async def _done_seeding(
         and seeded >= settings.seed_time_limit_hours * 3600
     )
     if not (ratio_reached or time_reached):
+        return False
+    if await _ebook_waiting(session, download):
         return False
     # A pack has several imports: all of them have to be settled.
     return _settled(download, await _import_statuses(session, download))

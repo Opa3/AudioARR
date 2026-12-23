@@ -59,6 +59,7 @@ from audioarr.jobs import ai as ai_jobs
 from audioarr.jobs.abs_access import AccountAccess
 from audioarr.jobs.accounts import AccountLinks
 from audioarr.jobs.chapters import ChapterDoctor
+from audioarr.jobs.ebooks import EbookJobs
 from audioarr.jobs.importing import ImportRunner
 from audioarr.jobs.kinds import queue_request_tags
 from audioarr.jobs.library import LibrarySync
@@ -199,6 +200,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         pipeline.register(job_registry)
         app.state.pipeline = pipeline
+        # E-book requests (docs/ebooks.md). Adapters are read late, so tests can swap
+        # ``app.state.adapters``.
+        EbookJobs(
+            session_factory=session_factory,
+            settings_store=settings_store,
+            adapters=lambda: app.state.adapters,
+            cipher=cipher,
+            budget=search_budget,
+            queue=jobs,
+            mam=mam,
+        ).register(job_registry)
         # Better releases for books below the cutoff of their profile (core/upgrades.py).
         # Adapters are read late, so tests can swap ``app.state.adapters``.
         upgrades = UpgradeScanner(

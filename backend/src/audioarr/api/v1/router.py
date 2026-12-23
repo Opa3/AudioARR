@@ -13,6 +13,7 @@ from audioarr.api.v1 import (
     dashboard,
     discover,
     downloads,
+    ebooks,
     events,
     gaps,
     hardcover,
@@ -66,6 +67,7 @@ router.include_router(
 )
 router.include_router(settings.router, prefix="/settings", tags=["settings"])
 router.include_router(downloads.router, prefix="/downloads", tags=["downloads"])
+router.include_router(ebooks.router, prefix="/ebooks", tags=["ebooks"])
 router.include_router(history.router, prefix="/history", tags=["history"])
 router.include_router(imports.router, prefix="/imports", tags=["imports"])
 router.include_router(blocklist.router, prefix="/blocklist", tags=["blocklist"])

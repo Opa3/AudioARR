@@ -3,7 +3,7 @@ permissions granted or taken away per user (AP-180).
 
 Admins have no limits. For portal users every limit comes from their row in ``users`` or, when
 that is empty, from the settings section ``portal``. Limits count book wishes, so a series
-wish counts once per volume it asks for.
+wish counts once per volume it asks for, and e-book requests.
 """
 
 from collections.abc import Callable, Mapping
@@ -16,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from audioarr.core.auth import AuthMethod, Principal
 from audioarr.core.auth.roles import effective_roles
+from audioarr.core.ebooks.requests import NOT_COUNTED_PER_WEEK as _EBOOKS_NOT_COUNTED
+from audioarr.core.ebooks.requests import OPEN_STATUSES as _OPEN_EBOOKS
 from audioarr.core.permissions import (
     BuiltinRole,
     Permission,
@@ -26,7 +28,7 @@ from audioarr.core.permissions import (
 from audioarr.core.settings import AppSettings, PortalSettings
 from audioarr.core.types import Language
 from audioarr.core.wishes import OPEN_STATUSES
-from audioarr.db.models import User, Wish, WishStatus
+from audioarr.db.models import EbookRequest, User, Wish, WishStatus
 
 WEEK = timedelta(days=7)
 
@@ -37,6 +39,9 @@ Palette = Literal["graphit", "espresso", "hermes", "nous", "midnight", "ember", 
 look the app always had."""
 AppLocale = Literal["de", "en"]
 """The language of the app a person chose (``users.locale``)."""
+PortalView = Literal["classic", "shelf"]
+"""The look of the request app a person chose (``users.portal_view``); ``classic`` is the look
+it always had."""
 SeenHint = Literal["intro", "tour_admin", "tip_news", "tip_ask", "tip_mine"]
 """A part of the introduction a person saw: the two cards of the request app, the tour of the
 admin area, and the three tips of the request app. Each is shown once per account."""
@@ -204,13 +209,28 @@ def can_request(settings: AppSettings) -> Callable[[User], bool]:
 
 
 async def usage_of(session: AsyncSession, login: str, *, now: datetime) -> Usage:
-    """Book wishes of this login: open ones, and those of the last 7 days."""
+    """Book wishes and e-book requests of this login: open ones, and those of the last 7
+    days."""
     books = select(func.count(Wish.id)).where(Wish.requested_by == login, Wish.book_id.is_not(None))
-    open_wishes = await session.scalar(books.where(Wish.status.in_(OPEN_STATUSES)))
-    this_week = await session.scalar(
-        books.where(Wish.created_at >= now - WEEK, Wish.status.not_in(_NOT_COUNTED_PER_WEEK))
+    ebooks = select(func.count(EbookRequest.id)).where(EbookRequest.requested_by == login)
+    open_wishes = await session.scalar(books.where(Wish.status.in_(OPEN_STATUSES))) or 0
+    open_wishes += await session.scalar(ebooks.where(EbookRequest.status.in_(_OPEN_EBOOKS))) or 0
+    this_week = (
+        await session.scalar(
+            books.where(Wish.created_at >= now - WEEK, Wish.status.not_in(_NOT_COUNTED_PER_WEEK))
+        )
+        or 0
     )
-    return Usage(open_wishes=open_wishes or 0, wishes_this_week=this_week or 0)
+    this_week += (
+        await session.scalar(
+            ebooks.where(
+                EbookRequest.created_at >= now - WEEK,
+                EbookRequest.status.not_in(_EBOOKS_NOT_COUNTED),
+            )
+        )
+        or 0
+    )
+    return Usage(open_wishes=open_wishes, wishes_this_week=this_week)
 
 
 async def quota_of(
@@ -230,16 +250,22 @@ async def quota_of(
         # Room comes back when so many counted wishes left the 7 days that one more fits.
         counted = list(
             await session.scalars(
-                select(Wish.created_at)
-                .where(
+                select(Wish.created_at).where(
                     Wish.requested_by == login,
                     Wish.book_id.is_not(None),
                     Wish.created_at >= now - WEEK,
                     Wish.status.not_in(_NOT_COUNTED_PER_WEEK),
                 )
-                .order_by(Wish.created_at)
             )
         )
+        counted += await session.scalars(
+            select(EbookRequest.created_at).where(
+                EbookRequest.requested_by == login,
+                EbookRequest.created_at >= now - WEEK,
+                EbookRequest.status.not_in(_EBOOKS_NOT_COUNTED),
+            )
+        )
+        counted.sort()
         leaving = usage.wishes_this_week - limits.max_wishes_per_week
         if 0 <= leaving < len(counted):
             next_free_at = counted[leaving] + WEEK

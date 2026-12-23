@@ -1232,6 +1232,18 @@ class SettingsSearchSettings(SettingsSection):
     The index Filmarr reads (``/api/v1/settings-search/index``) works either way."""
 
 
+class EbookSettings(SettingsSection):
+    """E-books people ask for besides audiobooks (``core/ebooks``, ``docs/ebooks.md``)."""
+
+    section: ClassVar[str] = "ebooks"
+
+    enabled: bool = False
+    """Offer e-books in the request app. Off after the installation (new features start off)."""
+    folder: TrimmedStr = ""
+    """Folder the e-books are filed into, as AudioARR sees it. A folder of its own: not the
+    audiobook library and not inside it. Audiobookshelf can show it as a second library."""
+
+
 class UpdatesSettings(SettingsSection):
     """The hint that a newer release of AudioARR is out (``docs/updates.md``). Edited in the web
     UI (Einstellungen → Verbindungen)."""
@@ -1285,6 +1297,7 @@ class AppSettings(BaseModel):
     dashboard: DashboardSettings = Field(default_factory=DashboardSettings)
     settings_search: SettingsSearchSettings = Field(default_factory=SettingsSearchSettings)
     updates: UpdatesSettings = Field(default_factory=UpdatesSettings)
+    ebooks: EbookSettings = Field(default_factory=EbookSettings)
 
     def sections(self) -> dict[str, SettingsSection]:
         return {name: getattr(self, name) for name in type(self).model_fields}

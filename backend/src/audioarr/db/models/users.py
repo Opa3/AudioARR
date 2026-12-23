@@ -72,6 +72,9 @@ class User(TimestampMixin, Base):
     ``None``: never chose, the default look (Graphit) applies."""
     locale: Mapped[str | None] = mapped_column(String(8))
     """The language of the app the person chose (``de`` or ``en``), as ``theme``."""
+    portal_view: Mapped[str | None] = mapped_column(String(8))
+    """The look of the request app the person chose (``classic`` or ``shelf``), as ``theme``.
+    ``None``: never chose, the classic one applies."""
     seen_hints: Mapped[list[str] | None] = mapped_column(JSON)
     """Which parts of the introduction the person has seen (``core/users.py``, ``SeenHint``),
     so that they come once per account and not once per browser. ``None``: none."""
