@@ -33,6 +33,8 @@
 	import { forgetAnswers, leaveMine } from '#lib/mine/answering.svelte.ts';
 	import { scrollBehavior } from '#lib/motion.ts';
 	import Toast from '#lib/portal/Toast.svelte';
+	import Cart from '#lib/shelf/Cart.svelte';
+	import { look } from '#lib/theme.svelte.ts';
 	import {
 		closeStory,
 		mineAfterStory,
@@ -608,6 +610,11 @@
 			{/each}
 		</nav>
 	</div>
+
+	<!-- The cart of the bookshelf stays in reach on every view; a book's sheet lies over it. -->
+	{#if look.current === 'shelf' && user && sheetAsin === null && !storyShown && introMode === null}
+		<Cart />
+	{/if}
 
 	{#if sheetAsin}
 		<BookSheet asin={sheetAsin} onclose={close} />

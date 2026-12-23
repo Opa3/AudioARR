@@ -19,6 +19,7 @@ import {
 	dashboard,
 	discoverAi,
 	downloads,
+	ebooks,
 	email,
 	filmarr,
 	general,
@@ -165,7 +166,7 @@ export const catalog: Record<SettingsTabRoute, readonly CatalogPart[]> = {
 			text: 'roles.mappingsHelp'
 		})
 	],
-	'/settings/portal': [form(portal)],
+	'/settings/portal': [form(portal), form(ebooks)],
 	'/settings/notifications': [
 		form(notifications),
 		form(email),

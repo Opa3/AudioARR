@@ -109,6 +109,13 @@ export const kindLabel: Record<EditionKind, MessageKey> = {
 
 /** Known kinds of history events. Others show their dotted name. */
 export const eventLabel: Partial<Record<string, MessageKey>> = {
+	'ebook.approved': 'history.event.ebookApproved',
+	'ebook.cancelled': 'history.event.ebookCancelled',
+	'ebook.done': 'history.event.ebookDone',
+	'ebook.failed': 'history.event.ebookFailed',
+	'ebook.grabbed': 'history.event.ebookGrabbed',
+	'ebook.rejected': 'history.event.ebookRejected',
+	'ebook.requested': 'history.event.ebookRequested',
 	'wish.created': 'history.event.wishCreated',
 	'wish.cancelled': 'history.event.wishCancelled',
 	'wish.retried': 'history.event.wishRetried',

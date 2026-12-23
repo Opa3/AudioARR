@@ -28,7 +28,7 @@ messages built from it are German because they are shown as they are.
 
 import logging
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from types import TracebackType
@@ -58,6 +58,10 @@ AUDIO_CATEGORY = 3000
 """Newznab standard category "Audio". Prowlarr adds its subcategories to a search for it."""
 AUDIO_VIDEO_CATEGORY = 3020
 """Newznab standard category "Audio/Video": music videos, never an audiobook."""
+BOOK_CATEGORY = 7000
+"""Newznab standard category "Books". Prowlarr adds its subcategories to a search for it."""
+_NOT_EBOOKS = frozenset({7010, 7030})
+"""Books/Mags and Books/Comics: neither is a book to read."""
 
 _TORZNAB = "{http://torznab.com/schemas/2015/feed}"
 _NEWZNAB = "{http://www.newznab.com/DTD/2010/feeds/attributes/}"
@@ -266,6 +270,23 @@ class ProwlarrIndexer:
             raise errors[0]
         return results
 
+    async def search_ebooks(self, query: str, *, limit: int = 100) -> list[ReleaseCandidate]:
+        indexers = ebook_plan(await self.list_indexers(), self._indexer_id, usenet=self._usenet)
+        if not indexers:
+            raise IntegrationResponseError(f"{SYSTEM}: kein aktiver Indexer bietet E-Books")
+        limit = max(limit, 1)
+        results: list[ReleaseCandidate] = []
+        errors: list[IntegrationError] = []
+        for indexer in indexers:
+            try:
+                results.extend(await self._search_indexer(indexer, query, limit, ebooks=True))
+            except IntegrationError as exc:
+                errors.append(exc)
+                logger.warning("E-book search on indexer %s failed: %s", indexer.name, exc)
+        if errors and len(errors) == len(indexers):
+            raise errors[0]
+        return results
+
     async def _select_indexers(self, indexer_ids: list[str] | None) -> list[IndexerInfo]:
         known = {indexer.id: indexer for indexer in await self.list_indexers()}
         if indexer_ids is None:
@@ -276,12 +297,13 @@ class ProwlarrIndexer:
         return [known[indexer_id] for indexer_id in dict.fromkeys(indexer_ids)]
 
     async def _search_indexer(
-        self, indexer: IndexerInfo, query: str, limit: int
+        self, indexer: IndexerInfo, query: str, limit: int, *, ebooks: bool = False
     ) -> list[ReleaseCandidate]:
         usenet = indexer.protocol == DownloadProtocol.USENET.value
+        audio = AUDIO_CATEGORY if usenet else AUDIOBOOK_CATEGORY
         params = {
             "t": "search",
-            "cat": str(AUDIO_CATEGORY if usenet else AUDIOBOOK_CATEGORY),
+            "cat": str(BOOK_CATEGORY if ebooks else audio),
             "extended": "1",
             "limit": str(limit),
         }
@@ -318,7 +340,7 @@ class ProwlarrIndexer:
             ) from exc
         candidates = []
         for item in _parse_feed(response.text).iter("item"):
-            candidate = _parse_item(item, indexer)
+            candidate = _parse_item(item, indexer, ebooks=ebooks)
             if candidate is not None:
                 candidates.append(candidate)
         return candidates[:limit]
@@ -437,6 +459,30 @@ def is_mam(indexer: IndexerInfo) -> bool:
     return (indexer.definition or "").lower() == _MAM_DEFINITION
 
 
+def ebook_plan(
+    indexers: Iterable[IndexerInfo], chosen_id: str = "", *, usenet: bool = False
+) -> list[IndexerInfo]:
+    """The indexers an e-book search asks: one MyAnonamouse indexer (the chosen one if it
+    offers e-books, else the best priority), then the Usenet indexers if switched on."""
+
+    def offers(protocol: DownloadProtocol) -> list[IndexerInfo]:
+        return sorted(
+            (
+                indexer
+                for indexer in known
+                if indexer.enabled
+                and indexer.protocol == protocol.value
+                and indexer.supports_ebooks
+            ),
+            key=lambda indexer: indexer.priority,
+        )
+
+    known = list(indexers)
+    mam = [indexer for indexer in offers(DownloadProtocol.TORRENT) if is_mam(indexer)]
+    chosen = [indexer for indexer in mam if indexer.id == chosen_id] or mam
+    return [*chosen[:1], *(offers(DownloadProtocol.USENET) if usenet else [])]
+
+
 def mam_indexers(indexers: Iterable[IndexerInfo]) -> list[IndexerInfo]:
     """The MyAnonamouse indexers AudioARR may search, best Prowlarr priority first."""
     return sorted(
@@ -505,6 +551,7 @@ def _parse_indexer(raw: Any) -> IndexerInfo:
         supports_audiobooks=_has_audiobook_category(
             raw.get("capabilities"), usenet=protocol == DownloadProtocol.USENET.value
         ),
+        supports_ebooks=_has_category(raw.get("capabilities"), _is_ebook),
         priority=_priority(raw.get("priority")),
     )
 
@@ -519,13 +566,27 @@ def _priority(value: Any) -> int:
 def _has_audiobook_category(capabilities: Any, *, usenet: bool = False) -> bool:
     """Look for the audiobook category in the category tree, for a Usenet indexer for any
     audio category but Audio/Video. Unknown means "probably"."""
-    if not isinstance(capabilities, dict) or not isinstance(capabilities.get("categories"), list):
-        return True
 
     def wanted(category_id: Any) -> bool:
         if usenet:
             return _is_audio(category_id) and category_id != AUDIO_VIDEO_CATEGORY
         return bool(category_id == AUDIOBOOK_CATEGORY)
+
+    return _has_category(capabilities, wanted)
+
+
+def _is_ebook(category_id: Any) -> bool:
+    return (
+        isinstance(category_id, int)
+        and BOOK_CATEGORY <= category_id < BOOK_CATEGORY + 1000
+        and category_id not in _NOT_EBOOKS
+    )
+
+
+def _has_category(capabilities: Any, wanted: Callable[[Any], bool]) -> bool:
+    """Whether the category tree of an indexer has a wanted one. Unknown means "probably"."""
+    if not isinstance(capabilities, dict) or not isinstance(capabilities.get("categories"), list):
+        return True
 
     def contains(categories: list[Any]) -> bool:
         for category in categories:
@@ -580,7 +641,9 @@ def _parse_feed(text: str) -> ElementTree.Element:
     return root
 
 
-def _parse_item(item: ElementTree.Element, indexer: IndexerInfo) -> ReleaseCandidate | None:
+def _parse_item(
+    item: ElementTree.Element, indexer: IndexerInfo, *, ebooks: bool = False
+) -> ReleaseCandidate | None:
     title = _text(item, "title")
     guid = _text(item, "guid")
     if not title or not guid:
@@ -601,8 +664,12 @@ def _parse_item(item: ElementTree.Element, indexer: IndexerInfo) -> ReleaseCandi
     categories = {_int(element.text) for element in item.findall("category")}
     categories |= {_int(value) for value in attrs.get("category", [])}
     category_ids = sorted(category for category in categories if category is not None)
-    if category_ids and not _audiobook_hit(category_ids, usenet=usenet):
-        return None
+    if category_ids:
+        if ebooks:
+            if not any(_is_ebook(category) for category in category_ids):
+                return None
+        elif not _audiobook_hit(category_ids, usenet=usenet):
+            return None
 
     source = item.find("prowlarrindexer")
     enclosure = item.find("enclosure")

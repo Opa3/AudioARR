@@ -129,6 +129,7 @@ Wie AudioARR arbeitet:
   [Kapitelmarken prüfen und reparieren](docs/kapitel.md)
 - [Bibliothek: Ordnerscan, Audiobookshelf, prüfen, umsortieren, Doppelte, Lücken](docs/bibliothek.md)
 - [Request-App und Wunsch-Portal: Rollen, Freigabe, Rückfragen, Grenzen](docs/portal.md)
+- [E-Books anfragen](docs/ebooks.md)
 - [Oberfläche: Admin-Bereich und Request-App im Einzelnen](docs/oberflaeche.md)
 - [Entdecken: Startseite der Request-App, Detailseiten, Lieblingssprecher](docs/entdecken.md)
 - [Verfilmungen: welche Filme und Serien auf einem Buch beruhen, aus Wikidata](docs/verfilmungen.md)

@@ -11,7 +11,7 @@ from audioarr.db.models import M4bStatus
 LABELS = Path(__file__).parents[2] / "frontend" / "src" / "lib" / "wishes" / "labels.ts"
 
 # Where the kind sits among the arguments of the functions that write an event.
-RECORDERS = {"record": 1, "_record": 2, "note": 2}
+RECORDERS = {"record": 1, "_record": 2, "note": 2, "_event": 1}
 
 
 def _kinds(argument: ast.expr) -> Iterator[str]:

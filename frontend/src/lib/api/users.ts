@@ -110,6 +110,8 @@ export interface Me {
 	palette?: Palette | null;
 	/** The language of the app the person chose, `null`: never chose. */
 	locale?: 'de' | 'en' | null;
+	/** The look of the request app the person chose, `null`: never chose (the classic one). */
+	portal_view?: 'classic' | 'shelf' | null;
 	/** The parts of the introduction the person saw (`lib/account/hints.ts`). */
 	seen?: string[];
 }
@@ -161,6 +163,7 @@ export function updateMe(changes: {
 	theme?: 'system' | 'light' | 'dark' | null;
 	palette?: Palette | null;
 	locale?: 'de' | 'en' | null;
+	portal_view?: 'classic' | 'shelf' | null;
 	/** Parts of the introduction seen: added to those known, nothing is taken away. */
 	seen?: string[];
 }): Promise<Me> {

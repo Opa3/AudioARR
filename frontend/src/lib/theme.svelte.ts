@@ -19,6 +19,20 @@ export type Area = 'app' | 'admin';
 // The same keys and the same rules are in the inline script of app.html, before the first paint.
 const STORAGE_KEY = 'audioarr.theme';
 const PALETTE_KEY = 'audioarr.palette';
+const LOOK_KEY = 'audioarr.look';
+/** The ground (`--surface`) of the shelf look in layout.css. */
+const SHELF_BAR = '#131110';
+
+/**
+ * The look of the request app: the one it always had, or the bookshelf (docs/portal.md). The
+ * shelf brings its own dark colours, whatever theme and colour theme say.
+ */
+export const looks = ['classic', 'shelf'] as const;
+export type Look = (typeof looks)[number];
+
+function isLook(value: unknown): value is Look {
+	return typeof value === 'string' && (looks as readonly string[]).includes(value);
+}
 
 /** The colour of the browser's bar per theme: the ground (`--surface`) of layout.css. */
 const BAR: Record<Scheme, Record<Area, string>> = {
@@ -57,6 +71,8 @@ const stored = readStored(STORAGE_KEY);
 let saved = $state<Theme | null>(isTheme(stored) ? stored : null);
 const storedPalette = readStored(PALETTE_KEY);
 let savedPalette = $state<Palette | null>(isPalette(storedPalette) ? storedPalette : null);
+const storedLook = readStored(LOOK_KEY);
+let savedLook = $state<Look | null>(isLook(storedLook) ? storedLook : null);
 let area = $state<Area>(typeof location === 'undefined' ? 'admin' : areaOf(location.pathname));
 
 function apply(): void {
@@ -69,9 +85,12 @@ function apply(): void {
 	else root.dataset.theme = value;
 	if (colours === defaultPalette) delete root.dataset.palette;
 	else root.dataset.palette = colours;
+	const shelf = area === 'app' && savedLook === 'shelf';
+	if (shelf) root.dataset.look = 'shelf';
+	else delete root.dataset.look;
 	for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
 		// With the device's choice each tag holds the colour of its own scheme again.
-		meta.content = barColour(value, colours, area, meta.media);
+		meta.content = shelf ? SHELF_BAR : barColour(value, colours, area, meta.media);
 	}
 }
 
@@ -185,5 +204,36 @@ export const palette = {
 	/** `listener` hears of every choice made here. */
 	onChosen(listener: (value: Palette) => void): void {
 		onPaletteChosen = listener;
+	}
+};
+
+let onLookChosen: ((value: Look) => void) | null = null;
+
+/** The look of the request app, chosen and kept like the theme. */
+export const look = {
+	/** The look that applies in the request app: the choice, else the classic one. */
+	get current(): Look {
+		return savedLook ?? 'classic';
+	},
+	set current(value: Look) {
+		savedLook = value;
+		writeStored(LOOK_KEY, value);
+		withoutFades(apply);
+		onLookChosen?.(value);
+	},
+	/** What was chosen, `null`: nothing yet. */
+	get chosen(): Look | null {
+		return savedLook;
+	},
+	/** The choice the account has: shown and kept here like one made here, but not told on. */
+	adopt(value: Look): void {
+		if (savedLook === value) return;
+		savedLook = value;
+		writeStored(LOOK_KEY, value);
+		withoutFades(apply);
+	},
+	/** `listener` hears of every choice made here. */
+	onChosen(listener: (value: Look) => void): void {
+		onLookChosen = listener;
 	}
 };

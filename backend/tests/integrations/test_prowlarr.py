@@ -354,6 +354,19 @@ async def test_search_asks_only_usable_indexers_in_the_audiobook_category() -> N
     }
 
 
+async def test_an_ebook_search_asks_the_book_category_and_keeps_only_ebooks() -> None:
+    adapter, seen = prowlarr(default_routes())
+
+    async with adapter:
+        results = await adapter.search_ebooks("good omens")
+
+    searches = [request for request in seen if request.url.path.endswith("/newznab")]
+    assert [request.url.params["cat"] for request in searches] == ["7000"]
+    assert [candidate.title for candidate in results] == [
+        "Good Omens by Terry Pratchett, Neil Gaiman [ENG / EPUB]"
+    ]
+
+
 async def test_search_fills_the_release_candidate() -> None:
     adapter, _ = prowlarr(default_routes())
 

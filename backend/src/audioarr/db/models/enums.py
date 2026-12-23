@@ -120,6 +120,24 @@ class QuestionAnswer(StrEnum):
     NO = "no"
 
 
+class EbookStatus(StrEnum):
+    """Lifecycle of an e-book request (``core/ebooks``)."""
+
+    AWAITING_APPROVAL = "awaiting_approval"
+    """Asked by a portal user: nothing happens until an admin approves it."""
+    SEARCHING = "searching"
+    """Accepted: searched now, or waiting for its turn."""
+    NOT_FOUND = "not_found"
+    """No release that is surely the book. Searched again now and then."""
+    DOWNLOADING = "downloading"
+    DONE = "done"
+    """The file is in the e-book folder."""
+    FAILED = "failed"
+    """Something a person has to look at, for example a download without an e-book in it."""
+    REJECTED = "rejected"
+    CANCELLED = "cancelled"
+
+
 class DownloadStage(StrEnum):
     """Lifecycle of a download as AudioARR tracks it.
 

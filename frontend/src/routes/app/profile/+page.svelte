@@ -12,7 +12,7 @@
 	import Choice from '#lib/portal/Choice.svelte';
 	import PushSwitch from '#lib/portal/PushSwitch.svelte';
 	import { quotaSentence } from '#lib/portal/quota.ts';
-	import { appThemes, palette, theme } from '#lib/theme.svelte.ts';
+	import { appThemes, look, looks, palette, theme } from '#lib/theme.svelte.ts';
 	import { openIntro } from '#lib/tour/intro.svelte.ts';
 	import { ChevronRight } from '@lucide/svelte';
 	import { onMount } from 'svelte';
@@ -107,8 +107,24 @@
 
 		<section aria-labelledby="profile-look">
 			<h2 id="profile-look" class={heading}>{t('portal.profile.look')}</h2>
+			<p id="profile-view" class="mb-2 text-sm font-semibold text-fg-muted">
+				{t('shelf.profile.view')}
+			</p>
 			<Choice
-				labelledby="profile-look"
+				labelledby="profile-view"
+				value={look.current}
+				options={looks.map((choice) => ({ value: choice, label: t(`shelf.profile.${choice}`) }))}
+				onchange={(choice) => (look.current = choice)}
+			/>
+			{#if look.current === 'shelf'}
+				<!-- The bookshelf brings its own colours: theme and colour theme belong to the classic look. -->
+				<p class="mt-2 text-sm text-fg-muted">{t('shelf.profile.hint')}</p>
+			{/if}
+			<p id="profile-theme" class="mt-4 mb-2 text-sm font-semibold text-fg-muted">
+				{t('shelf.profile.colours')}
+			</p>
+			<Choice
+				labelledby="profile-theme"
 				value={theme.current}
 				options={appThemes.map((choice) => ({ value: choice, label: t(`portal.theme.${choice}`) }))}
 				onchange={(choice) => (theme.current = choice)}

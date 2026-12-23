@@ -66,6 +66,7 @@ async def test_me_shows_limits_and_usage(client: httpx.AsyncClient, login: Login
         "theme": None,
         "palette": None,
         "locale": None,
+        "portal_view": None,
         "seen": [],
     }
 

@@ -31,12 +31,16 @@ import { dashboardDe } from './dashboard.de';
 import { takeoverDe } from './takeover.de';
 import { settingsSearchDe } from './settingsSearch.de';
 import { updatesDe } from './updates.de';
+import { ebooksDe } from './ebooks.de';
+import { shelfDe } from './shelf.de';
 
 /** German is the reference: every key defined here must exist in all other languages. */
 export const de = {
 	...discoverDe,
 	...adaptationsDe,
 	...portalDe,
+	...ebooksDe,
+	...shelfDe,
 	...recapDe,
 	...wishOptionsDe,
 	...releasesDe,
@@ -577,6 +581,13 @@ export const de = {
 	'history.event.downloadFailed': 'Usenet-Download fehlgeschlagen',
 	'history.event.downloadHealed': 'Hängender Download ersetzt',
 	'history.event.downloadRemoved': 'Download entfernt',
+	'history.event.ebookApproved': 'E-Book freigegeben',
+	'history.event.ebookCancelled': 'E-Book zurückgezogen',
+	'history.event.ebookDone': 'E-Book abgelegt',
+	'history.event.ebookFailed': 'E-Book fehlgeschlagen',
+	'history.event.ebookGrabbed': 'E-Book-Download gestartet',
+	'history.event.ebookRejected': 'E-Book abgelehnt',
+	'history.event.ebookRequested': 'E-Book angefragt',
 	'history.event.releaseBlocked': 'Release gesperrt',
 	'history.event.releaseUnblocked': 'Release entsperrt',
 	'blocklist.title': 'Sperrliste',

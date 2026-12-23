@@ -31,6 +31,8 @@ class IndexerInfo(BaseModel):
     audio category but Audio/Video counts: they file audiobooks under Audio/Other and others."""
     priority: int = 25
     """Prowlarr's priority, 1 to 50: lower comes first."""
+    supports_ebooks: bool = True
+    """Whether the indexer offers e-books (Books, without magazines and comics)."""
 
 
 class ReleaseCandidate(BaseModel):
@@ -96,6 +98,11 @@ class Indexer(Protocol):
         (for Prowlarr: one MyAnonamouse indexer, and its Usenet indexers if those are switched
         on). ``limit`` is the maximum number of hits per indexer.
         """
+        ...
+
+    async def search_ebooks(self, query: str, *, limit: int = 100) -> list[ReleaseCandidate]:
+        """Search the e-book categories on the indexers that offer them: one MyAnonamouse
+        indexer and, if Usenet is switched on, the Usenet indexers."""
         ...
 
     async def aclose(self) -> None:

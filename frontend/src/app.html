@@ -50,17 +50,28 @@
 				}
 				const colours = Object.hasOwn(grounds, palette) ? grounds[palette] : null;
 				if (colours) root.dataset.palette = palette;
+				// The bookshelf look of the request app has its own dark ground.
+				let look = null;
+				try {
+					look = localStorage.getItem('audioarr.look');
+				} catch {
+					/* storage not available */
+				}
+				const shelf = area === 'app' && look === 'shelf';
+				if (shelf) root.dataset.look = 'shelf';
 				// The browser's bar takes the ground (--surface) of the theme that applies.
 				for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
 					const own = meta.media.includes('dark') ? 'dark' : 'light';
 					const scheme = theme === 'system' ? own : theme;
-					meta.content = colours
-						? colours[scheme === 'dark' ? 1 : 0]
-						: scheme === 'dark'
-							? '#141516'
-							: area === 'app'
-								? '#f6f4ef'
-								: '#f5f4ef';
+					meta.content = shelf
+						? '#131110'
+						: colours
+							? colours[scheme === 'dark' ? 1 : 0]
+							: scheme === 'dark'
+								? '#141516'
+								: area === 'app'
+									? '#f6f4ef'
+									: '#f5f4ef';
 				}
 			})();
 		</script>

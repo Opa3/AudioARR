@@ -25,7 +25,12 @@ from dataclasses import dataclass, field, replace
 
 from audioarr.core.catalog import is_omnibus_position, position_sort
 from audioarr.core.releases.parser import AudioFormat as ParsedFormat
-from audioarr.core.releases.parser import ParsedRelease, is_noise_word, without_file_specs
+from audioarr.core.releases.parser import (
+    ForeignMedia,
+    ParsedRelease,
+    is_noise_word,
+    without_file_specs,
+)
 from audioarr.core.types import EditionKind, Language
 from audioarr.db.models.enums import AudioFormat, Mp3Policy, WishVersion
 from audioarr.integrations.indexers.base import DownloadProtocol, ReleaseCandidate
@@ -165,6 +170,8 @@ class ReleaseScore:
     kind: EditionKind | None = None
     audio_format: AudioFormat | None = None
     bitrate_kbps: int | None = None
+    ebook_format: str | None = None
+    """Only set by ``score_ebook``."""
 
     @property
     def accepted(self) -> bool:
@@ -202,6 +209,62 @@ def score_release(
     _match(result, candidate, parsed, wanted)
     _quality(result, candidate, wanted, rules, attributes)
     return result
+
+
+# --- e-books -----------------------------------------------------------------------------
+
+EBOOK_FORMATS = ("epub", "azw3", "mobi", "pdf")
+"""The e-book formats AudioARR takes, best first."""
+_EBOOK_WORDS = ("ebook", "e book", *EBOOK_FORMATS)
+"""What an e-book release says about itself: it makes it no other book."""
+_EBOOK_FORMAT = re.compile(r"(?<![a-z0-9])(epub|azw3|mobi|pdf)(?![a-z0-9])", re.IGNORECASE)
+_AUDIO_WORDS = re.compile(
+    r"(?<![a-z0-9])(m4b|m4a|mp3|flac|audiobook|h(?:ö|oe)rbuch)(?![a-z0-9])", re.IGNORECASE
+)
+_EBOOK_MAX_BYTES = 1_000_000_000
+"""An e-book is small. A release above this is a collection or something else."""
+
+
+def score_ebook(
+    candidate: ReleaseCandidate, parsed: ParsedRelease, wanted: WantedBook
+) -> ReleaseScore:
+    """``score_release`` for an e-book: the same question "is it the book?", then format and
+    size instead of the quality profile. ``audio_format`` stays empty; ``ebook_format`` is
+    the best format the release names."""
+    result = ReleaseScore()
+    result.language = _language(candidate, parsed)
+    if parsed.foreign_media not in (None, ForeignMedia.EBOOK):
+        result.reject(f"Kein E-Book ({parsed.foreign_media.value})")
+    wanted = replace(wanted, other_titles=wanted.other_titles | frozenset(_EBOOK_WORDS))
+    _match(result, candidate, parsed, wanted)
+
+    formats = ebook_formats(candidate)
+    if formats:
+        best = next((fmt for fmt in EBOOK_FORMATS if fmt in formats), None)
+        if best is None:
+            result.reject(f"Kein passendes E-Book-Format ({', '.join(sorted(formats))})")
+        else:
+            result.ebook_format = best
+            result.add(10 * (len(EBOOK_FORMATS) - EBOOK_FORMATS.index(best)), best.upper())
+    elif parsed.format is not None or _AUDIO_WORDS.search(candidate.title):
+        result.reject("Hörbuch, kein E-Book")
+    else:
+        result.add(-10, "Format nicht angegeben")
+    if candidate.size_bytes is not None and candidate.size_bytes > _EBOOK_MAX_BYTES:
+        result.reject("Zu groß für ein E-Book")
+    if candidate.protocol is DownloadProtocol.TORRENT and candidate.seeders == 0:
+        result.reject("Keine Seeder")
+    elif candidate.seeders:
+        result.add(min(int(math.log2(candidate.seeders + 1) * 2), 12), "Seeder")
+    return result
+
+
+def ebook_formats(candidate: ReleaseCandidate) -> set[str]:
+    """The file types a release names: the indexer's list, else the name."""
+    listed = candidate.attributes.get("filetypes")
+    if isinstance(listed, list) and listed:
+        return {str(name).lower() for name in listed}
+    return {found.lower() for found in _EBOOK_FORMAT.findall(candidate.title)}
 
 
 # --- is it the book? ---------------------------------------------------------------------

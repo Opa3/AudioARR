@@ -9,7 +9,9 @@ so a new field shows up in the API and its OpenAPI description without changes h
 """
 
 import asyncio
+import os
 from collections.abc import Callable, Coroutine
+from pathlib import Path
 from typing import Annotated, Any
 from uuid import uuid4
 
@@ -26,6 +28,7 @@ from audioarr.core.settings import (
     AiSettings,
     AudiobookshelfSettings,
     DownloadClientSettings,
+    EbookSettings,
     EmailSettings,
     FilmarrSettings,
     HardcoverSettings,
@@ -51,6 +54,7 @@ from audioarr.integrations.base import ConnectionTestResult, IntegrationError
 from audioarr.integrations.github.releases import REPOSITORY
 from audioarr.integrations.indexers.prowlarr import mam_indexers
 from audioarr.integrations.notify.base import Category, Notification, Notifier
+from audioarr.jobs.ebooks import ebook_folder_problem
 from audioarr.jobs.kinds import queue_account_limits, queue_request_tags
 
 EXPOSED_SECTIONS: tuple[str, ...] = (
@@ -81,6 +85,7 @@ EXPOSED_SECTIONS: tuple[str, ...] = (
     "dashboard",
     "settings_search",
     "updates",
+    "ebooks",
 )
 """Sections this API shows and changes. ``auth`` and ``oidc`` belong to the login API, the
 token of the chat agent (``hermes_access``) to ``api/v1/hermes.py``."""
@@ -236,6 +241,21 @@ def _preview[T: SettingsSection](
     return section
 
 
+def _check_ebook_folder(store: SettingsStore, changes: dict[str, Any]) -> None:
+    """E-books can only be switched on with a folder they can be filed into."""
+    section = _preview(store, EbookSettings, changes)
+    if not section.enabled:
+        return
+    settings = store.current.model_copy(update={"ebooks": section})
+    problem = ebook_folder_problem(settings)
+    if problem is None and not Path(section.folder).is_dir():
+        problem = "Diesen Ordner gibt es nicht (im Container von AudioARR)"
+    elif problem is None and not os.access(section.folder, os.W_OK):
+        problem = "In diesen Ordner darf AudioARR nicht schreiben"
+    if problem is not None:
+        raise _rejected(InvalidSettingError("ebooks", {"folder": problem}))
+
+
 # --- Read and change -----------------------------------------------------------------------
 
 
@@ -260,6 +280,8 @@ def _add_section_routes(name: str) -> None:
         changes: Annotated[changes_model, Body()],  # type: ignore[valid-type]
     ) -> dict[str, Any]:
         values = _changes(changes)
+        if name == "ebooks":
+            _check_ebook_folder(store, values)
         try:
             section = await store.update(name, values)
         except InvalidSettingError as error:

@@ -369,6 +369,12 @@ class FakeIndexer:
             raise self.error
         return [hit.model_copy(deep=True) for hit in self.hits.get(query, [])]
 
+    async def search_ebooks(self, query: str, *, limit: int = 100) -> list[ReleaseCandidate]:
+        self.queries.append(query)
+        if self.error is not None:
+            raise self.error
+        return [hit.model_copy(deep=True) for hit in self.hits.get(query, [])]
+
     async def aclose(self) -> None:
         self.closed = True
 

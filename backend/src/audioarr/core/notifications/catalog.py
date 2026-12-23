@@ -29,6 +29,14 @@ ADMIN_EVENTS: dict[str, dict[Category, str]] = {
     "release.grabbed": {Category.ACTIVITY: "Download gestartet"},
     "import.rejected": {Category.ACTIVITY: "Download unbrauchbar, es wird weiter gesucht"},
     "system.restored": {Category.ACTIVITY: "Sicherung eingespielt"},
+    # E-book requests (docs/ebooks.md). Like wishes, one that waits for approval is attention.
+    "ebook.requested": {
+        Category.ATTENTION: "E-Book-Wunsch wartet auf Freigabe",
+        Category.ACTIVITY: "Neuer E-Book-Wunsch",
+    },
+    "ebook.grabbed": {Category.ACTIVITY: "E-Book-Download gestartet"},
+    "ebook.done": {Category.AVAILABLE: "E-Book ist da"},
+    "ebook.failed": {Category.ERROR: "E-Book fehlgeschlagen"},
     "report.created": {Category.ATTENTION: "Problem gemeldet"},
     "report.commented": {Category.ACTIVITY: "Antwort auf eine Problem-Meldung"},
     # MyAnonamouse: seed time and account (UP-21, docs/mam.md)
