@@ -5,6 +5,8 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+## 0.18.0 – 2026-12-24
+
 Der Chat-Agent kann jetzt, was er bei Filmarr schon konnte, und fragt E-Books an. Migration 0046;
 AudioARR legt vorher selbst eine Kopie der Datenbank an. Danach den Skill für Hermes neu kopieren
 (1.5.0) und im Chat `/reset` schicken.
