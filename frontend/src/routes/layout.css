@@ -922,12 +922,13 @@
 /*
  * Cards of different height (settings, system): they flow into columns on a wide monitor. Plain
  * CSS outside the layers, so that it wins over the grid and max width the list has below that.
+ * `--uw-card` is the least width of a column, for pages whose cards need more room.
  */
 @media (width >= 125rem) {
 	.uw-cards.uw-cards {
 		display: block;
 		max-width: none;
-		columns: 36rem;
+		columns: var(--uw-card, 36rem);
 		column-gap: 1.5rem;
 	}
 

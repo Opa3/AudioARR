@@ -22,6 +22,14 @@ AudioARR legt vorher selbst eine Kopie der Datenbank an. Danach den Skill für H
 - **Hermes-Seite.** Die Werkzeuge stehen in einer eigenen Karte wie in Filmarr, mit dem Namen in
   Hermes, ob sie etwas ändern oder entfernen und welchen Schalter sie brauchen.
 
+### Behoben
+
+- **Statistik auf Ultrawide-Monitoren.** Die Seite nutzt jetzt die ganze Breite: die Kennzahlen in
+  einer Reihe, darunter die Karten in zwei Spalten, ab 2800 px in drei. Bisher blieb rechts die
+  Hälfte leer.
+- **Balken in der Statistik** laufen bei langen Buchtiteln nicht mehr aus der Karte, auch nicht auf
+  dem Handy. Zu lange Titel werden gekürzt.
+
 ## 0.17.0 – 2026-12-24
 
 Ausfall-Alarm mit Push für Admins, fertige E-Books zum Lesen in Audiobookshelf, ein Chat-Agent, der

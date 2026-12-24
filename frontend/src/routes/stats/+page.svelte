@@ -115,6 +115,9 @@
 	}
 
 	const listeningOk = $derived(listening?.status === 'ok' ? listening : null);
+
+	const card =
+		'grid grid-cols-[minmax(0,1fr)] gap-5 rounded-lg border border-border bg-surface-raised px-4 py-4 transition-opacity';
 </script>
 
 <PageHeader title={t('stats.title')}>
@@ -134,7 +137,7 @@
 	{/snippet}
 </PageHeader>
 
-<div class="uw-cards grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
+<div class="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6 uw:max-w-none">
 	{#if problem && !stats}
 		<p role="alert" class="rounded-lg border border-border bg-surface-raised px-4 py-6 text-danger">
 			{problem}
@@ -142,63 +145,64 @@
 	{:else if !stats}
 		<p class="text-fg-muted">{t('common.loading')}</p>
 	{:else}
-		<div class={['grid gap-6 transition-opacity', loading && 'opacity-60']}>
-			<!-- At a glance -->
-			<div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-				<StatTile
-					label={t('stats.tile.books')}
-					value={count(stats.library.items)}
-					hint={t('stats.tile.managed', { count: count(stats.library.managed_items) })}
-				/>
-				<StatTile label={t('stats.tile.duration')} value={hours(stats.library.duration_seconds)} />
-				<StatTile
-					label={t('stats.tile.size')}
-					value={bytes(stats.library.size_bytes)}
-					aside={libraryDisk?.total_bytes
-						? t('stats.tile.share', {
-								percent: formatShare(stats.library.size_bytes / libraryDisk.total_bytes, locale),
-								total: bytes(libraryDisk.total_bytes)
-							})
-						: undefined}
-					hint={libraryDisk?.free_bytes != null
-						? t('stats.tile.free', { free: bytes(libraryDisk.free_bytes) })
-						: undefined}
-				/>
-				<StatTile
-					label={t('stats.tile.listened')}
-					value={listeningOk ? hours(listeningOk.total_seconds) : null}
-					hint={listeningOk
-						? t('stats.tile.listeners', { count: count(listeningOk.listeners.length) })
-						: undefined}
-				/>
-				<StatTile
-					label={t('stats.tile.requests')}
-					value={count(stats.requests.totals.total)}
-					hint={t('stats.tile.open', { count: count(stats.requests.totals.open) })}
-				/>
-				<StatTile
-					label={t('stats.tile.fulfilled')}
-					value={count(stats.requests.totals.fulfilled)}
-				/>
-				<StatTile
-					label={t('stats.tile.downloads')}
-					value={count(stats.downloads.completed)}
-					hint={t('stats.tile.active', { count: count(stats.downloads.active) })}
-				/>
-				<StatTile
-					label={t('stats.tile.ratio')}
-					value={stats.downloads.average_ratio === null
-						? null
-						: formatRatio(stats.downloads.average_ratio, locale)}
-					hint={t('stats.tile.uploaded', { size: bytes(stats.downloads.uploaded_bytes) })}
-				/>
-			</div>
+		<!-- At a glance -->
+		<div
+			class={[
+				'grid grid-cols-2 gap-3 transition-opacity md:grid-cols-4 uw:grid-cols-8',
+				loading && 'opacity-60'
+			]}
+		>
+			<StatTile
+				label={t('stats.tile.books')}
+				value={count(stats.library.items)}
+				hint={t('stats.tile.managed', { count: count(stats.library.managed_items) })}
+			/>
+			<StatTile label={t('stats.tile.duration')} value={hours(stats.library.duration_seconds)} />
+			<StatTile
+				label={t('stats.tile.size')}
+				value={bytes(stats.library.size_bytes)}
+				aside={libraryDisk?.total_bytes
+					? t('stats.tile.share', {
+							percent: formatShare(stats.library.size_bytes / libraryDisk.total_bytes, locale),
+							total: bytes(libraryDisk.total_bytes)
+						})
+					: undefined}
+				hint={libraryDisk?.free_bytes != null
+					? t('stats.tile.free', { free: bytes(libraryDisk.free_bytes) })
+					: undefined}
+			/>
+			<StatTile
+				label={t('stats.tile.listened')}
+				value={listeningOk ? hours(listeningOk.total_seconds) : null}
+				hint={listeningOk
+					? t('stats.tile.listeners', { count: count(listeningOk.listeners.length) })
+					: undefined}
+			/>
+			<StatTile
+				label={t('stats.tile.requests')}
+				value={count(stats.requests.totals.total)}
+				hint={t('stats.tile.open', { count: count(stats.requests.totals.open) })}
+			/>
+			<StatTile label={t('stats.tile.fulfilled')} value={count(stats.requests.totals.fulfilled)} />
+			<StatTile
+				label={t('stats.tile.downloads')}
+				value={count(stats.downloads.completed)}
+				hint={t('stats.tile.active', { count: count(stats.downloads.active) })}
+			/>
+			<StatTile
+				label={t('stats.tile.ratio')}
+				value={stats.downloads.average_ratio === null
+					? null
+					: formatRatio(stats.downloads.average_ratio, locale)}
+				hint={t('stats.tile.uploaded', { size: bytes(stats.downloads.uploaded_bytes) })}
+			/>
+		</div>
+	{/if}
 
+	<div class="uw-cards grid grid-cols-[minmax(0,1fr)] gap-6 [--uw-card:48rem]">
+		{#if stats}
 			<!-- Storage and library (AP-220) -->
-			<section
-				class="grid gap-5 rounded-lg border border-border bg-surface-raised px-4 py-4"
-				aria-labelledby="storage-title"
-			>
+			<section class={[card, loading && 'opacity-60']} aria-labelledby="storage-title">
 				<div>
 					<h2 id="storage-title" class="font-semibold">{t('stats.storage.title')}</h2>
 					<p class="mt-0.5 text-sm text-fg-muted">
@@ -299,10 +303,7 @@
 			</section>
 
 			<!-- Requests (AP-221) -->
-			<section
-				class="grid gap-5 rounded-lg border border-border bg-surface-raised px-4 py-4"
-				aria-labelledby="requests-title"
-			>
+			<section class={[card, loading && 'opacity-60']} aria-labelledby="requests-title">
 				<div>
 					<h2 id="requests-title" class="font-semibold">{t('stats.requests.title')}</h2>
 					<p class="mt-0.5 text-sm text-fg-muted">{t('stats.requests.help')}</p>
@@ -403,10 +404,7 @@
 			</section>
 
 			<!-- Downloads (AP-221) -->
-			<section
-				class="grid gap-5 rounded-lg border border-border bg-surface-raised px-4 py-4"
-				aria-labelledby="downloads-title"
-			>
+			<section class={[card, loading && 'opacity-60']} aria-labelledby="downloads-title">
 				<h2 id="downloads-title" class="font-semibold">{t('stats.downloads.title')}</h2>
 
 				{#if stats.downloads.total === 0}
@@ -475,117 +473,117 @@
 					</div>
 				{/if}
 			</section>
-		</div>
-	{/if}
-
-	<!-- Listening in Audiobookshelf (AP-222) -->
-	<section
-		class={[
-			'grid gap-5 rounded-lg border border-border bg-surface-raised px-4 py-4 transition-opacity',
-			listeningLoading && listening && 'opacity-60'
-		]}
-		aria-labelledby="listening-title"
-		aria-busy={listeningLoading}
-	>
-		<div>
-			<h2 id="listening-title" class="font-semibold">{t('stats.listening.title')}</h2>
-			<p class="mt-0.5 text-sm text-fg-muted">
-				{t('stats.listening.help')}
-				{#if listening?.loaded_at}
-					<span title={formatDateTime(listening.loaded_at, locale)}>
-						{t('stats.listening.loaded', { time: formatRelative(listening.loaded_at, locale) })}
-					</span>
-				{/if}
-			</p>
-		</div>
-
-		{#if listeningProblem && !listening}
-			<p role="alert" class="text-sm text-danger">{listeningProblem}</p>
-		{:else if !listening}
-			<p class="text-sm text-fg-muted">{t('stats.listening.loading')}</p>
-		{:else if listening.status !== 'ok'}
-			<div class="grid justify-items-start gap-2 text-sm">
-				<p class={listening.status === 'unavailable' ? 'text-danger' : 'text-fg-muted'}>
-					{listening.message}
-				</p>
-				<a href={resolve('/settings/connections')} class="link">
-					{t('stats.listening.settings')}
-				</a>
-			</div>
-		{:else if listening.listeners.length === 0}
-			<p class="text-sm text-fg-muted">{t('stats.listening.none')}</p>
-		{:else}
-			{#if listening.failed_accounts > 0}
-				<p class="text-sm text-warn">
-					{t('stats.listening.failed', { count: count(listening.failed_accounts) })}
-				</p>
-			{/if}
-
-			<div class="overflow-x-auto">
-				<table class="w-full text-left text-sm">
-					<caption class="mb-2 text-left text-sm font-medium">{t('stats.listening.people')}</caption
-					>
-					<thead class="text-xs text-fg-muted">
-						<tr>
-							<th scope="col" class="py-1 pr-3 font-medium">{t('stats.col.account')}</th>
-							<th scope="col" class="py-1 pr-3 font-medium">{t('stats.col.login')}</th>
-							<th scope="col" class="py-1 pr-3 text-right font-medium">{t('stats.col.listened')}</th
-							>
-							<th scope="col" class="py-1 pr-3 text-right font-medium">{t('stats.col.recent')}</th>
-							<th scope="col" class="py-1 text-right font-medium">{t('stats.col.books')}</th>
-						</tr>
-					</thead>
-					<tbody class="divide-y divide-border">
-						{#each listening.listeners as listener (listener.abs_user_id)}
-							<tr>
-								<td class="py-1.5 pr-3">{listener.username}</td>
-								<td class="py-1.5 pr-3">
-									{#if listener.login}
-										{listener.name ?? listener.login}
-									{:else}
-										<span class="text-fg-muted">{t('stats.listening.notLinked')}</span>
-									{/if}
-								</td>
-								<td class="py-1.5 pr-3 text-right tabular-nums">{hours(listener.seconds)}</td>
-								<td class="py-1.5 pr-3 text-right tabular-nums">
-									{hours(listener.recent_seconds)}
-								</td>
-								<td class="py-1.5 text-right tabular-nums">{count(listener.books)}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-
-			<div class="grid gap-6 md:grid-cols-2">
-				<BarList title={t('stats.listening.authors')} rows={rankRows(listening.authors)} />
-				<BarList
-					title={t('stats.listening.books')}
-					rows={listening.books.map((book) => ({
-						key: book.library_item_id,
-						label: book.title,
-						value: book.seconds,
-						display: hours(book.seconds),
-						detail: [
-							book.authors.join(', '),
-							t('stats.listening.listeners', {
-								count: count(book.listeners)
-							})
-						]
-							.filter(Boolean)
-							.join(' · ')
-					}))}
-				/>
-				<BarList title={t('stats.listening.narrators')} rows={rankRows(listening.narrators)} />
-				<MonthlyBars
-					title={t('stats.listening.months')}
-					months={listening.months.map((entry) => ({
-						month: entry.month,
-						value: entry.seconds / 3600
-					}))}
-					format={(value) => formatHours(value * 3600, locale)}
-				/>
-			</div>
 		{/if}
-	</section>
+
+		<!-- Listening in Audiobookshelf (AP-222) -->
+		<section
+			class={[card, listeningLoading && listening && 'opacity-60']}
+			aria-labelledby="listening-title"
+			aria-busy={listeningLoading}
+		>
+			<div>
+				<h2 id="listening-title" class="font-semibold">{t('stats.listening.title')}</h2>
+				<p class="mt-0.5 text-sm text-fg-muted">
+					{t('stats.listening.help')}
+					{#if listening?.loaded_at}
+						<span title={formatDateTime(listening.loaded_at, locale)}>
+							{t('stats.listening.loaded', { time: formatRelative(listening.loaded_at, locale) })}
+						</span>
+					{/if}
+				</p>
+			</div>
+
+			{#if listeningProblem && !listening}
+				<p role="alert" class="text-sm text-danger">{listeningProblem}</p>
+			{:else if !listening}
+				<p class="text-sm text-fg-muted">{t('stats.listening.loading')}</p>
+			{:else if listening.status !== 'ok'}
+				<div class="grid justify-items-start gap-2 text-sm">
+					<p class={listening.status === 'unavailable' ? 'text-danger' : 'text-fg-muted'}>
+						{listening.message}
+					</p>
+					<a href={resolve('/settings/connections')} class="link">
+						{t('stats.listening.settings')}
+					</a>
+				</div>
+			{:else if listening.listeners.length === 0}
+				<p class="text-sm text-fg-muted">{t('stats.listening.none')}</p>
+			{:else}
+				{#if listening.failed_accounts > 0}
+					<p class="text-sm text-warn">
+						{t('stats.listening.failed', { count: count(listening.failed_accounts) })}
+					</p>
+				{/if}
+
+				<div class="overflow-x-auto">
+					<table class="w-full text-left text-sm">
+						<caption class="mb-2 text-left text-sm font-medium"
+							>{t('stats.listening.people')}</caption
+						>
+						<thead class="text-xs text-fg-muted">
+							<tr>
+								<th scope="col" class="py-1 pr-3 font-medium">{t('stats.col.account')}</th>
+								<th scope="col" class="py-1 pr-3 font-medium">{t('stats.col.login')}</th>
+								<th scope="col" class="py-1 pr-3 text-right font-medium"
+									>{t('stats.col.listened')}</th
+								>
+								<th scope="col" class="py-1 pr-3 text-right font-medium">{t('stats.col.recent')}</th
+								>
+								<th scope="col" class="py-1 text-right font-medium">{t('stats.col.books')}</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-border">
+							{#each listening.listeners as listener (listener.abs_user_id)}
+								<tr>
+									<td class="py-1.5 pr-3">{listener.username}</td>
+									<td class="py-1.5 pr-3">
+										{#if listener.login}
+											{listener.name ?? listener.login}
+										{:else}
+											<span class="text-fg-muted">{t('stats.listening.notLinked')}</span>
+										{/if}
+									</td>
+									<td class="py-1.5 pr-3 text-right tabular-nums">{hours(listener.seconds)}</td>
+									<td class="py-1.5 pr-3 text-right tabular-nums">
+										{hours(listener.recent_seconds)}
+									</td>
+									<td class="py-1.5 text-right tabular-nums">{count(listener.books)}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+
+				<div class="grid gap-6 md:grid-cols-2">
+					<BarList title={t('stats.listening.authors')} rows={rankRows(listening.authors)} />
+					<BarList
+						title={t('stats.listening.books')}
+						rows={listening.books.map((book) => ({
+							key: book.library_item_id,
+							label: book.title,
+							value: book.seconds,
+							display: hours(book.seconds),
+							detail: [
+								book.authors.join(', '),
+								t('stats.listening.listeners', {
+									count: count(book.listeners)
+								})
+							]
+								.filter(Boolean)
+								.join(' · ')
+						}))}
+					/>
+					<BarList title={t('stats.listening.narrators')} rows={rankRows(listening.narrators)} />
+					<MonthlyBars
+						title={t('stats.listening.months')}
+						months={listening.months.map((entry) => ({
+							month: entry.month,
+							value: entry.seconds / 3600
+						}))}
+						format={(value) => formatHours(value * 3600, locale)}
+					/>
+				</div>
+			{/if}
+		</section>
+	</div>
 </div>

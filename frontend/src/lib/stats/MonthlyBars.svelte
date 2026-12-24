@@ -24,7 +24,7 @@
 	let active = $state<number | null>(null);
 </script>
 
-<figure class="grid gap-2">
+<figure class="grid min-w-0 content-start gap-2">
 	<figcaption class="text-sm font-medium">{title}</figcaption>
 
 	{#if empty}
