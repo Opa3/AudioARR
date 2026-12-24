@@ -109,7 +109,8 @@ Wer die Rechte für Wünsche hat (ansehen oder verwalten), sieht die Seite ebenf
 ## Benachrichtigungen
 
 Admins bekommen Meldungen zu neuen, geladenen, fertigen und gescheiterten E-Books über die
-eingerichteten [Kanäle](benachrichtigungen.md).
+eingerichteten [Kanäle](benachrichtigungen.md#was-wohin-geht), in denselben Gruppen wie bei
+Hörbüchern.
 
 Wer angefragt hat, bekommt dieselben [eigenen Nachrichten](benachrichtigungen.md#nachrichten-pro-person-ap-192)
 wie bei einem Hörbuch: freigegeben, abgelehnt (mit Grund), Download gestartet (Vorgabe aus) und

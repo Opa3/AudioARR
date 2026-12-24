@@ -48,7 +48,13 @@ from audioarr.core.settings import (
     MamSettings,
     SabnzbdSettings,
 )
-from audioarr.core.wishes import OPEN_STATUSES, close_waiting_imports, refresh_parent, set_status
+from audioarr.core.wishes import (
+    OPEN_STATUSES,
+    close_waiting_imports,
+    record_needs_attention,
+    refresh_parent,
+    set_status,
+)
 from audioarr.db.base import utcnow
 from audioarr.db.models import (
     Download,
@@ -727,6 +733,9 @@ async def poll_downloads(
                 if wish is not None and wish.status is WishStatus.DOWNLOADING:
                     wish.status = WishStatus.NEEDS_ATTENTION
                     wish.status_message = f"{setup.name} meldet einen Fehler: {download.error}"
+                    record_needs_attention(
+                        session, wish, wish.status_message, download_id=download.id
+                    )
                     await _parent(session, wish)
                 result.failed.append(download.id)
             elif download.stage in COMPLETE_STAGES and not was_complete:
@@ -1161,6 +1170,9 @@ async def _start_pack_imports(
                 target.status_message = (
                     f"Der Band ist im Sammel-Release {download.name} nicht zu erkennen. "
                     "Bitte von Hand importieren oder ein anderes Release wählen."
+                )
+                record_needs_attention(
+                    session, target, target.status_message, download_id=download.id
                 )
                 await _parent(session, target)
             continue

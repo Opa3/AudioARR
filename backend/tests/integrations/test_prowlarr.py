@@ -261,6 +261,7 @@ async def test_connection_test_reports_problems_instead_of_raising(
     assert not result.ok
     assert expected in result.message
     assert API_KEY not in result.message
+    assert result.refused is (response.status_code == 401)
 
 
 async def test_connection_test_survives_an_unreachable_host() -> None:
@@ -275,6 +276,7 @@ async def test_connection_test_survives_an_unreachable_host() -> None:
     assert not result.ok
     assert "nicht erreichbar" in result.message
     assert "prowlarr.test" not in result.message
+    assert not result.refused
 
 
 async def test_connection_test_fails_without_an_audiobook_indexer() -> None:

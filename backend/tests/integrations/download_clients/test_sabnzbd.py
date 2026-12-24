@@ -78,6 +78,7 @@ async def test_the_test_asks_for_the_api_key_and_not_the_nzb_key(
     assert "Zugriff verweigert" in result.message
     assert "Config → General" in result.message
     assert key not in result.message
+    assert result.refused
 
 
 async def test_older_versions_answer_a_wrong_key_with_text(fake: FakeSabnzbd) -> None:

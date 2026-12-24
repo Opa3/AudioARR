@@ -10,7 +10,7 @@ import asyncio
 import contextlib
 import logging
 import shutil
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -24,6 +24,8 @@ from audioarr.backup import list_backups, pending_restore
 from audioarr.config import Settings
 from audioarr.connections import Adapters, NotConfiguredError
 from audioarr.core.mam import MamGuard
+from audioarr.core.notifications import channel_settings
+from audioarr.core.service_names import settings_page
 from audioarr.core.settings import AppSettings, SettingsStore
 from audioarr.db.base import utcnow
 from audioarr.db.models import (
@@ -35,7 +37,11 @@ from audioarr.db.models import (
     JobStatus,
     NotificationDelivery,
 )
-from audioarr.integrations.base import ConnectionTestResult, IntegrationError
+from audioarr.integrations.base import (
+    ConnectionTestResult,
+    IntegrationAuthError,
+    IntegrationError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +68,19 @@ class CheckStatus(StrEnum):
     """Not set up, nothing to check."""
 
 
+class Reach(StrEnum):
+    """Whether a service answers, for the watch over outages (``outages.py``)."""
+
+    UP = "up"
+    """It answers. It may still have something to complain about, such as an indexer that
+    Prowlarr has switched off for a while: that is no outage."""
+    DOWN = "down"
+    REFUSED = "refused"
+    """It answers but turns AudioARR away (wrong password or API key)."""
+    UNSET = "unset"
+    """Not set up, so there is nothing to watch."""
+
+
 _SEVERITY = {
     CheckStatus.SKIPPED: 0,
     CheckStatus.OK: 0,
@@ -86,6 +105,8 @@ class Check:
     checked_at: datetime | None = None
     """When a check last asked its service; ``None`` for what is not a service or was not
     asked (not set up)."""
+    reach: Reach | None = None
+    """Only for services. ``None`` as well when the check itself broke: nobody knows."""
 
 
 @dataclass(frozen=True)
@@ -172,20 +193,7 @@ class HealthChecks:
     async def _run(self) -> HealthReport:
         app_settings = self.settings_store.current
         now = self.clock()
-        asked = await asyncio.gather(
-            self._connection("prowlarr", lambda: self.adapters.indexer(app_settings.prowlarr)),
-            self._connection(
-                "qbittorrent", lambda: self.adapters.download_client(app_settings.qbittorrent)
-            ),
-            self._connection("sabnzbd", lambda: self.adapters.usenet_client(app_settings.sabnzbd)),
-            self._connection(
-                "audiobookshelf",
-                lambda: self.adapters.library_target(app_settings.audiobookshelf),
-            ),
-            self._searxng(app_settings),
-            self._filmarr(app_settings),
-        )
-        connections = [self._stamped(check) for check in asked]
+        connections = await self.connections()
         async with self.session_factory() as session:
             database = await self._database(session)
             stored = [
@@ -199,6 +207,28 @@ class HealthChecks:
         backups = await asyncio.to_thread(self._backups, now)
         checks = (database, self._tools(), *disks, *connections, *stored, backups)
         return HealthReport(checked_at=now, checks=checks)
+
+    async def connections(self, *, skip: Collection[str] = ()) -> list[Check]:
+        """Ask every service that is set up, except those in ``skip``."""
+        app_settings = self.settings_store.current
+        services: dict[str, Callable[[], Awaitable[Check]]] = {
+            "prowlarr": lambda: self._connection(
+                "prowlarr", lambda: self.adapters.indexer(app_settings.prowlarr)
+            ),
+            "qbittorrent": lambda: self._connection(
+                "qbittorrent", lambda: self.adapters.download_client(app_settings.qbittorrent)
+            ),
+            "sabnzbd": lambda: self._connection(
+                "sabnzbd", lambda: self.adapters.usenet_client(app_settings.sabnzbd)
+            ),
+            "audiobookshelf": lambda: self._connection(
+                "audiobookshelf", lambda: self.adapters.library_target(app_settings.audiobookshelf)
+            ),
+            "searxng": lambda: self._searxng(app_settings),
+            "filmarr": lambda: self._filmarr(app_settings),
+        }
+        asked = await asyncio.gather(*(ask() for name, ask in services.items() if name not in skip))
+        return [self._stamped(check) for check in asked]
 
     # ------------------------------------------------------------------------------ parts
 
@@ -245,71 +275,71 @@ class HealthChecks:
         ]
 
     async def _connection(self, name: str, build: Callable[[], _Testable]) -> Check:
-        link = f"/settings/connections#{name}-title"
+        """A service AudioARR needs: a problem is an error."""
         try:
             adapter = build()
         except NotConfiguredError:
-            return Check(name, CheckStatus.SKIPPED, "Nicht eingerichtet", link=link)
-        try:
-            result = await asyncio.wait_for(adapter.test(), timeout=self.connection_timeout)
-        except TimeoutError:
-            return Check(name, CheckStatus.ERROR, "Keine Antwort in 15 Sekunden", link=link)
-        except IntegrationError as exc:
-            return Check(name, CheckStatus.ERROR, str(exc), link=link)
-        except Exception:
-            logger.exception("Health check %s failed", name)
-            return Check(name, CheckStatus.ERROR, "Prüfung fehlgeschlagen, siehe Protokoll")
-        finally:
-            await _close(adapter.aclose)
-        if not result.ok:
-            return Check(name, CheckStatus.ERROR, result.message or "Nicht erreichbar", link=link)
+            return _unset(name, "Nicht eingerichtet")
+        result, failed = await self._ask(name, adapter.test, adapter.aclose, CheckStatus.ERROR)
+        if failed is not None:
+            return failed
         version = f"Version {result.version}" if result.version else "Erreichbar"
-        return Check(name, CheckStatus.OK, version, link=link, version=result.version or None)
+        return _answered(name, version, version=result.version)
 
     async def _searxng(self, app_settings: AppSettings) -> Check:
         """Web search is optional, so a problem is only a warning. Never sends a search."""
-        name, link = "searxng", "/settings/ai#searxng-title"
+        name = "searxng"
         settings = app_settings.searxng
         if not settings.enabled:
-            return Check(name, CheckStatus.SKIPPED, "Websuche ausgeschaltet", link=link)
+            return _unset(name, "Websuche ausgeschaltet")
         try:
             search = self.adapters.web_search(settings)
         except NotConfiguredError:
-            return Check(name, CheckStatus.WARNING, "Websuche an, aber keine Adresse", link=link)
-        try:
-            result = await asyncio.wait_for(search.ping(), timeout=self.connection_timeout)
-        except TimeoutError:
-            return Check(name, CheckStatus.WARNING, "Keine Antwort in 15 Sekunden", link=link)
-        except Exception:
-            logger.exception("Health check %s failed", name)
-            return Check(name, CheckStatus.WARNING, "Prüfung fehlgeschlagen, siehe Protokoll")
-        finally:
-            await _close(search.aclose)
-        if not result.ok:
-            return Check(name, CheckStatus.WARNING, result.message or "Nicht erreichbar", link=link)
-        return Check(name, CheckStatus.OK, "Erreichbar, JSON an", link=link)
+            return replace(
+                _unset(name, "Websuche an, aber keine Adresse"), status=CheckStatus.WARNING
+            )
+        _, failed = await self._ask(name, search.ping, search.aclose, CheckStatus.WARNING)
+        return failed or _answered(name, "Erreichbar, JSON an")
 
     async def _filmarr(self, app_settings: AppSettings) -> Check:
         """The sister app is optional: AudioARR works without it, so a problem only warns."""
-        name, link = "filmarr", "/settings/connections#filmarr-title"
+        name = "filmarr"
         settings = app_settings.filmarr
         if not settings.configured():
-            return Check(name, CheckStatus.SKIPPED, "Nicht eingerichtet", link=link)
+            return _unset(name, "Nicht eingerichtet")
         client = self.adapters.filmarr(settings)
+        result, failed = await self._ask(name, client.test, client.aclose, CheckStatus.WARNING)
+        if failed is not None:
+            return failed
+        return _answered(name, f"Version {result.version}", version=result.version)
+
+    async def _ask(
+        self,
+        name: str,
+        test: Callable[[], Awaitable[ConnectionTestResult]],
+        aclose: Callable[[], Awaitable[None]],
+        problem: CheckStatus,
+    ) -> tuple[ConnectionTestResult, Check | None]:
+        """What the service answered, and the check for it if something is wrong."""
+        failed = ConnectionTestResult(ok=False)
+        link = settings_page(name)
         try:
-            result = await asyncio.wait_for(client.test(), timeout=self.connection_timeout)
+            result = await asyncio.wait_for(test(), timeout=self.connection_timeout)
         except TimeoutError:
-            return Check(name, CheckStatus.WARNING, "Keine Antwort in 15 Sekunden", link=link)
+            message = "Keine Antwort in 15 Sekunden"
+            return failed, Check(name, problem, message, link=link, reach=Reach.DOWN)
+        except IntegrationError as exc:
+            reach = Reach.REFUSED if isinstance(exc, IntegrationAuthError) else Reach.DOWN
+            return failed, Check(name, problem, str(exc), link=link, reach=reach)
         except Exception:
             logger.exception("Health check %s failed", name)
-            return Check(name, CheckStatus.WARNING, "Prüfung fehlgeschlagen, siehe Protokoll")
+            return failed, Check(name, problem, "Prüfung fehlgeschlagen, siehe Protokoll")
         finally:
-            await _close(client.aclose)
-        if not result.ok:
-            return Check(name, CheckStatus.WARNING, result.message or "Nicht erreichbar", link=link)
-        return Check(
-            name, CheckStatus.OK, f"Version {result.version}", link=link, version=result.version
-        )
+            await _close(aclose)
+        if result.ok:
+            return result, None
+        message = result.message or "Nicht erreichbar"
+        return result, Check(name, problem, message, link=link, reach=_reach(result))
 
     def _backups(self, now: datetime) -> Check:
         planned = pending_restore(self.settings)
@@ -481,8 +511,7 @@ async def _mam(session: AsyncSession, guard: MamGuard | None, now: datetime) -> 
 
 async def _notifications(session: AsyncSession, settings: AppSettings, now: datetime) -> Check:
     link = "/settings/notifications"
-    channels = (settings.email, settings.matrix, settings.ntfy, settings.webhook)
-    if not any(channel.enabled for channel in channels):
+    if not any(channel.enabled for channel in channel_settings(settings).values()):
         return Check("notifications", CheckStatus.SKIPPED, "Kein Kanal eingeschaltet", link=link)
     since = now - RECENT
     failed = await _count(
@@ -505,6 +534,28 @@ async def _notifications(session: AsyncSession, settings: AppSettings, now: date
 
 
 # ---------------------------------------------------------------------------- helpers
+
+
+def _unset(name: str, message: str) -> Check:
+    return Check(name, CheckStatus.SKIPPED, message, link=settings_page(name), reach=Reach.UNSET)
+
+
+def _answered(name: str, message: str, *, version: str | None = None) -> Check:
+    return Check(
+        name,
+        CheckStatus.OK,
+        message,
+        link=settings_page(name),
+        version=version or None,
+        reach=Reach.UP,
+    )
+
+
+def _reach(result: ConnectionTestResult) -> Reach:
+    if result.refused:
+        return Reach.REFUSED
+    # Who says its version is there, whatever else is wrong.
+    return Reach.UP if result.ok or result.version else Reach.DOWN
 
 
 def _disk(name: str, path: Path, label: str, *, link: str | None = None) -> Check:

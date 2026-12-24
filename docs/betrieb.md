@@ -95,8 +95,9 @@ Dateien. Im Installationsordner von YAMS:
    den ersten Lauf einen eigenen Testordner nehmen.
 5. Einstellungen → Anmeldung: Keycloak eintragen ([anmeldung.md](anmeldung.md#keycloak-einrichten)),
    bei Bedarf einen API-Key erzeugen (für die Kennzahlen unten).
-6. Einstellungen → Benachrichtigungen: mindestens einen Kanal einschalten und testen
-   ([benachrichtigungen.md](benachrichtigungen.md)).
+6. Einstellungen → Benachrichtigungen: mindestens einen Kanal einschalten und testen, etwa Push
+   aufs Handy ([benachrichtigungen.md](benachrichtigungen.md)). Darüber meldet AudioARR auch, wenn
+   ein Dienst ausfällt.
 7. System öffnen: Alle Prüfungen sollten „In Ordnung“ oder „Nicht eingerichtet“ zeigen. „Jetzt
    sichern“ legt die erste vollständige Sicherung an.
 8. Hinter einem Reverse Proxy `FORWARDED_ALLOW_IPS` setzen
@@ -314,7 +315,7 @@ Unter „System“ (nur Admins), von oben nach unten:
   `docker logs audioarr`.
 
 Die Seite lädt Zustand und Aufgaben neu, wenn im Verlauf `system.*`, `job.failed`, `import.*`
-oder `download.*` auftaucht, die Aufgaben außerdem alle 30 Sekunden.
+`download.*` oder `service.*` auftaucht, die Aufgaben außerdem alle 30 Sekunden.
 
 ## Meldungen der Dienste
 
@@ -433,7 +434,7 @@ Die Texte sind deutscher Klartext und erscheinen so auch in der englischen Oberf
 | `audioarr_imports{status}`, `audioarr_downloads{stage}`, `audioarr_jobs{status}` | Importe, Downloads, Aufgaben je Zustand (jeder Zustand, auch mit 0) |
 | `audioarr_library_items` | Hörbücher im Bibliotheksordner |
 | `audioarr_history_events_total` | Einträge im Verlauf |
-| `audioarr_notifications_total{channel,status}` | Benachrichtigungen je Kanal, `sent` oder `failed` |
+| `audioarr_notifications_total{channel,status}` | Benachrichtigungen je Kanal, `sent`, `failed` oder `gone` (Gerät für Push abgemeldet) |
 | `audioarr_live_connections` | offene Live-Verbindungen von Browser-Tabs |
 | `audioarr_check_status{check}` | Zustandsprüfung: 0 in Ordnung, 1 Warnung, 2 Fehler (übersprungene fehlen) |
 | `audioarr_check_timestamp_seconds` | wann die Prüfungen zuletzt liefen |
@@ -482,8 +483,8 @@ audioarr_imports{status="needs_attention"} > 0               # Import wartet auf
 increase(audioarr_notifications_total{status="failed"}[1h]) > 0
 ```
 
-Was passiert, meldet AudioARR ohnehin selbst über die Benachrichtigungen
-([benachrichtigungen.md](benachrichtigungen.md)); die Kennzahlen sind für Verläufe und für
+Was passiert, meldet AudioARR ohnehin selbst über die Benachrichtigungen, auch den Ausfall eines
+Dienstes ([benachrichtigungen.md](benachrichtigungen.md#ausfall-der-dienste)); die Kennzahlen sind für Verläufe und für
 Alarme, wenn AudioARR selbst nicht mehr meldet.
 
 ## API

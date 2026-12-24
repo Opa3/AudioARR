@@ -28,7 +28,8 @@ Die Einstellungen sind in Abschnitte gegliedert (`backend/src/audioarr/core/sett
 | `downloads` | automatische Downloads pro Tag, Mindest-Seedzeit, Seed-Grenzen, Entfernen nach dem Seeden, Erkennung hängender Downloads, optional ersetzt AudioARR sie selbst ([downloads.md](downloads.md#hängende-downloads-selbst-ersetzen)) | – |
 | `myanonamouse` | Proxy, angehaltene Downloads wieder starten, Frist für die Seedzeit, Grenze unbefriedigter Torrents mit Reserve, Mindest-Ratio, Freeleech-Wedges ([mam.md](mam.md)); Test liest das Konto | `session_id` |
 | `portal` | Wünsche von Nutzern brauchen eine Freigabe (`require_approval`, an); sichere Treffer ohne Freigabe laden (`auto_approve_sure_match`, aus) ab einer Zuordnung von `auto_approve_min_match` Prozent (50 bis 100, Vorgabe 100, [portal.md](portal.md#sichere-treffer-ohne-freigabe)); von selbst nachfragen (`ask_automatically`, an: AudioARR fragt die Person, wenn es ein Buch lange nicht findet oder nur in der anderen Sprache, [portal.md](portal.md#rückfragen-statt-ablehnen)); Vorgaben für Grenzen pro Nutzer: offene Wünsche (`max_open_wishes`, 20) und Wünsche in 7 Tagen (`max_wishes_per_week`, 10), leer = keine Grenze ([portal.md](portal.md#grenzen-pro-nutzer)) | – |
-| `notifications` | Was an die Admins gemeldet wird: verfügbar, Entscheidung nötig, Fehler, Alltägliches; Adresse für Links; Wochenübersicht an die Admins mit Wochentag und Uhrzeit ([benachrichtigungen.md](benachrichtigungen.md)) | – |
+| `notifications` | Adresse für Links; Wochenübersicht an die Admins mit Wochentag und Uhrzeit ([benachrichtigungen.md](benachrichtigungen.md)) | – |
+| `admin_push` | Push an die Geräte der Admins an/aus. Hier und in den vier Kanälen darunter: was der Kanal meldet (`groups`, [benachrichtigungen.md](benachrichtigungen.md#was-wohin-geht)) | – |
 | `email` | Mailserver, Absender, Admin-Adressen, Mails an Wünschende | `password` |
 | `matrix` | Homeserver, Raum | `access_token` |
 | `ntfy` | Adresse, Thema | `token` |
@@ -126,8 +127,8 @@ Die Seite **Einstellungen** hat Reiter: Verbindungen (Prowlarr, qBittorrent, Aud
 Bibliothek (Bibliotheksordner, Namensschema für Ordner und Dateien, Hardlink oder Kopie, Rechte, Sprache neuer Wünsche), Qualitätsprofile, Suche und
 Downloads (`search`, `upgrades`, `downloads`), MyAnonamouse (Konto und `myanonamouse`, siehe
 [mam.md](mam.md)), Metadaten (Audible-Test, Hardcover, Verfilmungen), KI und Websuche sowie
-Benachrichtigungen (`notifications`, `email`, `matrix`, `ntfy`, `webhook`, siehe
-[benachrichtigungen.md](benachrichtigungen.md)) und Hermes (`hermes` und das Token für den
+Benachrichtigungen (die Karte „Was wohin geht“, `admin_push`, `email`, `matrix`, `ntfy`,
+`webhook`, `notifications`, siehe [benachrichtigungen.md](benachrichtigungen.md)) und Hermes (`hermes` und das Token für den
 Chat-Agenten, siehe [hermes.md](hermes.md)). Jeder
 Abschnitt ist ein eigenes Formular mit eigenem Speichern-Knopf.
 

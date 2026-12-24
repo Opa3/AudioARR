@@ -39,6 +39,7 @@ class FakePush:
         *,
         now: datetime,
         ttl: object = None,
+        urgency: str = "normal",
         topic: str | None = None,
     ) -> None:
         if endpoint in self.gone:

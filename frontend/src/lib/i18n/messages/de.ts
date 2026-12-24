@@ -22,6 +22,7 @@ import { chapterMarksDe } from './chapterMarks.de';
 import { swipeDe } from './swipe.de';
 import { tourDe } from './tour.de';
 import { summaryDe } from './summary.de';
+import { adminMessagesDe } from './adminMessages.de';
 import { adminDe } from './admin.de';
 import { upgradesDe } from './upgrades.de';
 import { hermesDe } from './hermes.de';
@@ -72,6 +73,7 @@ export const de = {
 	...swipeDe,
 	...tourDe,
 	...summaryDe,
+	...adminMessagesDe,
 	...adminDe,
 	...upgradesDe,
 	...hermesDe,
@@ -1628,20 +1630,8 @@ export const de = {
 
 	'history.event.jobFailed': 'Aufgabe fehlgeschlagen',
 	'settings.tab.notifications': 'Benachrichtigungen',
-	'settings.notifications.title': 'Was gemeldet wird',
-	'settings.notifications.description':
-		'Gilt für alle eingeschalteten Kanäle darunter. Die Nachrichten gehen an die Admins.',
-	'settings.notifications.onAvailable': 'Hörbuch verfügbar',
-	'settings.notifications.onAvailableHelp': 'Ein Wunsch ist in der Bibliothek angekommen.',
-	'settings.notifications.onAttention': 'Entscheidung nötig',
-	'settings.notifications.onAttentionHelp':
-		'Ein Import braucht eine Entscheidung oder ein Wunsch wartet auf Freigabe.',
-	'settings.notifications.onError': 'Fehler',
-	'settings.notifications.onErrorHelp':
-		'Fehlgeschlagene Importe und Aufgaben, verschwundene Downloads, qBittorrent nicht erreichbar oder ohne Netz.',
-	'settings.notifications.onActivity': 'Alltägliches',
-	'settings.notifications.onActivityHelp':
-		'Neue Wünsche, gestartete Downloads, unbrauchbare Downloads, für die weiter gesucht wird.',
+	'settings.notifications.title': 'Links und Wochenübersicht',
+	'settings.notifications.description': 'Gilt für alle eingeschalteten Kanäle darüber.',
 	'settings.notifications.linkUrl': 'Adresse von AudioARR für Links',
 	'settings.notifications.linkUrlHelp':
 		'Nachrichten verlinken damit den Wunsch. Leer: die Adresse aus der Anmeldung über Keycloak, sonst ohne Link.',

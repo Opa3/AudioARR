@@ -66,7 +66,8 @@ droht“); `download.seed_safe` meldet, wenn die Gefahr vorbei ist.
 
 Ist qBittorrent sechs Stunden lang nicht erreichbar oder ohne Netz (VPN getrennt), während
 Downloads ihre 72 Stunden noch nicht haben, meldet `seeding.offline` das einmal: ihre Seedzeit
-steht still, die Frist läuft weiter.
+steht still, die Frist läuft weiter. Dass qBittorrent überhaupt weg ist, kommt schon nach wenigen
+Minuten als „Dienst ausgefallen“ ([benachrichtigungen.md](benachrichtigungen.md#ausfall-der-dienste)).
 
 ## Grenze unbefriedigter Torrents (AP-213)
 

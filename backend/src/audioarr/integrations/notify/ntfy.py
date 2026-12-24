@@ -10,21 +10,19 @@ from typing import Any, Self
 import httpx
 
 from audioarr.integrations.http import build_client, request
-from audioarr.integrations.notify.base import Category, Notification
+from audioarr.integrations.notify.base import URGENT, Category, Notification
 from audioarr.logging import register_secret
 
-_PRIORITY = {
-    Category.ERROR: 4,
-    Category.ATTENTION: 4,
-    Category.AVAILABLE: 3,
-    Category.ACTIVITY: 2,
-    Category.TEST: 3,
-}
+_PRIORITY = {kind: 4 if kind in URGENT else 3 for kind in Category} | {Category.ACTIVITY: 2}
 _TAGS = {
-    Category.ERROR: ["warning"],
-    Category.ATTENTION: ["question"],
     Category.AVAILABLE: ["headphones"],
+    Category.APPROVAL: ["raised_hand"],
+    Category.ATTENTION: ["question"],
+    Category.REPORT: ["speech_balloon"],
+    Category.SERVICE: ["electric_plug"],
+    Category.ERROR: ["warning"],
     Category.ACTIVITY: ["information_source"],
+    Category.SUMMARY: ["calendar"],
     Category.TEST: ["white_check_mark"],
 }
 

@@ -22,6 +22,7 @@ from audioarr.db.models import (
     ReportReason,
     ReportStatus,
     Series,
+    ServiceState,
     Wish,
     WishStatus,
 )
@@ -174,6 +175,44 @@ async def test_what_waits_for_a_person_comes_longest_waiting_first(
     assert all(path.startswith("/wishes/") for path in paths if not path.startswith("/reports/"))
     ids = [item["id"] for item in stuck["items"]]
     assert len(set(ids)) == len(ids)
+
+
+async def test_a_service_that_is_away_is_stuck_too(app: FastAPI, client: httpx.AsyncClient) -> None:
+    async with app.state.session_factory() as session:
+        for name, reported, refused in (
+            ("prowlarr", NOW, False),
+            ("qbittorrent", NOW, True),
+            ("sabnzbd", None, False),  # one failed check: no outage yet
+        ):
+            session.add(
+                ServiceState(
+                    name=name,
+                    failing_since=NOW - timedelta(minutes=30 if refused else 40),
+                    reported_at=reported,
+                    refused=refused,
+                    error="kaputt",
+                    checked_at=NOW,
+                )
+            )
+        await session.commit()
+
+    stuck = (await _feed(client))["stuck"]
+
+    assert stuck["total"] == 2
+    assert [
+        (item["id"], item["kind"], item["media"], item["title"], item["text"], item["path"])
+        for item in stuck["items"]
+    ] == [
+        ("service:prowlarr", "service", None, "Prowlarr", "Ist nicht erreichbar.", "/system"),
+        (
+            "service:qbittorrent",
+            "service",
+            None,
+            "qBittorrent",
+            "Lässt AudioARR nicht herein.",
+            "/settings/connections#qbittorrent-title",
+        ),
+    ]
 
 
 async def test_the_sentences_follow_the_language_asked_for(

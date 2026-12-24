@@ -1,4 +1,5 @@
 import { ApiError, apiRequest } from './client';
+import type { MessageGroup } from './notifications';
 
 /**
  * Settings as the API returns them. Secrets never come back: `<field>_set` says whether one
@@ -252,39 +253,40 @@ export interface EbookSettings {
 	portrait_covers: boolean;
 }
 
+/** What every channel of the admins has. */
+export interface ChannelSettings {
+	enabled: boolean;
+	/** What the channel reports (the card "Was wohin geht"). */
+	groups: MessageGroup[];
+}
+
+export type AdminPushSettings = ChannelSettings;
+
 export interface NotificationSettings {
-	on_available: boolean;
-	on_attention: boolean;
-	on_error: boolean;
-	on_activity: boolean;
 	/** Address of AudioARR for links in messages. */
 	link_url: string;
 }
 
-export interface NtfySettings {
-	enabled: boolean;
+export interface NtfySettings extends ChannelSettings {
 	url: string;
 	topic: string;
 	token_set: boolean;
 }
 
-export interface MatrixSettings {
-	enabled: boolean;
+export interface MatrixSettings extends ChannelSettings {
 	homeserver_url: string;
 	/** Room ID (`!…`) or alias (`#…`). */
 	room: string;
 	access_token_set: boolean;
 }
 
-export interface WebhookSettings {
-	enabled: boolean;
+export interface WebhookSettings extends ChannelSettings {
 	/** The address is a secret: Discord puts the token into it. */
 	url_set: boolean;
 	format: 'json' | 'discord';
 }
 
-export interface EmailSettings {
-	enabled: boolean;
+export interface EmailSettings extends ChannelSettings {
 	notify_requesters: boolean;
 	host: string;
 	port: number;
@@ -373,6 +375,7 @@ export interface AllSettings {
 	portal: PortalSettings;
 	ebooks: EbookSettings;
 	notifications: NotificationSettings;
+	admin_push: AdminPushSettings;
 	ntfy: NtfySettings;
 	matrix: MatrixSettings;
 	webhook: WebhookSettings;

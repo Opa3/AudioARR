@@ -70,6 +70,7 @@ const jobKindLabel: Record<string, MessageKey> = {
 	'jobs.purge': 'system.job.purge',
 	'system.backup': 'system.job.backup',
 	'notify.send': 'system.job.notify',
+	'services.check': 'system.job.servicesCheck',
 	'summary.check': 'system.job.summaryCheck',
 	'summary.send': 'system.job.summarySend',
 	'ai.purge_calls': 'system.job.aiPurge',

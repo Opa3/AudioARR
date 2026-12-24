@@ -151,7 +151,7 @@ class ProwlarrIndexer:
                 chosen = None
             disabled_till = await self.disabled_till(chosen) if chosen is not None else None
         except IntegrationError as exc:
-            return ConnectionTestResult(ok=False, message=str(exc), version=version)
+            return ConnectionTestResult.failed(exc, version=version)
         if chosen is not None and disabled_till is not None:
             return ConnectionTestResult(
                 ok=False,

@@ -241,9 +241,11 @@ Prüfung ändert nichts ([betrieb.md](betrieb.md#einrichtung-prüfen)).
 
 ### 9. Benachrichtigungen
 
-Einstellungen → Benachrichtigungen: Kanäle für die Admins (E-Mail, Matrix, ntfy, Webhook), jeder
-mit „Verbindung testen“, und welche Ereignisse sie bekommen: Hörbuch verfügbar, Entscheidung
-nötig, Fehler, Alltägliches. Jede Person wählt in der Request-App unter Profil →
+Einstellungen → Benachrichtigungen: Kanäle für die Admins (Push, E-Mail, Matrix, ntfy, Webhook),
+jeder mit einem Test. „Was wohin geht“ wählt je Kanal, was er meldet: Hörbuch verfügbar,
+Freigabe, Eingriff nötig, Problemmeldung, Dienste (Prowlarr, Audiobookshelf oder ein anderer fällt
+aus oder ist wieder da), Fehler, Alltägliches und die Wochenübersicht. Für Push die Seite auf dem
+Handy öffnen und „Dieses Gerät anmelden“ drücken. Jede Person wählt in der Request-App unter Profil →
 Benachrichtigungen selbst, ob sie per Web-Push oder E-Mail Bescheid bekommt. Web-Push geht auf
 iPhone und iPad nur, wenn AudioARR zum Home-Bildschirm hinzugefügt ist (Teilen → „Zum
 Home-Bildschirm“) ([benachrichtigungen.md](benachrichtigungen.md)).

@@ -1,47 +1,110 @@
 # Benachrichtigungen
 
-AudioARR meldet sich, wenn ein Wunsch verfügbar ist, wenn etwas eine Entscheidung braucht und
-bei Fehlern (AP-120). Wer im Wunsch-Portal etwas gewünscht hat, bekommt auf Wunsch eine E-Mail
+AudioARR meldet sich, wenn ein Wunsch verfügbar ist, wenn etwas eine Entscheidung braucht, wenn
+ein Dienst ausfällt und bei Fehlern (AP-120). Die Admins bekommen das per Push aufs Handy, per
+E-Mail, Matrix, ntfy oder Webhook und wählen je Kanal, was darüber kommt. Wer im Wunsch-Portal etwas gewünscht hat, bekommt auf Wunsch eine E-Mail
 bei Freigabe, Ablehnung und wenn das Buch in Audiobookshelf ist (AP-152). Jede Person wählt
 selbst, worüber sie Bescheid bekommt, per Web-Push auf ihre Geräte, per E-Mail oder beides
 (AP-192). Auf Wunsch fasst eine [Wochenübersicht](#wochenübersicht) zusammen, was neu ist, was
 hängt und was wartet.
 
-Code: `backend/src/audioarr/core/notifications/` (was gemeldet wird, Texte; `personal.py` und
-`push.py` für AP-192, `summary.py` für die Wochenübersicht), `integrations/notify/` (Kanäle,
-`webpush.py`), `jobs/notify.py` (Ablauf), `jobs/summary.py` (Wochenübersicht), API in
+Code: `backend/src/audioarr/core/notifications/` (`catalog.py`: was gemeldet wird und wohin,
+`messages.py`: Texte; `personal.py` für AP-192, `push.py` für Web-Push, `summary.py` für die
+Wochenübersicht), `integrations/notify/` (Kanäle, `webpush.py`), `jobs/notify.py` (Ablauf),
+`jobs/services.py` und `core/system/outages.py` (Ausfälle der Dienste), `jobs/summary.py`
+(Wochenübersicht), API in
 `api/v1/notifications.py`, `api/v1/personal.py` und `api/v1/settings.py` (Tests der Kanäle).
-Im Browser: `frontend/src/service-worker/push.ts`, `frontend/src/lib/push/client.ts`, Seite
+Im Browser: `frontend/src/service-worker/push.ts`, `frontend/src/lib/push/client.ts`,
+`frontend/src/lib/notifications/`, Seiten `/settings/notifications` und
 `/app/profile/notifications`.
 
 ## Einrichten
 
-Einstellungen → Benachrichtigungen. Jeder Kanal ist ein eigenes Formular mit „Verbindung
-testen“, das eine echte Testnachricht schickt (mit den Werten im Formular, gespeichert oder
-nicht).
+Einstellungen → Benachrichtigungen. Jeder Kanal ist ein eigenes Formular. „Verbindung testen“
+schickt eine echte Testnachricht (mit den Werten im Formular, gespeichert oder nicht), bei Push
+heißt der Knopf „Testnachricht an alle Geräte“.
 
 | Kanal | Abschnitt | Felder | Hinweis |
 | --- | --- | --- | --- |
+| Push | `admin_push` | keine | Geht an jedes Gerät, das ein Admin angemeldet hat ([unten](#push-für-die-admins)) |
 | E-Mail | `email` | Mailserver, Port, Verschlüsselung (STARTTLS, TLS, keine), Benutzer, Passwort, Absender, An (Admins) | Für Mailcow: Port 587 mit STARTTLS und ein eigenes Postfach als Absender. Der Test geht an „An (Admins)“ |
 | Matrix | `matrix` | Homeserver, Raum (ID `!…` oder Alias `#…`), Access-Token | Am besten ein eigenes Bot-Konto, das dem Raum beigetreten ist. Wiederholte Nachrichten verwirft der Server (gleiche Transaktions-ID) |
-| ntfy | `ntfy` | Adresse (Standard `https://ntfy.sh`), Thema, Access-Token | Token nur für geschützte Themen. Fehler und Entscheidungen kommen mit hoher Priorität |
+| ntfy | `ntfy` | Adresse (Standard `https://ntfy.sh`), Thema, Access-Token | Token nur für geschützte Themen. Freigaben, Eingriffe, Problemmeldungen, Dienste und Fehler kommen mit hoher Priorität |
 | Webhook | `webhook` | Adresse, Format (JSON von AudioARR oder Discord) | Die Adresse gilt als Geheimnis, weil Discord seinen Schlüssel hineinschreibt |
 
-Jeder Kanal hat einen Schalter „Verwenden“ (bei E-Mail: „Nachrichten an die Admins per
-E-Mail“). Ist ein eingeschalteter Kanal unvollständig, steht das im Protokoll unten auf der
+Jeder Kanal hat einen Schalter „Verwenden“ (bei Push und E-Mail: „Nachrichten an die Admins per
+…“) und ist ab Werk aus. Ist ein eingeschalteter Kanal unvollständig, steht das im Protokoll unten auf der
 Seite.
 
-Abschnitt `notifications` legt fest, **was** an die Admins geht, für alle Kanäle gleich:
+### Was wohin geht
 
-| Schalter | Vorgabe | Ereignisse im Verlauf |
+Die Karte „Was wohin geht“ oben auf der Seite legt je Kanal fest, **was** darüber an die Admins
+geht. Jede Meldung gehört zu einer Gruppe, jeder Kanal hat seine eigene Auswahl (`groups` im
+Abschnitt des Kanals). Ein ausgeschalteter Kanal schickt nichts und behält seine Auswahl.
+
+| Gruppe | Vorgabe | Ereignisse im Verlauf |
 | --- | --- | --- |
-| Hörbuch verfügbar (`on_available`) | an | `import.completed`, `wish.found_in_library` |
-| Entscheidung nötig (`on_attention`) | an | `import.needs_attention`, `wish.created` eines Wunschs, der auf Freigabe wartet, `report.created` ([meldungen.md](meldungen.md)), `mam.unsatisfied_limit`, `mam.ratio_low`, `mam.bonus_cap` ([mam.md](mam.md)) |
-| Fehler (`on_error`) | an | `import.failed`, `download.missing`, `download_client.unreachable`/`reachable`, `download_client.disconnected`/`connected`, `system.restore_failed`, `job.failed`, `download.seed_risk`/`seed_safe`, `seeding.offline`, `mam.hit_and_run`, `mam.session_invalid` ([mam.md](mam.md)) |
-| Alltägliches (`on_activity`) | aus | `wish.created` (sonst), `release.grabbed`, `import.rejected`, `system.restored`, `report.commented`, `download.resumed` |
+| Hörbuch verfügbar (`available`) | an | `import.completed`, `wish.found_in_library`, `ebook.done` |
+| Freigabe (`approval`) | an | `wish.created` und `ebook.requested`, wenn sie auf eine Freigabe warten |
+| Eingriff nötig (`attention`) | an | `import.needs_attention`, `wish.needs_attention` (ein Wunsch bleibt ohne Import stehen), `mam.unsatisfied_limit`, `mam.ratio_low`, `mam.bonus_cap` ([mam.md](mam.md)) |
+| Problemmeldung (`report`) | an | `report.created` ([meldungen.md](meldungen.md)) |
+| Dienste (`service`) | an | `service.down`, `service.up` ([unten](#ausfall-der-dienste)), `download_client.disconnected`/`connected` (das Netz des Download-Programms, [downloads.md](downloads.md#fehlerfälle-ap-054)) |
+| Fehler (`error`) | an | `import.failed`, `ebook.failed`, `download.missing`, `download.failed`, `download.healed`, `system.restore_failed`, `job.failed`, `download.seed_risk`/`seed_safe`, `seeding.offline`, `mam.hit_and_run`, `mam.session_invalid` ([mam.md](mam.md)) |
+| Alltägliches (`activity`) | aus | `wish.created` (sonst), `ebook.requested` (sonst), `release.grabbed`, `ebook.grabbed`, `import.rejected`, `system.restored`, `report.commented`, `download.resumed` |
+| Wochenübersicht (`summary`) | an | die [Wochenübersicht](#wochenübersicht) der Admins, wenn sie eingeschaltet ist |
+
+Bis Version 0.16.0 galt eine Auswahl für alle Kanäle (`notifications.on_available`, …). Migration
+0045 überträgt sie auf jeden Kanal: „Entscheidung nötig“ wird zu Freigabe, Eingriff nötig und
+Problemmeldung, „Fehler“ zu Fehler und Dienste.
+
+### Push für die Admins
+
+Der Kanal „Push“ schickt die Nachrichten der Admins ohne einen Dienst dazwischen auf Handys und
+Browser ([Web-Push](#web-push-ohne-fremden-dienst)).
+
+1. „Nachrichten an die Admins per Push“ einschalten und speichern.
+2. Die Seite auf dem Handy öffnen und „Dieses Gerät anmelden“ drücken. Voraussetzungen wie beim
+   Push pro Person: HTTPS, auf iPhone und iPad nur in der installierten App.
+3. „Testnachricht an alle Geräte“.
+
+Ein Gerät gehört der Person, die es angemeldet hat, und ist dasselbe wie im Profil: Wer dort
+schon Push eingeschaltet hat, muss nichts mehr anmelden, und ein hier angemeldetes Gerät bekommt
+auch die eigenen Nachrichten der Person. Die Liste zeigt die Geräte aller Admins mit letzter
+Zustellung und Fehler; abmelden kann jede Person nur ihre eigenen. Verliert jemand die Admin-Rolle,
+kommen auf dessen Geräte ab der nächsten Anmeldung keine Meldungen für Admins mehr.
+
+Freigaben, Eingriffe, Problemmeldungen, Dienste und Fehler gehen mit hoher Dringlichkeit raus,
+damit sie auch ein schlafendes Handy sofort erreichen. Ein Tipp öffnet, worum es geht: den Wunsch,
+die Meldung, bei einem Ausfall die Systemseite oder die Einstellung der Verbindung.
+
+### Ausfall der Dienste
+
+Alle zwei Minuten (Job `services.check`, zum ersten Mal beim Start) fragt AudioARR jeden
+eingerichteten Dienst: Prowlarr, qBittorrent, SABnzbd, Audiobookshelf, SearXNG und Filmarr.
+
+- **Ausgefallen** ist ein Dienst, wenn zwei Prüfungen nacheinander scheitern, also nach zwei bis
+  vier Minuten. Der nächtliche Neustart eines Containers löst so meist nichts aus. Es kommt eine
+  Nachricht („Dienst ausgefallen“) und eine, wenn er wieder antwortet („Dienst wieder da“), mit
+  der Dauer. Dazwischen kommt nichts mehr.
+- **Abgelehnt** (falscher API-Key, falsches Passwort) zählt auch als Ausfall. Die Nachricht führt
+  auf die Verbindung in den Einstellungen. Danach fragt AudioARR diesen Dienst nur noch alle
+  30 Minuten, denn qBittorrent sperrt eine Adresse nach mehreren falschen Anmeldungen. Wer die
+  Verbindung ändert und speichert, muss darauf nicht warten.
+- Ein Download-Programm, das auf die Prüfung antwortet, dessen Downloads sich aber nicht abrufen
+  lassen, gilt auch als ausgefallen.
+- Solange ein Ausfall offen ist, steht der Dienst in der
+  [Gesamtübersicht](gesamtuebersicht.md) unter „Hängt“.
+
+Antwortet ein Dienst, meldet aber selbst ein Problem (etwa einen gesperrten Indexer in Prowlarr),
+ist das kein Ausfall; das steht auf der [Systemseite](betrieb.md#meldungen-der-dienste). Der
+Stand liegt in der Tabelle `service_states`, ein Neustart von AudioARR meldet einen offenen
+Ausfall also nicht noch einmal.
+
+### Links
 
 „Adresse von AudioARR für Links“ (`link_url`) macht aus jeder Nachricht einen Link auf den
-Wunsch (sonst Aktivität oder System). Leer gilt die öffentliche Adresse aus der Anmeldung über
+Wunsch (sonst Aktivität, System oder die Seite, um die es geht). Push braucht sie nicht: Ein Tipp
+öffnet immer die App auf dem Gerät. Leer gilt die öffentliche Adresse aus der Anmeldung über
 Keycloak (`oidc.public_url`), ist auch die leer, gibt es keinen Link.
 
 Rückmeldungen an einen Chat-Agenten (Hermes Agent) laufen über denselben Versand, haben aber
@@ -128,8 +191,8 @@ lesende Person wartet. Sie ist überall ausgeschaltet, bis jemand sie einschalte
   mit den Titeln.
 - **Für die Admins:** Einstellungen → Benachrichtigungen → „Wochenübersicht an die Admins“ mit
   Wochentag und Uhrzeit (`notifications.weekly_summary`, `weekly_summary_day`,
-  `weekly_summary_time`). Sie geht über alle eingeschalteten Kanäle (E-Mail, Matrix, ntfy,
-  Webhook), auf Deutsch.
+  `weekly_summary_time`). Sie geht über jeden eingeschalteten Kanal, bei dem unter
+  [Was wohin geht](#was-wohin-geht) die Wochenübersicht angehakt ist, auf Deutsch.
 - Wochentag und Uhrzeit gelten in der Zeitzone des Containers (`TZ`), auch über die
   Zeitumstellung hinweg. Die Profilseite nennt die Zeitzone und wann die nächste kommt.
 - **„Jetzt eine senden“** im Profil und „Wochenübersicht ausprobieren“ in den Einstellungen
@@ -198,7 +261,8 @@ jobs    ──(fehlgeschlagen seit dem letzten Blick)────> Verlauf job.f
   wachsendem Abstand). Er baut die Nachrichten zur Zeit des Versands mit den aktuellen
   Einstellungen.
 - Jede Zustellung steht in `notification_deliveries` (Ereignis, Kanal, Empfänger `admins` oder
-  der Login, Status, Fehler, Versuche). Ein neuer Versuch schickt nur, was noch nicht
+  der Login, bei Push mit dem Gerät: `admins:<Login>:<Gerät>` oder `<Login>:<Gerät>`, Status,
+  Fehler, Versuche). Ein neuer Versuch schickt nur, was noch nicht
   angekommen ist.
 - Fehlgeschlagene Jobs (alle außer `notify.*`) schreibt AudioARR als `job.failed` in den
   Verlauf, sobald sie 30 Sekunden alt sind. So tauchen sie in der Aktivität auf und werden wie
@@ -210,10 +274,12 @@ jobs    ──(fehlgeschlagen seit dem letzten Blick)────> Verlauf job.f
 
 | Aufruf | Zweck |
 | --- | --- |
-| `GET/PATCH /api/v1/settings/{notifications,email,matrix,ntfy,webhook}` | Einstellungen ([einstellungen.md](einstellungen.md)) |
+| `GET/PATCH /api/v1/settings/{notifications,admin_push,email,matrix,ntfy,webhook}` | Einstellungen ([einstellungen.md](einstellungen.md)) |
 | `POST /api/v1/settings/{email,matrix,ntfy,webhook}/test` | Testnachricht mit den Werten im Körper, gespeichert wird nichts |
-| `GET /api/v1/notifications/deliveries?status=failed&limit=50` | Gesendete und fehlgeschlagene Nachrichten, neueste zuerst |
-| `POST /api/v1/notifications/summary` | Die Wochenübersicht der Admins sofort über alle eingeschalteten Kanäle schicken. Antwort `{"sent", "failed", "skipped"}`, `skipped` ist `no_channel`, wenn kein Kanal eingeschaltet ist |
+| `GET /api/v1/notifications/deliveries?status=failed&limit=50` | Gesendete und fehlgeschlagene Nachrichten, neueste zuerst. `status` ist `sent`, `failed` oder `gone` (das Gerät war für Push nicht mehr angemeldet) |
+| `GET /api/v1/notifications/push-devices` | Die Geräte aller Admins, mit Login, letzter Zustellung und Fehler |
+| `POST /api/v1/notifications/push-devices/test` | Testnachricht an alle Geräte der Admins. Antwort `{"sent", "failed"}` |
+| `POST /api/v1/notifications/summary` | Die Wochenübersicht der Admins sofort schicken. Antwort `{"sent", "failed", "skipped"}`, `skipped` ist `no_channel`, wenn kein eingeschalteter Kanal sie schickt oder nur Push übrig ist und kein Gerät angemeldet ist |
 
 Alles nur für Admins. Für jede angemeldete Person (nicht mit dem API-Schlüssel), immer nur die
 eigenen:
@@ -241,12 +307,12 @@ Das JSON eines Webhooks im Format von AudioARR:
 }
 ```
 
-`category` ist `available`, `attention`, `error`, `activity` oder bei einer Testnachricht
-`test`. Die Wochenübersicht kommt als `event` `summary.weekly`, mit `attention`, wenn etwas auf
-eine Entscheidung wartet, sonst mit `activity`.
+`category` ist die Gruppe der Meldung ([Was wohin geht](#was-wohin-geht)) oder bei einer
+Testnachricht `test`. Die Wochenübersicht kommt als `event` `summary.weekly` mit `summary`.
 
 ## Für den Probebetrieb offen
 
+- Der Ausfall-Alarm ist nur gegen nachgebaute Dienste ausprobiert.
 - Mailcow, Matrix (Synapse) und ntfy sind nur gegen simulierte Server getestet.
 - Ob Keycloak für alle Portal-Nutzer eine E-Mail-Adresse liefert (Scope `email`).
 - Web-Push gegen echte Push-Dienste: Die Verschlüsselung ist gegen die Testwerte aus RFC 8291

@@ -233,9 +233,9 @@ class QBittorrentClient:
             message = str(exc)
             if self._api_key:
                 message += f". API keys need qBittorrent {API_KEY_MIN_VERSION} or newer."
-            return ConnectionTestResult(ok=False, message=message)
+            return ConnectionTestResult.failed(exc, message=message)
         except IntegrationError as exc:
-            return ConnectionTestResult(ok=False, message=str(exc))
+            return ConnectionTestResult.failed(exc)
 
         match = _VERSION.fullmatch(version_text)
         if match is None:

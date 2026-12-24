@@ -113,7 +113,7 @@
 				jobsVersion++;
 				void load();
 			},
-			{ kinds: ['system.', 'job.failed', 'import.', 'download.', 'download_client.'] }
+			{ kinds: ['system.', 'job.failed', 'import.', 'download.', 'download_client.', 'service.'] }
 		)
 	);
 

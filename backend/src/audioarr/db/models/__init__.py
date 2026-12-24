@@ -54,6 +54,7 @@ from audioarr.db.models.reports import (
     ReportStatus,
 )
 from audioarr.db.models.requests import QualityProfile, Wish
+from audioarr.db.models.services import ServiceState
 from audioarr.db.models.settings import Setting
 from audioarr.db.models.users import User
 from audioarr.db.models.watchlist import SeriesFollow, WatchlistItem
@@ -114,6 +115,7 @@ __all__ = [
     "Series",
     "SeriesBook",
     "SeriesFollow",
+    "ServiceState",
     "Setting",
     "UpgradeCheck",
     "User",

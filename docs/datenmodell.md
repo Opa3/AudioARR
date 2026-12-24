@@ -83,6 +83,7 @@ Status eines Wunsches: (`awaiting_approval`) → `pending` → `searching` → (
 | `chapter_checks` | Ergebnis der Prüfung der Kapitelmarken pro Buch: Zustand (`ok`, `missing`, `broken`, `tracks`), Gründe, Zahl der Kapitel und Länge des Audios, was Audible anbietet (`fit`, `proposal`), eine von Hand genannte ASIN, „so lassen“, wer wann repariert hat und die Kapitel von vorher für „Rückgängig“ (Migration 0031), siehe [kapitel.md](kapitel.md) |
 | `import_lists`, `import_list_items` | Leselisten aus Goodreads, Hardcover und Audible pro Person (Quelle, Einstellungen, verschlüsselter Schlüssel, Token oder Audible-Gerät, Stand des Abgleichs) und ihre Einträge (Titel, Autoren, ISBN, ASIN der Quelle, gewählte Ausgabe und wie, Vorschläge, Zustand, Wunsch), siehe [listen.md](listen.md) |
 | `notification_deliveries`, `notification_cursors` | Gesendete Benachrichtigungen pro Ereignis, Kanal und Empfänger, und wie weit Verlauf und Jobs gelesen sind, siehe [benachrichtigungen.md](benachrichtigungen.md#ablauf) |
+| `service_states` | Was die letzte Prüfung über jeden eingerichteten Dienst wusste (Migration 0045): seit wann er nicht antwortet (`failing_since`), wann der Ausfall gemeldet wurde (`reported_at`), ob er AudioARR ablehnt (`refused`), der Grund und wann er zuletzt da war, siehe [benachrichtigungen.md](benachrichtigungen.md#ausfall-der-dienste) |
 
 ## Regeln für den Code
 

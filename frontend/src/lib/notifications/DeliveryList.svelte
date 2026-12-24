@@ -4,6 +4,7 @@
 	import { formatDateTime, formatRelative } from '#lib/format.ts';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import { onMount } from 'svelte';
+	import { recipientOf } from './rules.ts';
 
 	let { limit = 20 }: { limit?: number } = $props();
 
@@ -30,10 +31,11 @@
 		hermes: 'Hermes'
 	};
 
-	function recipientOf(delivery: Delivery): string {
-		if (delivery.recipient === 'admins') return t('notifications.toAdmins');
+	function toWhom(delivery: Delivery): string {
 		if (delivery.channel === 'hermes') return t('notifications.toAgent');
-		return delivery.channel === 'push' ? delivery.recipient.split(':')[0] : delivery.recipient;
+		const { admins, login } = recipientOf(delivery.recipient);
+		if (!admins) return login;
+		return login ? `${t('notifications.toAdmins')} (${login})` : t('notifications.toAdmins');
 	}
 </script>
 
@@ -82,7 +84,7 @@
 						</span>
 						<span>{delivery.title}</span>
 						<span class="text-fg-muted">
-							{channelName[delivery.channel] ?? delivery.channel} · {recipientOf(delivery)}
+							{channelName[delivery.channel] ?? delivery.channel} · {toWhom(delivery)}
 						</span>
 						<time
 							class="ml-auto text-fg-muted"

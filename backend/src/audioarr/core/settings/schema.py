@@ -18,6 +18,7 @@ from audioarr.core.permissions import (
     Permission,
 )
 from audioarr.core.types import FallbackLanguage, Language
+from audioarr.integrations.notify.base import DEFAULT_CATEGORIES, SELECTABLE, Category
 
 
 def _base_url(value: str) -> str:
@@ -877,44 +878,62 @@ TimeOfDay = Annotated[str, AfterValidator(_time_of_day)]
 """A time of day as ``HH:MM``, in the local time of the server (``TZ``)."""
 
 
+def _groups(value: tuple[Category, ...]) -> tuple[Category, ...]:
+    if Category.TEST in value:
+        raise ValueError("'test' is not a group to choose")
+    return tuple(group for group in SELECTABLE if group in value)
+
+
+Groups = Annotated[tuple[Category, ...], AfterValidator(_groups)]
+"""What a channel reports, without repeats and in the order of ``SELECTABLE``."""
+
+
+class ChannelSettings(SettingsSection):
+    """What every channel of the admins has (AP-120)."""
+
+    enabled: bool = False
+    """Send the messages to the admins over this channel."""
+    groups: Groups = DEFAULT_CATEGORIES
+    """What the channel reports (the table "Was wohin geht" in the settings)."""
+
+
 class NotificationSettings(SettingsSection):
-    """What AudioARR reports to the admins, over every channel that is switched on (AP-120)."""
+    """What applies to all channels of the admins (AP-120). Which channel reports what is in
+    ``groups`` of the channel."""
 
     section: ClassVar[str] = "notifications"
 
-    on_available: bool = True
-    """A wished book is in the library."""
-    on_attention: bool = True
-    """Something waits for a decision: an import, a wish awaiting approval."""
-    on_error: bool = True
-    """Failed imports and tasks, downloads gone from qBittorrent, qBittorrent unreachable."""
-    on_activity: bool = False
-    """Everyday steps: new wishes, releases grabbed, unusable downloads replaced."""
     link_url: BaseUrl = ""
     """Address of AudioARR in the browser, for links in the messages. Empty: the public
     address from the Keycloak settings, if there is one."""
     weekly_summary: bool = False
-    """Once a week one message over the admin channels: what came into the library, which
-    wishes are stuck and what waits for a decision (``core/notifications/summary.py``). People
-    switch on their own summary in their profile."""
+    """Once a week one message over the admin channels that chose the group ``summary``: what
+    came into the library, which wishes are stuck and what waits for a decision
+    (``core/notifications/summary.py``). People switch on their own summary in their
+    profile."""
     weekly_summary_day: Weekday = Weekday.MONDAY
     weekly_summary_time: TimeOfDay = "08:00"
 
 
-class NtfySettings(SettingsSection):
+class AdminPushSettings(ChannelSettings):
+    """Web Push as a channel of the admins: to every device an admin signed up in the profile
+    or on the page of the notifications. The key pair is in the section ``push``."""
+
+    section: ClassVar[str] = "admin_push"
+
+
+class NtfySettings(ChannelSettings):
     section: ClassVar[str] = "ntfy"
 
-    enabled: bool = False
     url: BaseUrl = "https://ntfy.sh"
     topic: TrimmedStr = ""
     token: SecretStr | None = None
     """Access token for a protected topic. Empty for a public topic."""
 
 
-class MatrixSettings(SettingsSection):
+class MatrixSettings(ChannelSettings):
     section: ClassVar[str] = "matrix"
 
-    enabled: bool = False
     homeserver_url: BaseUrl = ""
     """For example ``https://matrix.example.org``."""
     room: TrimmedStr = ""
@@ -931,10 +950,9 @@ class WebhookFormat(StrEnum):
     """A Discord webhook: the message as ``content``."""
 
 
-class WebhookSettings(SettingsSection):
+class WebhookSettings(ChannelSettings):
     section: ClassVar[str] = "webhook"
 
-    enabled: bool = False
     url: SecretStr | None = None
     """Address the message is posted to. Secret, because webhook addresses (Discord) contain
     their token."""
@@ -950,13 +968,12 @@ class SmtpSecurity(StrEnum):
     """No encryption, only for a mail server in the own network."""
 
 
-class EmailSettings(SettingsSection):
-    """Mail server for messages to the admins and to the people who wished something."""
+class EmailSettings(ChannelSettings):
+    """Mail server for messages to the admins (``enabled``: by e-mail to ``to``) and to the
+    people who wished something."""
 
     section: ClassVar[str] = "email"
 
-    enabled: bool = False
-    """Send the admin messages (section ``notifications``) by e-mail to ``to``."""
     notify_requesters: bool = False
     """Tell portal users by e-mail when their wish is approved, rejected or in the library
     (AP-152). Uses the address Keycloak knows for them."""
@@ -1297,6 +1314,7 @@ class AppSettings(BaseModel):
     upgrades: UpgradeSettings = Field(default_factory=UpgradeSettings)
     roles: RolesSettings = Field(default_factory=RolesSettings)
     notifications: NotificationSettings = Field(default_factory=NotificationSettings)
+    admin_push: AdminPushSettings = Field(default_factory=AdminPushSettings)
     ntfy: NtfySettings = Field(default_factory=NtfySettings)
     matrix: MatrixSettings = Field(default_factory=MatrixSettings)
     webhook: WebhookSettings = Field(default_factory=WebhookSettings)

@@ -80,7 +80,7 @@ bester Treffer einen Torrent verdrängen.
 | Completed | Import-Auftrag wie bei Torrents, Pfad über die Pfadzuordnungen von SABnzbd |
 | Failed (fehlende Artikel, gelöscht, defektes Archiv) | Auftrag samt Dateien entfernt, Release gesperrt, Wunsch `not_found` und sofort neu gesucht. Verlauf `download.failed`, Nachricht „Usenet-Download fehlgeschlagen, es wird weiter gesucht“ |
 | Alle aktiven News-Server mit Fehler | Wie „VPN getrennt“ bei qBittorrent: laufende Downloads zählen nicht als hängend, Wunsch zeigt „Wartet: SABnzbd hat keinen News-Server“ |
-| SABnzbd antwortet nicht | Wie bei qBittorrent: Stand bleibt, nach 5 Minuten zeigen ladende Wünsche „Wartet: SABnzbd ist seit … nicht erreichbar“ |
+| SABnzbd antwortet nicht | Wie bei qBittorrent: Stand bleibt, nach 5 Minuten zeigen ladende Wünsche „Wartet: SABnzbd ist seit … nicht erreichbar“, und die Admins bekommen „Dienst ausgefallen“ |
 
 ## Aufräumen nach dem Import
 

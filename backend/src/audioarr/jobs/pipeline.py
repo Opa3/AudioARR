@@ -99,8 +99,9 @@ from audioarr.core.search import (
 )
 from audioarr.core.seeding import OFFLINE_WARNING_AFTER, is_mam, unsatisfied_count
 from audioarr.core.settings import AppSettings, SettingsStore
+from audioarr.core.system.outages import duration_words
 from audioarr.core.upgrades import UPGRADE_SEARCH_INTERVAL, done_before_search
-from audioarr.core.wishes import refresh_parent, set_status
+from audioarr.core.wishes import record_needs_attention, refresh_parent, set_status
 from audioarr.db.base import utcnow
 from audioarr.db.models import (
     Book,
@@ -165,13 +166,6 @@ class _Fallback:
     """The same work in the fallback language, to be searched as well."""
     note: str | None = None
     """A sentence for the status of the wish."""
-
-
-def _duration(span: timedelta) -> str:
-    minutes = max(1, int(span.total_seconds() // 60))
-    if minutes < 120:
-        return f"{minutes} Minuten" if minutes != 1 else "1 Minute"
-    return f"{minutes // 60} Stunden"
 
 
 class WishPipeline:
@@ -345,7 +339,7 @@ class WishPipeline:
                     session,
                     reloaded,
                     WishStatus.PENDING,
-                    f"{exc} Neuer Versuch in {_duration(wait)}.",
+                    f"{exc} Neuer Versuch in {duration_words(wait)}.",
                 ):
                     await session.commit()
                 raise RetryLater(wait + timedelta(seconds=5), "indexer blocked") from None
@@ -394,13 +388,12 @@ class WishPipeline:
             if best is not None and settings.search.automatic:
                 failures = await failed_attempts(session, wish.id)
                 if failures >= MAX_FAILED_ATTEMPTS:
-                    await self._set(
-                        session,
-                        wish,
-                        WishStatus.NEEDS_ATTENTION,
+                    reason = (
                         f"{failures} Releases sind fehlgeschlagen und gesperrt. "
-                        "Bitte das nächste Release von Hand auswählen.",
+                        "Bitte das nächste Release von Hand auswählen."
                     )
+                    if await self._set(session, wish, WishStatus.NEEDS_ATTENTION, reason):
+                        record_needs_attention(session, wish, reason)
                     await session.commit()
                     return {"status": "needs_attention", "failed_attempts": failures}
                 return await self._grab(session, wish, best)
@@ -786,17 +779,12 @@ class WishPipeline:
     async def _client_unreachable(
         self, session: AsyncSession, key: str, error: str, now: datetime
     ) -> JobResult:
-        """The client does not answer. Downloads keep their state; wishes say why they wait."""
+        """The client does not answer. Downloads keep their state; wishes say why they wait.
+
+        ``jobs/services.py`` reads ``client_healths`` and reports the outage."""
         name = CLIENT_NAMES.get(key, key)
         before = self._health(key)
         since = now if before.reachable else (before.unreachable_since or now)
-        if before.reachable:
-            record(
-                session,
-                "download_client.unreachable",
-                f"{name} ist nicht erreichbar: {error}",
-                data={"client": key},
-            )
         self.client_healths[key] = ClientHealth(
             client=key,
             reachable=False,
@@ -820,7 +808,7 @@ class WishPipeline:
             )
             for wish, download in rows:
                 wish.status_message = (
-                    f"Wartet: {name} ist seit {_duration(now - since)} nicht erreichbar. "
+                    f"Wartet: {name} ist seit {duration_words(now - since)} nicht erreichbar. "
                     f"Letzter Stand {int(download.progress * 100)} %: {download.name}"
                 )
         await session.commit()
@@ -837,14 +825,6 @@ class WishPipeline:
             else ("keine Verbindung zum News-Server")
         )
         before = self._health(key)
-        if not before.reachable:
-            down = now - (before.unreachable_since or now)
-            record(
-                session,
-                "download_client.reachable",
-                f"{name} ist wieder erreichbar (war {_duration(down)} nicht erreichbar)",
-                data={"client": key},
-            )
         if connection is ConnectionStatus.DISCONNECTED and before.connection is not connection:
             record(
                 session,
@@ -895,7 +875,7 @@ class WishPipeline:
         record(
             session,
             "seeding.offline",
-            f"qBittorrent ist seit {_duration(now - since)} {why}. Downloads von MyAnonamouse "
+            f"qBittorrent ist seit {duration_words(now - since)} {why}. Downloads von MyAnonamouse "
             f"ohne ihre 72 Stunden: {waiting}. Ihre Seedzeit steht still, die Frist läuft weiter.",
             data={"downloads": waiting},
         )

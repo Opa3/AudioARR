@@ -31,17 +31,15 @@ from audioarr.core.notifications.personal import (
     save_preferences,
     store_defaults,
 )
-from audioarr.core.notifications.push import ensure_vapid_keys
+from audioarr.core.notifications.push import ensure_vapid_keys, try_devices
 from audioarr.core.notifications.summary import local_zone, zone_name
 from audioarr.core.settings import AppSettings, TimeOfDay, Weekday
 from audioarr.core.users import find_user
 from audioarr.db.base import utcnow
 from audioarr.db.models import PushSubscription, User
-from audioarr.integrations.base import IntegrationError
 from audioarr.integrations.notify.webpush import (
     InvalidSubscriptionError,
     PushMessage,
-    SubscriptionGoneError,
     check_endpoint,
     check_keys,
 )
@@ -329,29 +327,11 @@ async def test_devices(
         ),
         tag="audioarr-test",
     )
-    devices = list(
-        await session.scalars(
-            select(PushSubscription).where(PushSubscription.user_id == row_user.id)
-        )
+    devices = await session.scalars(
+        select(PushSubscription).where(PushSubscription.user_id == row_user.id)
     )
-    sent, failed = 0, []
-    for device in devices:
-        name = device.device or f"Gerät {device.id}"
-        sender = adapters.web_push(settings)
-        try:
-            await sender.send(device.endpoint, device.p256dh, device.auth, message, now=utcnow())
-        except (SubscriptionGoneError, InvalidSubscriptionError) as exc:
-            await session.delete(device)
-            failed.append(f"{name}: {exc}")
-            continue
-        except IntegrationError as exc:
-            device.last_error = str(exc)[:500]
-            failed.append(f"{name}: {exc}")
-            continue
-        finally:
-            await sender.aclose()
-        device.last_success_at = utcnow()
-        device.last_error = None
-        sent += 1
+    sent, failed = await try_devices(
+        session, devices.all(), message, lambda: adapters.web_push(settings), now=utcnow()
+    )
     await session.commit()
     return TestResult(sent=sent, failed=failed)

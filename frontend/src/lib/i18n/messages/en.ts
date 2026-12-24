@@ -23,6 +23,7 @@ import { chapterMarksEn } from './chapterMarks.en';
 import { swipeEn } from './swipe.en';
 import { tourEn } from './tour.en';
 import { summaryEn } from './summary.en';
+import { adminMessagesEn } from './adminMessages.en';
 import { adminEn } from './admin.en';
 import { upgradesEn } from './upgrades.en';
 import { hermesEn } from './hermes.en';
@@ -72,6 +73,7 @@ export const en: Messages = {
 	...swipeEn,
 	...tourEn,
 	...summaryEn,
+	...adminMessagesEn,
 	...adminEn,
 	...upgradesEn,
 	...hermesEn,
@@ -1614,20 +1616,8 @@ export const en: Messages = {
 
 	'history.event.jobFailed': 'Task failed',
 	'settings.tab.notifications': 'Notifications',
-	'settings.notifications.title': 'What is reported',
-	'settings.notifications.description':
-		'Applies to every channel switched on below. Messages go to the admins.',
-	'settings.notifications.onAvailable': 'Audiobook available',
-	'settings.notifications.onAvailableHelp': 'A wish has arrived in the library.',
-	'settings.notifications.onAttention': 'Decision needed',
-	'settings.notifications.onAttentionHelp':
-		'An import needs a decision or a wish waits for approval.',
-	'settings.notifications.onError': 'Errors',
-	'settings.notifications.onErrorHelp':
-		'Failed imports and tasks, downloads gone missing, qBittorrent unreachable or offline.',
-	'settings.notifications.onActivity': 'Everyday events',
-	'settings.notifications.onActivityHelp':
-		'New wishes, started downloads, unusable downloads that are replaced.',
+	'settings.notifications.title': 'Links and weekly summary',
+	'settings.notifications.description': 'Applies to every channel switched on above.',
 	'settings.notifications.linkUrl': 'Address of AudioARR for links',
 	'settings.notifications.linkUrlHelp':
 		'Messages link to the wish with it. Empty: the address from the Keycloak sign-in, otherwise no link.',

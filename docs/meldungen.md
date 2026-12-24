@@ -13,8 +13,8 @@ Meldung **neu suchen**.
   damit niemand doppelt meldet.
 - Die Meldung merkt sich den Ordner in der Bibliothek, die Anfrage (nur die eigene, bei Admins
   jede) und den Titel. Der Titel bleibt lesbar, auch wenn das Buch später verschwindet.
-- Admins hören über ihre Kanäle davon (`report.created`, Schalter „Entscheidung nötig“),
-  Nachrichten der meldenden Person kommen als `report.commented` (Schalter „Alltägliches“). Der
+- Admins hören über ihre Kanäle davon (`report.created`, Gruppe „Problemmeldung“),
+  Nachrichten der meldenden Person kommen als `report.commented` (Gruppe „Alltägliches“). Der
   Link führt auf `/reports/{id}`.
 
 ## Ansehen und antworten

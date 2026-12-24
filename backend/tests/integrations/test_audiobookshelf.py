@@ -130,6 +130,7 @@ async def test_connection_test_rejects_deactivated_user(server: FakeAudiobookshe
 
     assert result.ok is False
     assert "deaktiviert" in result.message
+    assert result.refused
 
 
 async def test_connection_test_with_wrong_token_fails_without_raising(
@@ -141,6 +142,7 @@ async def test_connection_test_with_wrong_token_fails_without_raising(
     assert result.ok is False
     assert "401" in result.message
     assert "wrong-token-0000" not in result.message
+    assert result.refused
 
 
 async def test_connection_test_when_server_is_down() -> None:
