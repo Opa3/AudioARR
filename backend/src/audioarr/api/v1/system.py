@@ -32,9 +32,22 @@ from audioarr.backup import (
     schedule_restore,
 )
 from audioarr.backup_package import PasswordError, full_backup, package_name, sealer
+from audioarr.core.auth import AuthMethod
 from audioarr.core.history import record
 from audioarr.core.system import CheckStatus, HealthChecks, ServiceReader, SetupChecker, SetupReport
-from audioarr.core.updates import SERVICE, Release, UpdateChecker, UpdateStatus, image_name
+from audioarr.core.updates import (
+    SERVICE,
+    InstallerBusyError,
+    InstallerUnavailableError,
+    InstallJobState,
+    InstallState,
+    InstallStep,
+    Release,
+    UpdateChecker,
+    UpdateInstaller,
+    UpdateStatus,
+    image_name,
+)
 from audioarr.db.base import utcnow
 from audioarr.db.models import Job, JobSchedule, JobStatus
 from audioarr.jobs.queue import ACTIVE_STATUSES
@@ -348,6 +361,11 @@ def _update_checker(request: Request) -> UpdateChecker:
     return checker
 
 
+def _update_installer(request: Request) -> UpdateInstaller:
+    installer: UpdateInstaller = request.app.state.update_installer
+    return installer
+
+
 def _logs(request: Request) -> LogBuffer:
     logs: LogBuffer = request.app.state.logs
     return logs
@@ -357,6 +375,7 @@ HealthDep = Annotated[HealthChecks, Depends(_health)]
 ServiceReaderDep = Annotated[ServiceReader, Depends(_service_reader)]
 SetupCheckerDep = Annotated[SetupChecker, Depends(_setup_checker)]
 UpdateCheckerDep = Annotated[UpdateChecker, Depends(_update_checker)]
+UpdateInstallerDep = Annotated[UpdateInstaller, Depends(_update_installer)]
 LogsDep = Annotated[LogBuffer, Depends(_logs)]
 
 
@@ -583,6 +602,103 @@ async def update_hint(checker: UpdateCheckerDep, refresh: bool = False) -> Updat
         service=SERVICE,
         checked_at=found.checked_at,
     )
+
+
+class InstallJobOut(BaseModel):
+    id: str
+    """The ``request_id`` of the request it belongs to."""
+    old: str
+    new: str
+    state: InstallJobState
+    """``running``, ``done``, ``failed`` (nothing was replaced, the old version ran on),
+    ``rolled_back`` (the new version did not run, the old one does again, with its settings) or
+    ``broken`` (neither runs)."""
+    step: InstallStep
+    code: str
+    """Why it did not go well: ``crashed``, ``no_space``, ... Empty if it did."""
+    detail: str
+    """What Docker or the log said. Show it as text."""
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class InstallOut(BaseModel):
+    available: bool
+    """``arr`` runs on the server and takes requests (``arr updater on``)."""
+    request_id: str | None
+    """The request that ``arr`` has not taken yet; with ``POST`` the new one."""
+    requested_at: datetime | None
+    job: InstallJobOut | None
+    """The update under way, else the last one."""
+
+
+class InstallRequest(BaseModel):
+    version: str = Field(max_length=40)
+    """One of ``newer`` in ``GET /system/update``."""
+
+
+def _install_out(state: InstallState) -> InstallOut:
+    job = state.job
+    return InstallOut(
+        available=state.available,
+        request_id=state.waiting_id,
+        requested_at=state.waiting_since,
+        job=InstallJobOut.model_validate(job, from_attributes=True) if job else None,
+    )
+
+
+@router.get("/update/install")
+async def update_install_state(installer: UpdateInstallerDep) -> InstallOut:
+    """Whether ``arr`` can install a newer release from here, and how far it is with it."""
+    return _install_out(await asyncio.to_thread(installer.state))
+
+
+@router.post("/update/install", status_code=http_status.HTTP_202_ACCEPTED)
+async def install_update(
+    body: InstallRequest,
+    session: SessionDep,
+    user: CurrentUserDep,
+    checker: UpdateCheckerDep,
+    installer: UpdateInstallerDep,
+) -> InstallOut:
+    """Ask ``arr`` on the server to bring AudioARR to a newer release. It copies the settings
+    before and goes back if the new version does not run. Only for admins who are signed in
+    themselves, not with the API key. 409 if ``arr`` takes no requests here, is busy, or the
+    version is not one of the newer releases."""
+    if user.method is AuthMethod.API_KEY:
+        raise HTTPException(
+            http_status.HTTP_403_FORBIDDEN,
+            "Ein Update kann nur ein angemeldeter Admin starten, nicht der API-Key",
+        )
+    known = await checker.state()
+    if body.version not in {release.version for release in known.newer}:
+        raise HTTPException(
+            http_status.HTTP_409_CONFLICT, "Diese Version ist kein neueres Release von AudioARR"
+        )
+    before = await asyncio.to_thread(installer.state)
+    if before.available and not before.busy:
+        # Before arr hears of it: it may stop AudioARR at any moment then.
+        text = f"Update von {known.current} auf {body.version} angefordert durch {user.name}"
+        record(session, "system.update", text, actor=f"user:{user.name}")
+        await session.commit()
+    try:
+        request_id = await asyncio.to_thread(installer.request, body.version)
+    except InstallerBusyError:
+        raise HTTPException(http_status.HTTP_409_CONFLICT, "Ein Update läuft schon") from None
+    except InstallerUnavailableError:
+        raise HTTPException(
+            http_status.HTTP_409_CONFLICT,
+            "arr nimmt hier keine Aufträge an. Auf dem Server: sudo arr updater on",
+        ) from None
+    out = _install_out(await asyncio.to_thread(installer.state))
+    return out.model_copy(update={"request_id": request_id})
+
+
+@router.delete("/update/install", status_code=http_status.HTTP_204_NO_CONTENT)
+async def withdraw_update(installer: UpdateInstallerDep) -> None:
+    """Take the request back while ``arr`` has not started with it. 409 if it has."""
+    if not await asyncio.to_thread(installer.withdraw):
+        raise HTTPException(http_status.HTTP_409_CONFLICT, "Der Auftrag wartet nicht mehr")
 
 
 class JobOut(BaseModel):

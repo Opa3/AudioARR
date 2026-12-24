@@ -44,7 +44,7 @@ from audioarr.core.search import SearchBudget
 from audioarr.core.settings import SettingsStore
 from audioarr.core.stats import ListeningStatsCache
 from audioarr.core.system import HealthChecks, ServiceReader, SetupChecker
-from audioarr.core.updates import UpdateChecker
+from audioarr.core.updates import UpdateChecker, UpdateInstaller
 from audioarr.db.base import utcnow
 from audioarr.db.engine import create_engine, create_session_factory
 from audioarr.db.migrate import upgrade_database
@@ -431,6 +431,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.update_checker = UpdateChecker(
             settings_store=settings_store, adapters=adapters, current=__version__
         )
+        app.state.update_installer = UpdateInstaller(settings.arr_dir)
         await mcp.start()
         app.state.mcp = mcp
         try:

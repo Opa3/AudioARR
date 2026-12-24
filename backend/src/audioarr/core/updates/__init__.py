@@ -1,4 +1,5 @@
-"""The hint that a new release of AudioARR is out (``docs/updates.md``)."""
+"""The hint that a new release of AudioARR is out, and the way to have ``arr`` install it
+(``docs/updates.md``)."""
 
 from audioarr.core.updates.checker import (
     SERVICE,
@@ -12,11 +13,27 @@ from audioarr.core.updates.checker import (
     parse_releases,
     parse_version,
 )
+from audioarr.core.updates.installer import (
+    InstallerBusyError,
+    InstallerUnavailableError,
+    InstallJob,
+    InstallJobState,
+    InstallState,
+    InstallStep,
+    UpdateInstaller,
+)
 
 __all__ = [
     "SERVICE",
+    "InstallJob",
+    "InstallJobState",
+    "InstallState",
+    "InstallStep",
+    "InstallerBusyError",
+    "InstallerUnavailableError",
     "Release",
     "UpdateChecker",
+    "UpdateInstaller",
     "UpdateReading",
     "UpdateState",
     "UpdateStatus",
