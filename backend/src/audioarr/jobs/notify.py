@@ -29,7 +29,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
 from audioarr.connections import Adapters, NotConfiguredError, build_email_notifier
-from audioarr.core.hermes import AGENT_RECIPIENT, Report, record_not_found, report_for
+from audioarr.core.hermes import (
+    AGENT_RECIPIENT,
+    Report,
+    record_ebooks_not_found,
+    record_not_found,
+    report_for,
+)
 from audioarr.core.hermes import wanted as agent_wants
 from audioarr.core.hermes.words import tidy
 from audioarr.core.history import record
@@ -209,6 +215,12 @@ class NotificationRunner:
             await record_not_found(
                 session,
                 today=self._clock().date(),
+                agent=settings.hermes.webhook_enabled,
+                every=settings.hermes.all_requests,
+            )
+            await record_ebooks_not_found(
+                session,
+                now=self._clock(),
                 agent=settings.hermes.webhook_enabled,
                 every=settings.hermes.all_requests,
             )

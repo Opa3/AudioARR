@@ -1203,6 +1203,10 @@ class HermesSettings(SettingsSection):
     webhook then also hears when an import stops and when a request waits for approval. Whoever
     may write to the agent decides as an admin (with ``people`` only those the users page names
     as admins for the agent), so it is off unless switched on."""
+    deletions: bool = False
+    """The agent may take an audiobook out of the library (``core/hermes/deletion.py``): its
+    folder goes into the trash of the library, after a question that names it. For the same
+    people as ``admin_tools``, but a switch of its own."""
     people: bool = False
     """"Personen unterscheiden": every tool asks who wrote, and AudioARR acts for that person as
     the users page allows it (``core/hermes/caller.py``): requests under their own login with

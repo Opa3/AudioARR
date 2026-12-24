@@ -38,6 +38,7 @@ from audioarr.core.discover import ListeningHistory, OtherLanguages
 from audioarr.core.ebooks.covers import EbookCovers
 from audioarr.core.hermes import HermesTools
 from audioarr.core.history import record
+from audioarr.core.library.deletion import Deletions
 from audioarr.core.live import LiveFeed
 from audioarr.core.mam import MamGuard
 from audioarr.core.notifications.push import ensure_vapid_keys
@@ -64,7 +65,7 @@ from audioarr.jobs import ai as ai_jobs
 from audioarr.jobs.abs_access import AccountAccess
 from audioarr.jobs.accounts import AccountLinks
 from audioarr.jobs.chapters import ChapterDoctor
-from audioarr.jobs.ebooks import EbookJobs
+from audioarr.jobs.ebooks import EbookJobs, queue_ebook_search
 from audioarr.jobs.importing import ImportRunner
 from audioarr.jobs.kinds import queue_request_tags
 from audioarr.jobs.library import LibrarySync
@@ -255,8 +256,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 mam=mam,
                 imports=import_runner,
             ),
-            # Read late: the health checks are built further down, and tests swap them.
+            queue_ebooks=lambda request_ids, session=None: queue_ebook_search(
+                jobs, request_ids, session=session
+            ),
+            # Read late: these are built further down, and tests swap them.
             health=lambda: app.state.health.report(),
+            deletions=lambda: app.state.deletions,
         )
         mcp = McpEndpoint(settings_store=settings_store, tools=lambda: app.state.hermes_tools)
         # Reading the library and moving folders in it never overlap (UP-25).
@@ -280,6 +285,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         library_mover.register(job_registry)
         app.state.library_mover = library_mover
+        app.state.deletions = Deletions(
+            session_factory, settings_store, lambda: app.state.library_mover.lock
+        )
         account_links = AccountLinks(
             session_factory=session_factory,
             settings_store=settings_store,

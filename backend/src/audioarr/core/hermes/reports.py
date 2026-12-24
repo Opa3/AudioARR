@@ -21,6 +21,10 @@ every request: an import that stopped or failed, and a request that waits for ap
 reports carry the options of ``get_decision`` (``decision``), and a stopped import of a followed
 request is reported that way instead of as a problem.
 
+E-book requests (``ebooks.py``) are reported by the same rules, with ``ebook_request_id`` in place
+of ``request_id``: the e-book can be read, the first search found nothing, it is found after all, a
+problem, cancelled, rejected (``EBOOK_KINDS``).
+
 An outage of a service, and its end, is reported whatever the agent follows
 (``SERVICE_EVENTS``).
 
@@ -42,7 +46,7 @@ message itself.
 
 from collections.abc import Collection
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
@@ -53,10 +57,10 @@ from sqlalchemy.orm import selectinload
 from audioarr.core.hermes.base import compact
 from audioarr.core.hermes.caller import agent_logins
 from audioarr.core.hermes.decisions import Reason, decides, decision_report
-from audioarr.core.hermes.follow import FOLLOW_EVENT, is_followed
+from audioarr.core.hermes.follow import FOLLOW_EVENT, followed_ebooks, is_followed
 from audioarr.core.hermes.words import quoted
 from audioarr.core.history import record
-from audioarr.core.library.links import book_links
+from audioarr.core.library.links import book_links, ebook_link
 from audioarr.core.notifications.messages import wish_title
 from audioarr.core.question_state import still_open
 from audioarr.core.question_words import answer_words, question_sentence
@@ -68,6 +72,8 @@ from audioarr.core.wishes import OPEN_STATUSES, owned_item
 from audioarr.db.base import utcnow
 from audioarr.db.models import (
     Book,
+    EbookRequest,
+    EbookStatus,
     FallbackState,
     HistoryEvent,
     NotificationDelivery,
@@ -103,6 +109,8 @@ _SENT = "sent"
 _DEFAULT_NOT_FOUND = "Kein passendes Release gefunden"
 """How the search words "nothing there" (``jobs/pipeline.py``). Anything else in the status of
 a request without a release is worth telling: a release to pick by hand, a failed search."""
+_NO_EBOOK = "Noch kein passendes E-Book gefunden"
+"""The same for an e-book (``jobs/ebooks.py``)."""
 _STILL_SEARCHING = frozenset({WishStatus.PENDING, WishStatus.SEARCHING})
 
 
@@ -150,6 +158,22 @@ EVENT_KINDS: dict[str, Kind] = {
 }
 """History event → what the agent hears."""
 
+EBOOK_NOT_FOUND_EVENT = "ebook.not_found"
+"""Written for the agent only (``record_ebooks_not_found``)."""
+EBOOK_KINDS: dict[str, Kind] = {
+    "ebook.available": Kind.AVAILABLE,
+    EBOOK_NOT_FOUND_EVENT: Kind.NOT_FOUND,
+    "ebook.grabbed": Kind.DOWNLOADING,
+    "ebook.failed": Kind.PROBLEM,
+    "ebook.cancelled": Kind.CANCELLED,
+    "ebook.rejected": Kind.REJECTED,
+}
+"""History event about an e-book request → what the agent hears. They have no wish, the request is
+in ``data.ebook_request_id`` (``core/ebooks/people.py``)."""
+_NEW_EBOOK = timedelta(days=1)
+"""With ``hermes.all_requests``, "nothing found" is told about e-book requests this young that the
+agent does not follow: switching it on says nothing about the old ones."""
+
 ADMIN_EVENTS = frozenset({"import.needs_attention", "import.failed", "wish.created"})
 """What the agent hears about every request while it decides (``decides``)."""
 
@@ -192,6 +216,17 @@ _TEXTS: dict[HermesLanguage, dict[str, str]] = {
         "service_down": "{service} ist nicht erreichbar.",
         "service_refused": "{service} lässt AudioARR nicht herein.",
         "service_up": "{service} ist wieder erreichbar.",
+        "ebook_available": "Das E-Book „{title}“ ist da.",
+        "ebook_available_abs": "Das E-Book „{title}“ ist fertig und liegt in Audiobookshelf.",
+        "ebook_not_found": (
+            "Für das E-Book „{title}“ habe ich noch nichts Passendes gefunden. AudioARR sucht "
+            "regelmäßig weiter, ich melde mich, sobald es klappt."
+        ),
+        "ebook_not_found_detail": "Beim E-Book „{title}“ geht es noch nicht weiter: {message}",
+        "ebook_downloading": "Jetzt gefunden: Das E-Book „{title}“ wird geladen.",
+        "ebook_problem": "Problem beim E-Book „{title}“: {message}",
+        "ebook_cancelled": "Die Anfrage für das E-Book „{title}“ wurde abgebrochen.",
+        "ebook_rejected": "Die Anfrage für das E-Book „{title}“ wurde abgelehnt.",
         "test": "AudioARR ist mit dem Agenten verbunden. So kommen Rückmeldungen zu Anfragen an.",
     },
     HermesLanguage.EN: {
@@ -224,6 +259,17 @@ _TEXTS: dict[HermesLanguage, dict[str, str]] = {
         "service_down": "{service} is not reachable.",
         "service_refused": "{service} does not let AudioARR in.",
         "service_up": "{service} is reachable again.",
+        "ebook_available": "The e-book “{title}” is there.",
+        "ebook_available_abs": "The e-book “{title}” is done and waiting in Audiobookshelf.",
+        "ebook_not_found": (
+            "I have not found anything fitting for the e-book “{title}” yet. AudioARR keeps "
+            "searching, I will tell you as soon as it works out."
+        ),
+        "ebook_not_found_detail": "The e-book “{title}” is not moving on yet: {message}",
+        "ebook_downloading": "Found it: the e-book “{title}” is downloading now.",
+        "ebook_problem": "Problem with the e-book “{title}”: {message}",
+        "ebook_cancelled": "The request for the e-book “{title}” was cancelled.",
+        "ebook_rejected": "The request for the e-book “{title}” was rejected.",
         "test": "AudioARR is connected to the agent. This is how news about requests arrive.",
     },
 }
@@ -245,6 +291,8 @@ def wanted(event: HistoryEvent, settings: HermesSettings) -> bool:
         return False
     if event.event_type in SERVICE_EVENTS:
         return True
+    if event.event_type in EBOOK_KINDS:
+        return event.data.get("ebook_request_id") is not None
     if event.wish_id is None:
         return False
     return event.event_type in EVENT_KINDS or (
@@ -280,6 +328,8 @@ async def report_for(
         return None
     if event.event_type in SERVICE_EVENTS:
         return _service_report(event, hermes, base_url=base_url)
+    if event.event_type in EBOOK_KINDS:
+        return await _ebook_report(session, event, settings, base_url=base_url)
     if wish is None:
         return None
     if event.event_type in ADMIN_EVENTS and decides(hermes):
@@ -410,6 +460,80 @@ def _service_report(event: HistoryEvent, settings: HermesSettings, *, base_url: 
         ),
     }
     return Report(kind=Kind.SERVICE, text=text, payload=payload)
+
+
+async def _ebook_report(
+    session: AsyncSession, event: HistoryEvent, settings: AppSettings, *, base_url: str
+) -> Report | None:
+    """What becomes of an e-book request the agent follows (``EBOOK_KINDS``)."""
+    hermes = settings.hermes
+    request = await session.get(EbookRequest, event.data.get("ebook_request_id") or 0)
+    if request is None:
+        return None
+    if not hermes.all_requests and not await followed_ebooks(session, [request.id]):
+        return None
+    kind = EBOOK_KINDS[event.event_type]
+    texts = _TEXTS[hermes.language]
+    title = quoted(request.title)
+    message = event.message or ""
+    library_url = None
+    if kind is Kind.AVAILABLE:
+        library_url = ebook_link(settings.audiobookshelf, request.abs_item_id)
+        text = texts["ebook_available_abs" if request.abs_item_id else "ebook_available"]
+        text = text.format(title=title)
+        if library_url:
+            text = f"{text} {library_url}"
+    elif kind is Kind.NOT_FOUND:
+        plain = not message or message.startswith(_NO_EBOOK)
+        text = texts["ebook_not_found" if plain else "ebook_not_found_detail"].format(
+            title=title, message=message
+        )
+    elif kind is Kind.DOWNLOADING:
+        if not await _told_no_ebook(session, request.id, before=event.id):
+            return None
+        text = texts["ebook_downloading"].format(title=title)
+    elif kind is Kind.PROBLEM:
+        text = texts["ebook_problem"].format(title=title, message=message)
+    elif kind is Kind.CANCELLED:
+        if event.actor in {f"user:{login}" for login in await agent_logins(session, hermes)}:
+            return None  # cancelled through the agent: it knows
+        text = texts["ebook_cancelled"].format(title=title)
+    else:
+        text = texts["ebook_rejected"].format(title=title)
+        if event.data.get("reason"):
+            text = f"{text} {texts['reason'].format(reason=event.data['reason'])}"
+    link = f"{base_url}/ebooks" if base_url else None
+    if link and kind is Kind.PROBLEM:
+        text = f"{text} {link}"
+    payload: dict[str, Any] = {
+        "source": SOURCE,
+        "event_type": f"request.{kind.value}",
+        "kind": kind.value,
+        "text": text,
+        "language": hermes.language.value,
+        "ebook_request_id": request.id,
+        "title": request.title,
+        "status": request.status.value,
+        "message": event.message,
+        "link": link,
+    }
+    if library_url:
+        payload["library_url"] = library_url
+    return Report(kind=kind, text=text, payload=payload)
+
+
+async def _told_no_ebook(session: AsyncSession, request_id: int, *, before: int) -> bool:
+    """Whether the agent heard "nothing found" about this e-book before event ``before``."""
+    found = await session.scalar(
+        select(HistoryEvent.id)
+        .where(
+            HistoryEvent.event_type == EBOOK_NOT_FOUND_EVENT,
+            HistoryEvent.data["ebook_request_id"].as_integer() == request_id,
+            HistoryEvent.id < before,
+        )
+        .limit(1)
+    )
+    return found is not None
 
 
 async def _decision(
@@ -724,6 +848,41 @@ async def record_not_found(
         )
         written += 1
     return written
+
+
+async def record_ebooks_not_found(
+    session: AsyncSession, *, now: datetime, agent: bool, every: bool = False
+) -> int:
+    """Write ``ebook.not_found`` once for an e-book request the agent follows whose search found
+    nothing, while the agent listens (``agent``); ``every``: also for new ones it does not
+    follow (``hermes.all_requests``). Returns how many; does not commit."""
+    if not agent:
+        return 0
+    number = HistoryEvent.data["ebook_request_id"].as_integer()
+    told = select(HistoryEvent.id).where(
+        HistoryEvent.event_type == EBOOK_NOT_FOUND_EVENT, number == EbookRequest.id
+    )
+    followed = select(HistoryEvent.id).where(
+        HistoryEvent.event_type == FOLLOW_EVENT, number == EbookRequest.id
+    )
+    heard: ColumnElement[bool] = followed.exists()
+    if every:
+        heard = or_(heard, EbookRequest.created_at > now - _NEW_EBOOK)
+    requests = list(
+        await session.scalars(
+            select(EbookRequest)
+            .where(EbookRequest.status == EbookStatus.NOT_FOUND, ~told.exists(), heard)
+            .order_by(EbookRequest.id)
+        )
+    )
+    for request in requests:
+        record(
+            session,
+            EBOOK_NOT_FOUND_EVENT,
+            request.status_message or _NO_EBOOK,
+            data={"ebook_request_id": request.id, "title": request.title},
+        )
+    return len(requests)
 
 
 async def _has_account(session: AsyncSession, login: str | None) -> bool:

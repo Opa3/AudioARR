@@ -207,7 +207,7 @@ async def test_the_tools_for_decisions_are_there_only_while_the_agent_may_decide
         found = await client.call_tool("list_decisions", {})
 
     assert refused.is_error is True
-    assert "switched off" in refused.content[0].text  # type: ignore[union-attr]
+    assert "ausgeschaltet" in refused.content[0].text  # type: ignore[union-attr]
     assert [tool.name for tool in listed.tools][12:] == [
         "list_decisions",
         "get_decision",

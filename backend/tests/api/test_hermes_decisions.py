@@ -145,7 +145,7 @@ async def test_the_tools_for_decisions_come_only_when_switched_on(
     await app.state.settings_store.update("hermes", {"admin_tools": False})
 
     assert [spec.name for spec in tools.available()] == names[:12]
-    with pytest.raises(ToolError, match="switched off"):
+    with pytest.raises(ToolError, match="ausgeschaltet"):
         await tools.call("list_decisions", {})
 
 

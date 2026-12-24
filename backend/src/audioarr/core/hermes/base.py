@@ -2,7 +2,7 @@
 look."""
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -21,6 +21,14 @@ class NoArgs(Args):
     pass
 
 
+type Switch = Literal["decisions", "deletions", "ebooks"]
+"""What a tool may stand behind (``HermesTools.available``): ``decisions`` is
+``hermes.admin_tools``, ``deletions`` is ``hermes.deletions``, ``ebooks`` is ``ebooks.enabled``."""
+
+ADMIN_SWITCHES: frozenset[Switch] = frozenset({"decisions", "deletions"})
+"""With these the agent does what an admin does in AudioARR: only for its admins."""
+
+
 @dataclass(frozen=True, slots=True)
 class ToolSpec:
     name: str
@@ -28,9 +36,15 @@ class ToolSpec:
     description: str
     arguments: type[BaseModel]
     read_only: bool
-    admin: bool = False
-    """Only while decisions through the agent are switched on (``hermes.admin_tools``):
-    then the agent does what an admin does in AudioARR (``decisions.py``)."""
+    destructive: bool = False
+    """Takes something away that was there: the client of the agent may ask before each call."""
+    switch: Switch | None = None
+    """Only served while this is switched on; ``None``: always."""
+
+    @property
+    def admin(self) -> bool:
+        """Only for the operator and for people who are admins for the agent (``caller.py``)."""
+        return self.switch in ADMIN_SWITCHES
 
     @property
     def input_schema(self) -> dict[str, Any]:

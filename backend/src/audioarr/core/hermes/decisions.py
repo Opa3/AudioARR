@@ -458,7 +458,7 @@ DECISION_TOOLS: tuple[ToolSpec, ...] = (
         ),
         arguments=ListDecisionsArgs,
         read_only=True,
-        admin=True,
+        switch="decisions",
     ),
     ToolSpec(
         name=GET_TOOL,
@@ -471,7 +471,7 @@ DECISION_TOOLS: tuple[ToolSpec, ...] = (
         ),
         arguments=DecisionArgs,
         read_only=True,
-        admin=True,
+        switch="decisions",
     ),
     ToolSpec(
         name=FIND_TOOL,
@@ -484,7 +484,7 @@ DECISION_TOOLS: tuple[ToolSpec, ...] = (
         ),
         arguments=FindReleasesArgs,
         read_only=True,
-        admin=True,
+        switch="decisions",
     ),
     ToolSpec(
         name=GRAB_TOOL,
@@ -497,7 +497,7 @@ DECISION_TOOLS: tuple[ToolSpec, ...] = (
         ),
         arguments=GrabArgs,
         read_only=False,
-        admin=True,
+        switch="decisions",
     ),
     ToolSpec(
         name=DECIDE_IMPORT_TOOL,
@@ -510,7 +510,7 @@ DECISION_TOOLS: tuple[ToolSpec, ...] = (
         ),
         arguments=DecideImportArgs,
         read_only=False,
-        admin=True,
+        switch="decisions",
     ),
     ToolSpec(
         name=BROWSE_TOOL,
@@ -522,7 +522,7 @@ DECISION_TOOLS: tuple[ToolSpec, ...] = (
         ),
         arguments=BrowseArgs,
         read_only=True,
-        admin=True,
+        switch="decisions",
     ),
     ToolSpec(
         name=IMPORT_FOLDER_TOOL,
@@ -534,7 +534,7 @@ DECISION_TOOLS: tuple[ToolSpec, ...] = (
         ),
         arguments=ImportFolderArgs,
         read_only=False,
-        admin=True,
+        switch="decisions",
     ),
     ToolSpec(
         name=DECIDE_REQUEST_TOOL,
@@ -546,7 +546,7 @@ DECISION_TOOLS: tuple[ToolSpec, ...] = (
         ),
         arguments=DecideRequestArgs,
         read_only=False,
-        admin=True,
+        switch="decisions",
     ),
     ToolSpec(
         name=SEARCH_AGAIN_TOOL,
@@ -557,7 +557,7 @@ DECISION_TOOLS: tuple[ToolSpec, ...] = (
         ),
         arguments=SearchAgainArgs,
         read_only=False,
-        admin=True,
+        switch="decisions",
     ),
     ToolSpec(
         name=PAUSE_TOOL,
@@ -570,7 +570,7 @@ DECISION_TOOLS: tuple[ToolSpec, ...] = (
         ),
         arguments=NoArgs,
         read_only=False,
-        admin=True,
+        switch="decisions",
     ),
     ToolSpec(
         name=RESUME_TOOL,
@@ -578,7 +578,7 @@ DECISION_TOOLS: tuple[ToolSpec, ...] = (
         description="Let AudioARR's own paused downloads in qBittorrent and SABnzbd go on.",
         arguments=NoArgs,
         read_only=False,
-        admin=True,
+        switch="decisions",
     ),
 )
 

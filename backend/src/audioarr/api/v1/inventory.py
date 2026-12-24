@@ -140,7 +140,8 @@ class TrashedItem(BaseModel):
     trashed_at: datetime | None
     trashed_by: str | None
     reason: str | None = None
-    """``duplicate``: put away as a duplicate of another folder (``kept_path``)."""
+    """``duplicate``: put away as a duplicate of another folder (``kept_path``). ``deleted``:
+    the book was deleted through the chat agent (``core/library/deletion.py``)."""
     kept_path: str | None = None
     """The folder that stayed instead, for a duplicate."""
 

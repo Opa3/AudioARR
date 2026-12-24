@@ -81,26 +81,38 @@ def from_edition(metadata: EditionMetadata) -> WantedEbook:
 async def find_same(session: AsyncSession, wanted: WantedEbook) -> EbookRequest | None:
     """A request for this book that is open or done: by ASIN, else by title, first author
     and language."""
-    rows = await session.scalars(
-        select(EbookRequest)
-        .where(
-            EbookRequest.status.in_(OPEN_STATUSES | {EbookStatus.DONE}),
-            or_(
-                EbookRequest.language == wanted.language,
-                EbookRequest.asin == (wanted.asin or ""),
-            ),
+    return (await find_each(session, [wanted]))[0]
+
+
+async def find_each(
+    session: AsyncSession, wanted: Sequence[WantedEbook]
+) -> list[EbookRequest | None]:
+    """``find_same`` for several books at once, in their order."""
+    rows = list(
+        await session.scalars(
+            select(EbookRequest)
+            .where(
+                EbookRequest.status.in_(OPEN_STATUSES | {EbookStatus.DONE}),
+                or_(
+                    EbookRequest.language.in_({book.language for book in wanted}),
+                    EbookRequest.asin.in_({book.asin for book in wanted if book.asin}),
+                ),
+            )
+            .order_by(EbookRequest.id)
         )
-        .order_by(EbookRequest.id)
     )
-    title = name_key(wanted.title)
-    author = person_key(wanted.authors[0]) if wanted.authors else ()
-    for row in rows:
-        if wanted.asin and row.asin == wanted.asin:
-            return row
-        theirs = person_key(row.authors[0]) if row.authors else ()
-        if row.language is wanted.language and name_key(row.title) == title and theirs == author:
-            return row
-    return None
+    return [next((row for row in rows if _is_same(row, book)), None) for book in wanted]
+
+
+def _is_same(row: EbookRequest, wanted: WantedEbook) -> bool:
+    if wanted.asin and row.asin == wanted.asin:
+        return True
+    return (
+        row.language is wanted.language
+        and name_key(row.title) == name_key(wanted.title)
+        and (person_key(row.authors[0]) if row.authors else ())
+        == (person_key(wanted.authors[0]) if wanted.authors else ())
+    )
 
 
 async def create_request(
