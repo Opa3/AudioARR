@@ -86,7 +86,11 @@ async def _searches(app: FastAPI) -> list[int]:
 
 
 async def test_watch_and_unwatch(
-    app: FastAPI, client: httpx.AsyncClient, login: Login, catalog: FakeMetadata
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    signed_in: httpx.AsyncClient,
+    login: Login,
+    catalog: FakeMetadata,
 ) -> None:
     async with login("anna") as anna:
         added = await anna.post("/api/v1/watchlist", json={"edition_asin": "B0NEW00001"})
@@ -117,7 +121,7 @@ async def test_watch_and_unwatch(
         assert (await ben.get("/api/v1/watchlist")).json() == []
         assert (await ben.delete(f"/api/v1/watchlist/{item['id']}")).status_code == 404
     async with login("gast", groups=()) as gast:
-        await save_roles(client, default_role="guest")
+        await save_roles(signed_in, default_role="guest")
         refused = await gast.post("/api/v1/watchlist", json={"edition_asin": "B0NEW00001"})
         assert refused.status_code == 403
 
@@ -337,10 +341,10 @@ async def test_a_wish_that_is_there_is_followed(
 
 
 async def test_follow_a_series(
-    app: FastAPI, client: httpx.AsyncClient, login: Login, catalog: FakeMetadata
+    app: FastAPI, signed_in: httpx.AsyncClient, login: Login, catalog: FakeMetadata
 ) -> None:
     await save_roles(
-        client,
+        signed_in,
         mappings=[
             {"source": "group", "value": "admins", "role": "admin"},
             {"source": "group", "value": "helpers", "role": "approver"},
@@ -441,10 +445,14 @@ async def test_a_series_wish_follows_in_the_same_step(
 
 
 async def test_following_with_a_series_wish_needs_a_series_and_a_person(
-    app: FastAPI, client: httpx.AsyncClient, login: Login, catalog: FakeMetadata
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    signed_in: httpx.AsyncClient,
+    login: Login,
+    catalog: FakeMetadata,
 ) -> None:
     await save_roles(
-        client,
+        signed_in,
         mappings=[
             {"source": "group", "value": "admins", "role": "admin"},
             {"source": "group", "value": "helpers", "role": "approver"},

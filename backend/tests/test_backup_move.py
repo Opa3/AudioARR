@@ -17,6 +17,7 @@ from fastapi import FastAPI
 from audioarr import __main__ as cli
 from audioarr import backup_package, restart
 from audioarr.api import backup_upload
+from audioarr.api.security import CSRF_HEADER, SESSION_COOKIE
 from audioarr.backup import (
     FULL_PREFIX,
     BackupError,
@@ -39,6 +40,7 @@ from audioarr.backup_package import (
     write_package,
 )
 from audioarr.config import Settings
+from audioarr.core.auth import AuthMethod, Principal, Role
 from audioarr.main import create_app
 
 PASSWORD = "Umzug auf neu ü"
@@ -72,11 +74,16 @@ async def _running(settings: Settings) -> AsyncIterator[FastAPI]:
 
 
 @asynccontextmanager
-async def _client(app: FastAPI, *, api_key: bool = True) -> AsyncIterator[httpx.AsyncClient]:
-    headers = {"X-Api-Key": await app.state.auth.create_api_key()} if api_key else {}
+async def _client(app: FastAPI, *, admin: bool = True) -> AsyncIterator[httpx.AsyncClient]:
+    cookies, headers = {}, {}
+    if admin:
+        auth = app.state.auth
+        session = auth.issue_session(Principal("admin", AuthMethod.LOCAL, Role.ADMIN))
+        cookies = {SESSION_COOKIE: auth.encode_session(session)}
+        headers = {CSRF_HEADER: session.csrf_token}
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(
-        transport=transport, base_url="http://test", headers=headers
+        transport=transport, base_url="http://test", cookies=cookies, headers=headers
     ) as http_client:
         yield http_client
 
@@ -260,13 +267,13 @@ def test_an_upload_from_a_newer_version_is_refused(settings: Settings, tmp_path:
 
 
 async def test_package_download_upload_and_restore_with_restart(
-    app: FastAPI, client: httpx.AsyncClient, settings: Settings, server: _FakeServer
+    app: FastAPI, signed_in: httpx.AsyncClient, settings: Settings, server: _FakeServer
 ) -> None:
-    status = (await client.get("/api/v1/system/status")).json()
+    status = (await signed_in.get("/api/v1/system/status")).json()
     assert status["can_restart"] is True
     assert status["restored"] is None
 
-    download = await client.post("/api/v1/system/backups/package", json={"password": PASSWORD})
+    download = await signed_in.post("/api/v1/system/backups/package", json={"password": PASSWORD})
 
     assert download.status_code == 200, download.text
     assert download.headers["content-disposition"].startswith(
@@ -274,17 +281,17 @@ async def test_package_download_upload_and_restore_with_restart(
     )
     assert int(download.headers["content-length"]) == len(download.content)
     assert download.content.startswith(MAGIC)
-    [export] = (await client.get("/api/v1/system/backups")).json()
+    [export] = (await signed_in.get("/api/v1/system/backups")).json()
     assert export["label"] == "export"
 
-    uploaded = await client.post(
+    uploaded = await signed_in.post(
         "/api/v1/system/backups/upload", content=download.content, headers=_upload_headers()
     )
 
     assert uploaded.status_code == 201, uploaded.text
     backup = uploaded.json()
     assert (backup["label"], backup["has_key"]) == ("uploaded", True)
-    planned = await client.post(f"/api/v1/system/backups/{backup['name']}/restore?restart=true")
+    planned = await signed_in.post(f"/api/v1/system/backups/{backup['name']}/restore?restart=true")
     assert planned.status_code == 202, planned.text
     assert planned.json()["restarting"] is True
     assert restart.requested()
@@ -292,19 +299,19 @@ async def test_package_download_upload_and_restore_with_restart(
 
 
 async def test_package_of_an_existing_backup_and_refusals(
-    client: httpx.AsyncClient, settings: Settings
+    signed_in: httpx.AsyncClient, settings: Settings
 ) -> None:
-    short = await client.post("/api/v1/system/backups/package", json={"password": "kurz"})
+    short = await signed_in.post("/api/v1/system/backups/package", json={"password": "kurz"})
     assert short.status_code == 422
     assert "mindestens 10" in short.json()["detail"]
-    missing = await client.post(
+    missing = await signed_in.post(
         "/api/v1/system/backups/package",
         json={"password": PASSWORD, "backup": f"{FULL_PREFIX}20990101-000000-manual.tar"},
     )
     assert missing.status_code == 404
     daily = create_backup(settings, label="daily")
 
-    packed = await client.post(
+    packed = await signed_in.post(
         "/api/v1/system/backups/package", json={"password": PASSWORD, "backup": daily.name}
     )
 
@@ -316,26 +323,26 @@ async def test_package_of_an_existing_backup_and_refusals(
 
 
 async def test_upload_refusals_over_the_api(
-    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, settings: Settings
+    signed_in: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, settings: Settings
 ) -> None:
     package = _encrypt(b"egal")
 
-    wrong = await client.post(
+    wrong = await signed_in.post(
         "/api/v1/system/backups/upload",
         content=package,
         headers=_upload_headers("ganz falsches Passwort"),
     )
-    without = await client.post(
+    without = await signed_in.post(
         "/api/v1/system/backups/upload", content=package, headers=_upload_headers(None)
     )
-    empty = await client.post(
+    empty = await signed_in.post(
         "/api/v1/system/backups/upload", content=b"", headers=_upload_headers()
     )
-    garbage = await client.post(
+    garbage = await signed_in.post(
         "/api/v1/system/backups/upload", content=b"x" * 600, headers=_upload_headers()
     )
     monkeypatch.setattr(backup_upload, "MAX_UPLOAD_BYTES", 100)
-    large = await client.post(
+    large = await signed_in.post(
         "/api/v1/system/backups/upload", content=b"x" * 101, headers=_upload_headers()
     )
 
@@ -391,7 +398,7 @@ async def test_a_move_to_a_new_host_with_the_setup_code(
             await client.post("/api/v1/system/backups/package", json={"password": PASSWORD})
         ).content
 
-    async with _running(new) as app, _client(app, api_key=False) as browser:
+    async with _running(new) as app, _client(app, admin=False) as browser:
         assert (await browser.get("/api/v1/auth/status")).json()["setup_required"] is True
         code = app.state.auth._setup_code
         wrong_code = await browser.post(
@@ -430,7 +437,7 @@ async def test_a_move_to_a_new_host_with_the_setup_code(
         assert status["restored"]["error"] is None
         assert status["restored"]["safety_backup"]
         assert (await client.get("/api/v1/auth/status")).json()["setup_required"] is False
-    async with _running(new) as app, _client(app, api_key=False) as browser:
+    async with _running(new) as app, _client(app, admin=False) as browser:
         done = await browser.post(
             "/api/v1/auth/setup/restore",
             content=package,

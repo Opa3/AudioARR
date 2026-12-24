@@ -309,6 +309,7 @@
 					isSet={settings.oidc.client_secret_set}
 					bind:value={clientSecret}
 					bind:removed={secretRemoved}
+					error={oidcErrors.client_secret}
 				/>
 
 				<div class="grid grid-cols-1 gap-1">

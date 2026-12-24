@@ -11,6 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from audioarr.core.crypto import SecretCipher, SecretDecryptionError
+from audioarr.core.settings.destinations import moved_secrets
 from audioarr.core.settings.schema import AppSettings, SettingsSection, section_classes
 from audioarr.db.models import Setting
 from audioarr.logging import register_secret
@@ -84,7 +85,8 @@ class SettingsStore:
         """The section as ``update`` would store it, without storing anything.
 
         Used to test a connection with values from a form that is not saved yet. Same rules
-        as ``update``: fields that are not mentioned keep their stored value.
+        as ``update``: fields that are not mentioned keep their stored value, and a stored
+        secret does not go along to another server.
         """
         return self._merge(section, changes)
 
@@ -92,7 +94,8 @@ class SettingsStore:
         """Change some fields of one section and return the section as it is afterwards.
 
         Fields that are not mentioned keep their value. For a secret, ``None`` or an empty
-        string removes the stored value.
+        string removes the stored value. A new address of another server needs the secret
+        again (``destinations.py``), else ``InvalidSettingError`` names it.
         """
         self._check_fields(section, changes)
         async with self._write_lock:
@@ -138,9 +141,12 @@ class SettingsStore:
         for field, value in changes.items():
             merged[field] = _clean_secret(value) if field in secrets else value
         try:
-            return section_class.model_validate(merged)
+            after = section_class.model_validate(merged)
         except ValidationError as exc:
             raise InvalidSettingError(section, _reasons(exc)) from None
+        if refused := moved_secrets(before, after, changes):
+            raise InvalidSettingError(section, refused)
+        return after
 
     def _read_value(self, row: Setting, *, secret: bool) -> Any:
         if secret != row.is_secret:

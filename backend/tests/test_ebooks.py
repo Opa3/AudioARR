@@ -1,7 +1,9 @@
 """E-book requests: scoring of hits, filing, and the way from search to the folder."""
 
+import zipfile
 from collections.abc import Sequence
 from datetime import timedelta
+from io import BytesIO
 from pathlib import Path
 from typing import cast
 
@@ -123,9 +125,25 @@ def test_folder_beside_the_library_is_fine() -> None:
     assert folder_problem("/data/ebooks", "/data/library", ["/data/downloads"]) is None
 
 
-def _file(path: Path, content: bytes = b"book") -> Path:
+def _epub() -> bytes:
+    file = BytesIO()
+    with zipfile.ZipFile(file, "w") as archive:
+        archive.writestr("mimetype", "application/epub+zip")
+        archive.writestr("META-INF/container.xml", "<container/>")
+    return file.getvalue()
+
+
+CONTENTS = {
+    ".epub": _epub(),
+    ".pdf": b"%PDF-1.7 book",
+    ".mobi": bytes(60) + b"BOOKMOBI",
+    ".azw3": bytes(60) + b"BOOKMOBI",
+}
+
+
+def _file(path: Path, content: bytes | None = None) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(content)
+    path.write_bytes(content or CONTENTS.get(path.suffix, b"book"))
     return path
 
 
@@ -156,7 +174,7 @@ def test_filing_keeps_the_download_and_runs_twice(tmp_path: Path) -> None:
 
     assert first == again
     assert first.file_format == "epub"
-    assert (root / first.path).read_bytes() == b"book"
+    assert (root / first.path).read_bytes() == CONTENTS[".epub"]
     assert book.exists()
     assert len(list(root.rglob("*.epub"))) == 1
 
@@ -169,6 +187,40 @@ def test_filing_without_an_ebook_fails(tmp_path: Path) -> None:
 
     with pytest.raises(FilingError):
         file_ebook(source, root, FACTS, LibrarySettings())
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("book.epub", b"MZ\x90\x00 a program"),
+        ("book.epub", b"PK\x03\x04 no archive"),
+        ("book.pdf", b"<html><script>alert(1)</script></html>"),
+        ("book.mobi", b"\x7fELF" + bytes(100)),
+        ("book.azw3", b"#!/bin/sh"),
+    ],
+)
+def test_a_file_with_the_name_only_is_no_ebook(tmp_path: Path, name: str, content: bytes) -> None:
+    source = tmp_path / "downloads" / "x"
+    _file(source / name, content)
+    root = tmp_path / "ebooks"
+    root.mkdir()
+
+    with pytest.raises(FilingError):
+        file_ebook(source, root, FACTS, LibrarySettings())
+    assert not list(root.rglob("*"))
+
+
+def test_another_file_of_the_same_size_is_not_the_same(tmp_path: Path) -> None:
+    root = tmp_path / "ebooks"
+    root.mkdir()
+    pdf = b"%PDF-1.7 " + bytes(3_000_000)
+    first = _file(tmp_path / "one" / "book.pdf", pdf + b"1")
+    other = _file(tmp_path / "two" / "book.pdf", pdf + b"2")
+
+    filed = file_ebook(first, root, FACTS, LibrarySettings())
+    again = file_ebook(other, root, FACTS, LibrarySettings())
+
+    assert filed.path != again.path
 
 
 def test_a_linked_file_is_no_ebook(tmp_path: Path) -> None:
@@ -364,7 +416,7 @@ async def test_a_finished_download_is_filed(
     assert request.status is EbookStatus.DONE
     assert request.file_format == "epub"
     assert request.path is not None
-    assert (ebook_folder / request.path).read_bytes() == b"book"
+    assert (ebook_folder / request.path).read_bytes() == CONTENTS[".epub"]
     assert loaded.exists()
     assert "ebook.done" in await _events(session_factory)
 

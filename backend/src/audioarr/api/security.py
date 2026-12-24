@@ -8,7 +8,7 @@ routers are protected without doing anything.
 Three ways to authenticate:
 
 - Header ``X-Api-Key`` (scripts, other services). A wrong key is refused, the request does
-  not fall back to a cookie.
+  not fall back to a cookie. It does not open ``SIGN_IN_ONLY`` (backups, sign-in settings).
 - Session cookie from the login. Changing requests (POST, PUT, PATCH, DELETE) must also send
   the header ``X-CSRF-Token`` with the value of the ``audioarr_csrf`` cookie. Another site
   cannot read that cookie, so it cannot forge such a request.
@@ -22,6 +22,7 @@ Three ways to authenticate:
 
 import hmac
 import logging
+import re
 import time
 from collections.abc import Callable
 from typing import Any
@@ -44,6 +45,7 @@ OIDC_FLOW_COOKIE = "audioarr_oidc"
 OIDC_FLOW_COOKIE_PATH = "/api/v1/auth/oidc"
 API_KEY_HEADER = "X-Api-Key"
 CSRF_HEADER = "X-CSRF-Token"
+KEY_NOT_ENOUGH = "Das geht nur mit einer Anmeldung als Admin, nicht mit dem API-Key"
 PEER_SCOPE_KEY = "audioarr.peer"
 """Address the connection comes from, before ``X-Forwarded-For`` is applied."""
 
@@ -59,6 +61,31 @@ PUBLIC_API_PATHS = frozenset(
     }
 )
 _UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+
+_ANY_METHOD = _UNSAFE_METHODS | {"GET", "HEAD"}
+SIGN_IN_ONLY: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = tuple(
+    (methods, re.compile(pattern))
+    for methods, pattern in (
+        (
+            _ANY_METHOD,
+            r"/api/v1/auth/(settings|password|sessions/revoke|api-key|oidc|oidc/test"
+            r"|audiobookshelf|proxy)",
+        ),
+        (_ANY_METHOD, r"/api/v1/system/(backups|restore)(/.*)?"),
+        (_UNSAFE_METHODS, r"/api/v1/system/update/install"),
+        (_UNSAFE_METHODS, r"/api/v1/roles(/.*)?"),
+        (_UNSAFE_METHODS, r"/api/v1/hermes/token"),
+        (_UNSAFE_METHODS, r"/api/v1/settings/hermes"),
+    )
+)
+"""What the API key does not open. A backup holds every stored secret, the sign-in settings and
+the roles decide who is an admin, and the chat agent has a login of its own. They take somebody
+who signed in."""
+
+
+def needs_sign_in(method: str, path: str) -> bool:
+    return any(method in methods and pattern.fullmatch(path) for methods, pattern in SIGN_IN_ONLY)
 
 
 def is_protected(path: str) -> bool:
@@ -204,6 +231,11 @@ class AuthMiddleware:
         if is_protected(path):
             if principal is None:
                 await self._refuse(scope, receive, send, 401, "not logged in", clear=stale_cookie)
+                return
+            if principal.method is AuthMethod.API_KEY and needs_sign_in(
+                scope.get("method", "GET"), path
+            ):
+                await self._refuse(scope, receive, send, 403, KEY_NOT_ENOUGH)
                 return
             if session is not None and not _csrf_ok(scope, connection, session):
                 await self._refuse(scope, receive, send, 403, "CSRF token missing or wrong")

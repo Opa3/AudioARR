@@ -55,35 +55,35 @@ async def test_role_follows_the_admin_groups(login: Login) -> None:
 
 
 async def test_without_admin_groups_everyone_is_admin(
-    client: httpx.AsyncClient, login: Login
+    signed_in: httpx.AsyncClient, login: Login
 ) -> None:
-    await client.patch("/api/v1/auth/oidc", json={"admin_groups": []})
+    await signed_in.patch("/api/v1/auth/oidc", json={"admin_groups": []})
 
     async with login("anna") as anna:
         assert (await anna.get("/api/v1/auth/me")).json()["role"] == "admin"
 
 
 async def test_role_changes_with_the_settings_without_a_new_login(
-    client: httpx.AsyncClient, login: Login
+    signed_in: httpx.AsyncClient, login: Login
 ) -> None:
     async with login("anna", groups=("family", "readers")) as anna:
         assert (await anna.get("/api/v1/auth/me")).json()["role"] == "user"
 
-        await client.patch("/api/v1/auth/oidc", json={"admin_groups": ["admins", "readers"]})
+        await signed_in.patch("/api/v1/auth/oidc", json={"admin_groups": ["admins", "readers"]})
         assert (await anna.get("/api/v1/auth/me")).json()["role"] == "admin"
 
-        await client.patch("/api/v1/auth/oidc", json={"admin_groups": ["admins"]})
+        await signed_in.patch("/api/v1/auth/oidc", json={"admin_groups": ["admins"]})
         assert (await anna.get("/api/v1/auth/me")).json()["role"] == "user"
 
         # Not allowed in any more: the session ends at once.
-        await client.patch("/api/v1/auth/oidc", json={"allowed_groups": ["audioarr"]})
+        await signed_in.patch("/api/v1/auth/oidc", json={"allowed_groups": ["audioarr"]})
         assert (await anna.get("/api/v1/auth/me")).status_code == 401
 
 
 async def test_admin_group_members_may_always_log_in(
-    client: httpx.AsyncClient, login: Login
+    signed_in: httpx.AsyncClient, login: Login
 ) -> None:
-    await client.patch("/api/v1/auth/oidc", json={"allowed_groups": ["audioarr"]})
+    await signed_in.patch("/api/v1/auth/oidc", json={"allowed_groups": ["audioarr"]})
 
     async with login("alex", groups=("admins",)) as alex:
         assert (await alex.get("/api/v1/auth/me")).json()["role"] == "admin"

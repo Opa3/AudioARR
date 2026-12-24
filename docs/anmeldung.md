@@ -159,8 +159,11 @@ Wichtig:
 
 Die Redirect-URI wird aus der Anfrage gebildet. Damit AudioARR hinter einem Proxy mit HTTPS die
 richtige Adresse und die echte Adresse des Browsers sieht, die Umgebungsvariable
-`FORWARDED_ALLOW_IPS` auf die Adresse des Proxys setzen (zum Beispiel `172.18.0.0/16` für ein
-Docker-Netz, Vorgabe `127.0.0.1`). Dann wertet AudioARR `X-Forwarded-Proto` und
+`FORWARDED_ALLOW_IPS` auf die Adresse des Proxys setzen (zum Beispiel `172.18.0.5`, Vorgabe
+`127.0.0.1`). Ein ganzes Docker-Netz (`172.18.0.0/16`) geht auch, wenn der Proxy keine feste
+Adresse hat; dann kann sich aber jeder Container darin als eine beliebige Adresse ausgeben. `*`
+erlaubt das jedem, der AudioARR erreicht, und gehört nicht hinein: AudioARR warnt davor beim
+Start. Mit der Variable wertet AudioARR `X-Forwarded-Proto` und
 `X-Forwarded-For` aus. Das macht AudioARR selbst, nicht der Server davor (uvicorn läuft mit
 `proxy_headers=False`), damit die Anmeldung über den Header die Adresse der Verbindung kennt. Der
 Proxy muss den `Host`-Header weitergeben (Traefik und Nginx Proxy Manager tun das).
@@ -196,15 +199,32 @@ Ohne diese Variable:
 - In `/api/docs` über „Authorize“ eintragen.
 - Ein falscher Key wird abgelehnt (401), auch wenn der Browser zusätzlich ein gültiges
   Sitzungs-Cookie hat.
+- Der Key ist für andere Programme gedacht und darf nicht alles, was ein angemeldeter Admin darf.
+  Diese Wege antworten ihm mit 403, sie gehen nur mit einer Anmeldung:
+  - die Anmeldung selbst: Passwort, Keycloak, Audiobookshelf, Header des Proxys, „Überall
+    abmelden“ und der Key
+  - Sicherungen und Wiederherstellen (eine vollständige Sicherung enthält alle Tokens)
+  - Rollen ändern, eine neue Version installieren, der Chat-Agent samt seinem Token
+  - den Schalter für das [Teilen der Einstellungen](einstellungen-teilen.md) einschalten
+- Verbindungen einrichten und ändern darf er. Eine neue Adresse nimmt AudioARR aber nur zusammen
+  mit dem Geheimnis an ([einstellungen.md](einstellungen.md#ein-geheimnis-bleibt-bei-seinem-server)).
+
+## Was der Browser darf
+
+AudioARR schickt mit jeder Antwort Regeln für den Browser (`api/headers.py`): Skripte laufen nur
+von AudioARR selbst, fremde Seiten zeigen es nicht in einem Rahmen, Antworten der API bleiben in
+keinem Zwischenspeicher. Wer AudioARR in einem Dashboard einbetten will, braucht dafür dieselbe
+Adresse (Schema, Name und Port); ein Link geht immer.
 
 ## Schutz vor Raten
 
 - Login, Einrichtung und Passwortänderung: höchstens 5 Fehlversuche je Adresse und 50 insgesamt
   in 15 Minuten. Danach antwortet AudioARR mit 429 und `Retry-After`, auch bei richtigem
   Passwort. Die Zählung liegt im Speicher, ein Neustart setzt sie zurück.
-- Die Grenze für alle zusammen gilt nicht für das Heimnetz (private Adressen): Wer aus dem
-  Internet rät, sperrt den Zugang von zu Hause nicht. Hinter einem Reverse-Proxy braucht es
-  dafür `FORWARDED_ALLOW_IPS`, sonst zählt alles unter der Adresse des Proxys.
+- Das Heimnetz (private Adressen) hat eine eigene Grenze für alle zusammen, 200 Fehlversuche in
+  15 Minuten: Wer aus dem Internet rät, sperrt den Zugang von zu Hause nicht. Hinter einem
+  Reverse-Proxy braucht es dafür `FORWARDED_ALLOW_IPS`, sonst zählt alles unter der Adresse des
+  Proxys.
 - Passwörter werden mit scrypt gehasht (N = 2¹⁵, r = 8, p = 1, etwa 32 MiB und 100 ms je
   Prüfung). Prüfungen laufen nacheinander, damit viele gleichzeitige Versuche weder den Speicher
   füllen noch die Zählung umgehen.
@@ -221,8 +241,10 @@ Ohne diese Variable:
   zeigen.
 - **Neue Router** sind ohne weiteres Zutun geschützt (`AuthMiddleware` in `api/security.py`).
   `PUBLIC_API_PATHS` nur erweitern, wenn die Anmeldeseite selbst eine Route braucht.
-- **Tests:** Die Fixture `client` ist mit einem API-Key angemeldet und darf alles,
-  `anonymous_client` ist ohne Anmeldung. Ein simuliertes Keycloak liegt in
+- **Nur mit Anmeldung:** Was der API-Key nicht öffnen darf, steht in `SIGN_IN_ONLY`
+  (`api/security.py`). Eine neue Route, die Zugänge herausgibt oder ändert, gehört dazu.
+- **Tests:** Die Fixture `client` ist mit einem API-Key angemeldet, `signed_in` als Admin im
+  Browser, `anonymous_client` ist ohne Anmeldung. Ein simuliertes Keycloak liegt in
   `backend/tests/auth/keycloak.py`. Wer `CurrentUserDep` ohne App testen will:
   `app.dependency_overrides[current_user] = lambda: Principal("test", AuthMethod.LOCAL)`.
 - **Oberfläche:** `apiRequest` in `frontend/src/lib/api/client.ts` setzt den CSRF-Header selbst.

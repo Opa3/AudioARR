@@ -73,6 +73,19 @@ abschnitt.public_dump()                        # {"url": "...", "api_key_set": T
   (`register_secret`). Es kann danach in keiner Logzeile und in keinem gespeicherten
   Job-Fehler mehr im Klartext auftauchen.
 - Die API gibt Geheimnisse **nie** zurück, auch nicht maskiert.
+- Ein Geheimnis geht **nur an den Server, für den es eingegeben wurde** (nächster Absatz).
+
+### Ein Geheimnis bleibt bei seinem Server
+
+Wer eine Adresse ändert, gibt das Geheimnis dazu neu ein, beim Speichern und schon beim Testen.
+Sonst könnte jemand mit einem fremden Browser oder dem API-Key eine eigene Adresse eintragen, auf
+„Verbindung testen“ drücken und das gespeicherte Token bei sich ablesen. Neu eingeben muss man es,
+sobald sich Schema, Name oder Port ändern; ein anderer Pfad auf demselben Server zählt nicht. Fehlt
+es, antwortet die API mit 422 am Feld des Geheimnisses.
+
+Welche Adresse zu welchem Geheimnis gehört, steht am Abschnitt in `secret_destinations`
+(`core/settings/schema.py`), für die Oberfläche in `sentTo` (`lib/settings/sections.ts`). Ein
+Test verlangt für jedes neue Geheimnis einen Eintrag oder eine begründete Ausnahme.
 
 Was das leistet und was nicht: Eine Kopie der Datenbank allein (zum Beispiel eine Sicherung aus
 `/config/backups/`, die man zur Fehlersuche weitergibt) enthält keine lesbaren Tokens. Wer den

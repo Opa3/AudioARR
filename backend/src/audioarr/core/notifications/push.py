@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from audioarr.core.notifications.messages import link_base
@@ -31,6 +31,8 @@ logger = logging.getLogger(__name__)
 
 FALLBACK_SUBJECT = "mailto:audioarr@localhost"
 TTL = timedelta(days=1)
+ADMIN_LOGIN_VALID = timedelta(days=30)
+"""So long after their last login the devices of an admin from Keycloak get messages."""
 _MAX_ERROR = 500
 
 
@@ -78,12 +80,16 @@ class AdminDevice:
         return f"admins:{self.login}:{self.device.id}"
 
 
-async def admin_devices(session: AsyncSession) -> list[AdminDevice]:
-    """Every device that a person with the admin role signed up."""
+async def admin_devices(session: AsyncSession, now: datetime) -> list[AdminDevice]:
+    """Every device that a person with the admin role signed up. AudioARR only learns at a login
+    that someone lost the role in Keycloak, so a Keycloak login must not be too long ago."""
     rows = await session.execute(
         select(PushSubscription, User.login)
         .join(User, User.id == PushSubscription.user_id)
-        .where(User.role == "admin")
+        .where(
+            User.role == "admin",
+            or_(User.role_id.is_(None), User.last_login_at >= now - ADMIN_LOGIN_VALID),
+        )
         .order_by(PushSubscription.id)
     )
     return [AdminDevice(device, login) for device, login in rows]

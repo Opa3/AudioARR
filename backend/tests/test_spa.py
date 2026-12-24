@@ -1,4 +1,6 @@
+from base64 import b64encode
 from collections.abc import AsyncIterator
+from hashlib import sha256
 from pathlib import Path
 
 import httpx
@@ -12,7 +14,7 @@ from audioarr.main import create_app
 async def ui_client(tmp_path: Path) -> AsyncIterator[httpx.AsyncClient]:
     static_dir = tmp_path / "static"
     (static_dir / "_app").mkdir(parents=True)
-    (static_dir / "index.html").write_text("<html>app shell</html>")
+    (static_dir / "index.html").write_text("<html>app shell<script>start()</script></html>")
     (static_dir / "_app" / "app.js").write_text("console.log('ui')")
 
     app = create_app(Settings(config_dir=tmp_path / "config", static_dir=static_dir))
@@ -43,6 +45,32 @@ async def test_client_side_route_falls_back_to_app_shell(ui_client: httpx.AsyncC
 
     assert response.status_code == 200
     assert "app shell" in response.text
+
+
+async def test_the_page_runs_its_own_scripts_only(ui_client: httpx.AsyncClient) -> None:
+    script = "start()"
+    digest = b64encode(sha256(script.encode()).digest()).decode()
+
+    response = await ui_client.get("/library")
+
+    policy = dict(
+        part.split(" ", 1) for part in response.headers["Content-Security-Policy"].split("; ")
+    )
+    assert policy["script-src"] == f"'self' 'sha256-{digest}'"
+    assert policy["font-src"] == "'self' data:"
+    assert policy["object-src"] == "'none'"
+    assert policy["frame-ancestors"] == "'self'"
+    assert response.headers["X-Frame-Options"] == "SAMEORIGIN"
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["Referrer-Policy"] == "same-origin"
+
+
+async def test_answers_of_the_api_stay_in_no_cache(ui_client: httpx.AsyncClient) -> None:
+    response = await ui_client.get("/api/v1/settings")
+
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers["Content-Security-Policy"] == "frame-ancestors 'self'"
 
 
 async def test_unknown_api_path_stays_a_json_404(ui_client: httpx.AsyncClient) -> None:

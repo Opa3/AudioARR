@@ -1,7 +1,7 @@
 """Notifications per person (AP-192): occasions, ways, languages, devices, "notify me"."""
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import cast
 
@@ -27,6 +27,7 @@ from audioarr.core.notifications.push import ensure_vapid_keys, vapid_subject
 from audioarr.core.settings import AppSettings, SettingsStore
 from audioarr.core.types import Language
 from audioarr.core.wishes import approve_wish, wish_book
+from audioarr.db.base import utcnow
 from audioarr.db.models import (
     Book,
     EbookRequest,
@@ -154,9 +155,12 @@ async def _user(
     way: Way = Way.BOTH,
     language: str = "de",
     new_requests: bool = True,
+    keycloak_login: datetime | None = None,
 ) -> int:
     async with session_factory() as session:
         user = User(login=login, role=role, email=email)
+        if keycloak_login is not None:
+            user.role_id, user.last_login_at = role, keycloak_login
         session.add(user)
         await session.flush()
         for number in range(devices):
@@ -775,6 +779,21 @@ async def test_admins_get_their_messages_on_their_devices(
         "admins:alex:1",
         "admins:alex:2",
     ]
+
+
+async def test_an_admin_from_keycloak_hears_only_after_a_recent_login(
+    runner: NotificationRunner, session_factory: Sessions, store: SettingsStore, fakes: Fakes
+) -> None:
+    """Whoever lost the role in Keycloak never comes back to have it taken away here."""
+    await store.update("admin_push", {"enabled": True})
+    now = utcnow()
+    await _user(session_factory, "alex", role="admin", keycloak_login=now - timedelta(days=29))
+    await _user(session_factory, "sam", role="admin", keycloak_login=now - timedelta(days=31))
+    failed = await _event(session_factory, "import.failed", "Import fehlgeschlagen")
+
+    await _send(runner, failed)
+
+    assert [push.endpoint.rsplit("/", 1)[1] for push in fakes.push.sent] == ["alex-0"]
 
 
 async def test_a_device_gets_one_message_about_one_event(

@@ -50,6 +50,11 @@ export interface FieldDef {
 	when?: { field: string; equals: string | boolean; alsoIn?: string };
 	/** Library fields outside Audiobookshelf's own section: they ask over its saved connection. */
 	savedConnection?: boolean;
+	/**
+	 * Secret fields: the fields with the server the secret is sent to, the address first. A stored
+	 * secret stays with its server, for another one it has to be typed again.
+	 */
+	sentTo?: readonly string[];
 	/** Model fields: the AI provider whose models they list. */
 	provider?: string;
 	/** `providers` fields: how many entries at most. `heading`: no value, only `label`. */
@@ -206,7 +211,8 @@ export interface LocalError {
  */
 export function localErrors(
 	state: FormState,
-	fields: readonly FieldDef[]
+	fields: readonly FieldDef[],
+	saved: Saved = {}
 ): Record<string, LocalError> {
 	const errors: Record<string, LocalError> = {};
 	for (const field of fields) {
@@ -223,9 +229,27 @@ export function localErrors(
 			} else if (field.max !== undefined && value > field.max) {
 				errors[field.name] = { key: 'settings.error.max', params: { max: field.max } };
 			}
+		} else if (needsSecretAgain(field, state, saved)) {
+			errors[field.name] = { key: 'settings.error.secretAgain' };
 		}
 	}
 	return errors;
+}
+
+/** The address now leads to another server than the one the stored secret was entered for. */
+export function needsSecretAgain(field: FieldDef, state: FormState, saved: Saved): boolean {
+	if (field.kind !== 'secret' || !field.sentTo || saved[`${field.name}_set`] !== true) return false;
+	if (state.removed[field.name] || state.secrets[field.name]?.trim()) return false;
+	const now = (name: string): unknown => state.text[name]?.trim() ?? state.numbers[name];
+	if (!now(field.sentTo[0])) return false;
+	return field.sentTo.some((name) => serverOf(now(name)) !== serverOf(saved[name]));
+}
+
+/** Scheme, host and port of an address; other values (a host name, a port) as they are. */
+function serverOf(value: unknown): unknown {
+	if (typeof value !== 'string' || !URL.canParse(value)) return value;
+	const { protocol, origin } = new URL(value);
+	return /^https?:$/.test(protocol) ? origin : value;
 }
 
 export function isVisible(field: FieldDef, state: FormState): boolean {

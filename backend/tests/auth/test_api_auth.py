@@ -245,13 +245,13 @@ async def test_old_session_is_renewed_on_use(browser: Browser, auth: AuthService
 
 
 async def test_api_key_is_shown_once_and_works_until_deleted(
-    anonymous_client: httpx.AsyncClient, client: httpx.AsyncClient
+    anonymous_client: httpx.AsyncClient, client: httpx.AsyncClient, signed_in: httpx.AsyncClient
 ) -> None:
-    created = await client.post("/api/v1/auth/api-key")
+    created = await signed_in.post("/api/v1/auth/api-key")
     assert created.status_code == 201
     key = created.json()["api_key"]
     headers = {"X-Api-Key": key}
-    settings = await anonymous_client.get("/api/v1/auth/settings", headers=headers)
+    settings = await signed_in.get("/api/v1/auth/settings")
     assert settings.json()["api_key_set"] is True
     assert key not in settings.text
 
@@ -267,9 +267,9 @@ async def test_api_key_is_shown_once_and_works_until_deleted(
     }
 
     # No CSRF token needed: the key is not sent by the browser on its own.
-    assert (
-        await anonymous_client.delete("/api/v1/auth/api-key", headers=headers)
-    ).status_code == 204
+    changed = await anonymous_client.patch("/api/v1/settings/general", json={}, headers=headers)
+    assert changed.status_code == 200
+    assert (await signed_in.delete("/api/v1/auth/api-key")).status_code == 204
     assert (await anonymous_client.get("/api/v1/auth/me", headers=headers)).status_code == 401
 
 

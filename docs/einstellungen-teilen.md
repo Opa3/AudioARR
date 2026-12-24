@@ -44,8 +44,11 @@ Apps ein oder holst ihn noch einmal ab.
   oder HTTPS.
 - Solange der Schalter aus ist, antwortet die Route mit 409 und gibt nichts heraus. Jedes
   Herausgeben steht im Log (die Gruppe, nie die Werte).
-- Wer den API-Key von AudioARR hat, kann die Einstellungen ohnehin ändern. Neu ist, dass er sie
-  bei eingeschaltetem Schalter auch lesen kann, und zwar nur diese drei Gruppen.
+- Wer den API-Key von AudioARR hat, kann bei eingeschaltetem Schalter diese drei Gruppen lesen,
+  mehr nicht. Einschalten kann er ihn nicht: Das geht nur mit einer Anmeldung als Admin.
+- Kommt eine Adresse von der anderen App, gilt das alte Geheimnis hier nicht weiter. Es wird
+  mitgenommen, wenn die andere App eines hat, sonst entfernt
+  ([einstellungen.md](einstellungen.md#ein-geheimnis-bleibt-bei-seinem-server)).
 
 ## Für andere Bereiche
 

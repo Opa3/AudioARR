@@ -1,5 +1,6 @@
 """Run Alembic migrations at startup, with a backup before every schema change."""
 
+import contextlib
 import logging
 import sqlite3
 from contextlib import closing
@@ -76,8 +77,20 @@ def known_revision(revision: str) -> bool:
         return False
 
 
+def _only_for_us(database_path: Path) -> None:
+    """Names and requests are nobody else's business on the host. SQLite gives the files next
+    to the database the same rights."""
+    with contextlib.suppress(OSError):  # a share may not know rights
+        database_path.touch(mode=0o600)
+        for suffix in ("", "-wal", "-shm"):
+            file = database_path.with_name(database_path.name + suffix)
+            if file.exists():
+                file.chmod(0o600)
+
+
 def upgrade_database(database_path: Path, backup_dir: Path) -> MigrationResult:
     database_path.parent.mkdir(parents=True, exist_ok=True)
+    _only_for_us(database_path)
     previous = current_revision(database_path)
     head = head_revision()
 

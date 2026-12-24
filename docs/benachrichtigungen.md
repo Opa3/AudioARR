@@ -71,7 +71,9 @@ Ein Gerät gehört der Person, die es angemeldet hat, und ist dasselbe wie im Pr
 schon Push eingeschaltet hat, muss nichts mehr anmelden, und ein hier angemeldetes Gerät bekommt
 auch die eigenen Nachrichten der Person. Die Liste zeigt die Geräte aller Admins mit letzter
 Zustellung und Fehler; abmelden kann jede Person nur ihre eigenen. Verliert jemand die Admin-Rolle,
-kommen auf dessen Geräte ab der nächsten Anmeldung keine Meldungen für Admins mehr.
+kommen auf dessen Geräte ab der nächsten Anmeldung keine Meldungen für Admins mehr. Kommt die Rolle
+aus Keycloak, enden sie auch ohne neue Anmeldung 30 Tage nach der letzten: AudioARR erfährt nur bei
+der Anmeldung, wer die Rolle noch hat.
 
 Freigaben, Eingriffe, Problemmeldungen, Dienste und Fehler gehen mit hoher Dringlichkeit raus,
 damit sie auch ein schlafendes Handy sofort erreichen. Ein Tipp öffnet, worum es geht: den Wunsch,

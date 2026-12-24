@@ -32,7 +32,6 @@ from audioarr.backup import (
     schedule_restore,
 )
 from audioarr.backup_package import PasswordError, full_backup, package_name, sealer
-from audioarr.core.auth import AuthMethod
 from audioarr.core.history import record
 from audioarr.core.system import CheckStatus, HealthChecks, ServiceReader, SetupChecker, SetupReport
 from audioarr.core.updates import (
@@ -665,11 +664,6 @@ async def install_update(
     before and goes back if the new version does not run. Only for admins who are signed in
     themselves, not with the API key. 409 if ``arr`` takes no requests here, is busy, or the
     version is not one of the newer releases."""
-    if user.method is AuthMethod.API_KEY:
-        raise HTTPException(
-            http_status.HTTP_403_FORBIDDEN,
-            "Ein Update kann nur ein angemeldeter Admin starten, nicht der API-Key",
-        )
     known = await checker.state()
     if body.version not in {release.version for release in known.newer}:
         raise HTTPException(

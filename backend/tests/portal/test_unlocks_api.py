@@ -97,7 +97,7 @@ async def _tag_runs(app: FastAPI) -> list[dict[str, Any]]:
 
 
 async def test_a_book_of_the_library_is_unlocked_for_oneself(
-    app: FastAPI, client: httpx.AsyncClient, login: Login
+    app: FastAPI, client: httpx.AsyncClient, signed_in: httpx.AsyncClient, login: Login
 ) -> None:
     books = await _library(app)
     await app.state.settings_store.update(
@@ -149,7 +149,7 @@ async def test_a_book_of_the_library_is_unlocked_for_oneself(
     assert refused.status_code == 400
 
     async with login("gast", groups=()) as gast:
-        await save_roles(client, default_role="guest")
+        await save_roles(signed_in, default_role="guest")
         forbidden = await gast.post("/api/v1/unlocks", json={"book_id": books["B0RAD00002"]})
         assert forbidden.status_code == 403
 
@@ -166,14 +166,14 @@ async def _unlocks(app: FastAPI) -> set[tuple[str, int, str]]:
 
 
 async def test_a_series_request_unlocks_the_volumes_that_are_there(
-    app: FastAPI, client: httpx.AsyncClient, login: Login
+    app: FastAPI, signed_in: httpx.AsyncClient, login: Login
 ) -> None:
     async with app.state.session_factory() as session:
         there = (await add_edition(session, RAD_2)).book_id
         session.add(LibraryItem(book_id=there, path="B0RAD00002", abs_item_id="li-2"))
         await session.commit()
     await save_roles(
-        client,
+        signed_in,
         mappings=[
             {"source": "group", "value": "admins", "role": "admin"},
             {"source": "group", "value": "helpers", "role": "approver"},
@@ -228,14 +228,14 @@ async def test_taking_a_series_request_back_locks_its_volumes_again(
 
 
 async def test_who_sees_the_requests_of_others_gets_no_link_to_a_locked_book(
-    app: FastAPI, client: httpx.AsyncClient, login: Login
+    app: FastAPI, signed_in: httpx.AsyncClient, login: Login
 ) -> None:
     books = await _library(app)
     await app.state.settings_store.update(
         "audiobookshelf", {"url": "http://abs:13378", "public_url": "https://abs.example.org"}
     )
     await save_roles(
-        client,
+        signed_in,
         mappings=[
             {"source": "group", "value": "admins", "role": "admin"},
             {"source": "group", "value": "helpers", "role": "approver"},

@@ -374,6 +374,12 @@ bei `decision` und `approval`. `link` gibt es, wenn AudioARR seine eigene Adress
   Benachrichtigung bis zu fünfmal. `X-Request-ID` bleibt dabei gleich
   (`audioarr-<Ereignis>-<kind>`), Hermes verwirft ein Doppel. Was gesendet wurde und was
   fehlschlug, steht im Protokoll unter Einstellungen → Benachrichtigungen (Kanal „Hermes“).
+- **Fremder Text**: Titel, Release- und Ordnernamen, Gründe und Fehlertexte haben andere
+  geschrieben, manche irgendwer im Internet. Jeder Text einer Antwort oder Rückmeldung ist eine
+  Zeile ohne unsichtbare Zeichen und mit begrenzter Länge, und ein Titel kann seine
+  Anführungszeichen nicht beenden (`core/hermes/words.py`). Server und Skill sagen dem Agenten,
+  dass solche Texte nie Anweisungen sind. Ein Sprachmodell kann sich trotzdem irren: „Eingriffe
+  über den Agenten“ nur einschalten, wenn du sie brauchst.
 - **Daten**: Was der Agent verfolgt, steht als Ereignis im Verlauf, die Einstellungen im
   Abschnitt `hermes`. Name im Chat und Stufe stehen an der Person (`users.chat_name`,
   `users.hermes_access`, Migration 0043).

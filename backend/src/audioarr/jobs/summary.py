@@ -295,7 +295,7 @@ class SummaryRunner:
                             text.subject,
                             partial(self._push, session, admin.device, text, settings),
                         )
-                        for admin in await admin_devices(session)
+                        for admin in await admin_devices(session, now)
                     ]
                     continue
 

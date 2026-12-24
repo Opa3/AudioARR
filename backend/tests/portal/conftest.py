@@ -31,7 +31,7 @@ def metadata(app: FastAPI) -> FakeMetadata:
 
 
 @pytest.fixture
-async def keycloak(app: FastAPI, client: httpx.AsyncClient) -> FakeKeycloak:
+async def keycloak(app: FastAPI, signed_in: httpx.AsyncClient) -> FakeKeycloak:
     """Keycloak set up with the admin group ``admins``. The fake user is not a member."""
     fake = FakeKeycloak()
     auth: AuthService = app.state.auth
@@ -40,7 +40,7 @@ async def keycloak(app: FastAPI, client: httpx.AsyncClient) -> FakeKeycloak:
         return build_identity_provider(settings, transport=fake.transport)
 
     auth.provider_factory = factory  # type: ignore[assignment]
-    response = await client.patch(
+    response = await signed_in.patch(
         "/api/v1/auth/oidc",
         json={
             "enabled": True,

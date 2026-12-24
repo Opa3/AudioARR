@@ -54,6 +54,7 @@ from audioarr.core.hermes.base import compact
 from audioarr.core.hermes.caller import agent_logins
 from audioarr.core.hermes.decisions import Reason, decides, decision_report
 from audioarr.core.hermes.follow import FOLLOW_EVENT, is_followed
+from audioarr.core.hermes.words import quoted
 from audioarr.core.history import record
 from audioarr.core.library.links import book_links
 from audioarr.core.notifications.messages import wish_title
@@ -293,7 +294,7 @@ async def report_for(
 
     language = hermes.language
     texts = _TEXTS[language]
-    title = wish_title(wish)
+    title = quoted(wish_title(wish))
     facts: dict[str, Any] = {}
     if kind is Kind.AVAILABLE:
         text = texts["available"].format(title=title)
@@ -330,7 +331,7 @@ async def report_for(
             return None
         adjective = _ADJECTIVE[language][offered.language]
         text = texts["question"].format(
-            title=title, adjective=adjective, other=offered.title, id=wish.id
+            title=title, adjective=adjective, other=quoted(offered.title), id=wish.id
         )
         facts["question"] = question_facts(offered, text)
     elif kind is Kind.OTHER_LANGUAGE:
@@ -340,9 +341,9 @@ async def report_for(
         if book is None:
             return None
         text = texts["other_language"].format(
-            preferred=preferred.title if preferred is not None else title,
+            preferred=quoted(preferred.title) if preferred is not None else title,
             adjective=_ADJECTIVE[language][book.language],
-            title=book.title,
+            title=quoted(book.title),
         )
     elif kind is Kind.PROBLEM:
         text = texts["problem"].format(title=title, message=event.message or "")
@@ -369,7 +370,7 @@ async def report_for(
         "language": language.value,
         "request_id": wish.id,
         "series_request_id": wish.parent_id,
-        "title": title,
+        "title": wish_title(wish),
         "status": wish.status.value,
         "message": event.message,
         "link": link,
@@ -461,9 +462,9 @@ def question_text(settings: HermesSettings, wish: Wish, offered: Book) -> str:
     """The question about the other language as a sentence. ``wish.book`` must be loaded."""
     language = settings.language
     return _TEXTS[language]["question"].format(
-        title=wish_title(wish),
+        title=quoted(wish_title(wish)),
         adjective=_ADJECTIVE[language][offered.language],
-        other=offered.title,
+        other=quoted(offered.title),
         id=wish.id,
     )
 
@@ -485,7 +486,7 @@ def asked_text(
         question.reason,
         dict(question.params or {}),
         text=question.text,
-        title=wish_title(wish),
+        title=quoted(wish_title(wish)),
         language=settings.language.value,
     )
     return texts["asked_again" if again else "asked"].format(question=sentence, id=wish.id)

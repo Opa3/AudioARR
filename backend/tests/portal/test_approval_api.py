@@ -94,9 +94,9 @@ async def test_several_wishes_are_rejected_with_one_reason(
     assert rejected["status_message"] == "Abgelehnt: Gibt es schon als Hörspiel"
 
 
-async def test_approvers_decide_several_at_once(client: httpx.AsyncClient, login: Login) -> None:
+async def test_approvers_decide_several_at_once(signed_in: httpx.AsyncClient, login: Login) -> None:
     await save_roles(
-        client,
+        signed_in,
         mappings=[
             {"source": "group", "value": "admins", "role": "admin"},
             {"source": "group", "value": "helpers", "role": "approver"},

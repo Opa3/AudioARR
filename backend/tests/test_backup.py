@@ -284,21 +284,21 @@ async def test_the_command_line_backs_up_lists_and_restores(
         cli.main(["restore", "audioarr-gibt-es-nicht.tar"])
 
 
-async def test_backups_over_the_api(app: FastAPI, client: httpx.AsyncClient) -> None:
-    created = await client.post("/api/v1/system/backups")
+async def test_backups_over_the_api(app: FastAPI, signed_in: httpx.AsyncClient) -> None:
+    created = await signed_in.post("/api/v1/system/backups")
 
     assert created.status_code == 201, created.text
     backup = created.json()
     assert (backup["kind"], backup["label"], backup["has_key"]) == ("full", "manual", True)
-    [listed] = (await client.get("/api/v1/system/backups")).json()
+    [listed] = (await signed_in.get("/api/v1/system/backups")).json()
     assert listed["name"] == backup["name"]
-    download = await client.get(f"/api/v1/system/backups/{backup['name']}")
+    download = await signed_in.get(f"/api/v1/system/backups/{backup['name']}")
     assert download.status_code == 200
     with tarfile.open(fileobj=io.BytesIO(download.content)) as archive:
         assert "audioarr.db" in archive.getnames()
-    assert (await client.get("/api/v1/system/backups/..%2Fsecret.key")).status_code == 404
+    assert (await signed_in.get("/api/v1/system/backups/..%2Fsecret.key")).status_code == 404
 
-    planned = await client.post(f"/api/v1/system/backups/{backup['name']}/restore")
+    planned = await signed_in.post(f"/api/v1/system/backups/{backup['name']}/restore")
 
     assert planned.status_code == 202, planned.text
     assert planned.json() == {
@@ -306,21 +306,23 @@ async def test_backups_over_the_api(app: FastAPI, client: httpx.AsyncClient) -> 
         "restart_required": True,
         "restarting": False,
     }
-    assert (await client.get("/api/v1/system/status")).json()["pending_restore"] == backup["name"]
-    assert (await client.delete("/api/v1/system/restore")).status_code == 204
-    assert (await client.delete("/api/v1/system/restore")).status_code == 404
-    assert (await client.get("/api/v1/system/status")).json()["pending_restore"] is None
+    assert (await signed_in.get("/api/v1/system/status")).json()["pending_restore"] == backup[
+        "name"
+    ]
+    assert (await signed_in.delete("/api/v1/system/restore")).status_code == 204
+    assert (await signed_in.delete("/api/v1/system/restore")).status_code == 404
+    assert (await signed_in.get("/api/v1/system/status")).json()["pending_restore"] is None
     events = [event.event_type for event in await _events(app, "system.")]
     assert events == ["system.backup", "system.restore_planned"]
 
-    assert (await client.delete(f"/api/v1/system/backups/{backup['name']}")).status_code == 204
-    assert (await client.get("/api/v1/system/backups")).json() == []
-    missing = await client.post(f"/api/v1/system/backups/{backup['name']}/restore")
+    assert (await signed_in.delete(f"/api/v1/system/backups/{backup['name']}")).status_code == 204
+    assert (await signed_in.get("/api/v1/system/backups")).json() == []
+    missing = await signed_in.post(f"/api/v1/system/backups/{backup['name']}/restore")
     assert missing.status_code == 404
 
 
 async def test_a_backup_this_version_cannot_use_is_not_planned(
-    settings: Settings, client: httpx.AsyncClient
+    settings: Settings, signed_in: httpx.AsyncClient
 ) -> None:
     name = f"{FULL_PREFIX}20990101-000000-manual.tar"
     settings.backup_dir.mkdir(parents=True, exist_ok=True)
@@ -329,7 +331,7 @@ async def test_a_backup_this_version_cannot_use_is_not_planned(
         {"manifest.json": b'{"format": 2}', "audioarr.db": b""},
     )
 
-    response = await client.post(f"/api/v1/system/backups/{name}/restore")
+    response = await signed_in.post(f"/api/v1/system/backups/{name}/restore")
 
     assert response.status_code == 409
     assert not (settings.config_dir / PENDING_FILE).exists()

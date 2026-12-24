@@ -150,10 +150,10 @@ async def test_only_people_who_manage_issues_search_again(
 
 
 async def test_approvers_handle_the_reports_of_everyone(
-    app: FastAPI, login: Login, client: httpx.AsyncClient
+    app: FastAPI, login: Login, signed_in: httpx.AsyncClient
 ) -> None:
     await save_roles(
-        client,
+        signed_in,
         mappings=[
             {"source": "group", "value": "admins", "role": "admin"},
             {"source": "group", "value": "helpers", "role": "approver"},
@@ -178,9 +178,9 @@ async def test_approvers_handle_the_reports_of_everyone(
 
 
 async def test_reporting_needs_report_issues(
-    app: FastAPI, login: Login, client: httpx.AsyncClient
+    app: FastAPI, login: Login, signed_in: httpx.AsyncClient
 ) -> None:
-    await save_roles(client, default_role="guest")
+    await save_roles(signed_in, default_role="guest")
     book_id = await _owned_book(app)
     async with login("gast") as guest:
         refused = await guest.post("/api/v1/reports", json={"book_id": book_id, "reason": "other"})

@@ -30,6 +30,7 @@ from audioarr.core.settings import (
     SettingsSection,
     SettingsStore,
 )
+from audioarr.core.settings.destinations import with_offered_secrets
 
 logger = logging.getLogger(__name__)
 
@@ -178,7 +179,9 @@ async def apply(
             changes.setdefault(row.section, {})[row.field] = offered[row.section][row.field]
     applied = 0
     errors: dict[str, str] = {}
-    for section, values in changes.items():
+    for section, chosen in changes.items():
+        before: SettingsSection = getattr(store.current, section)
+        values = with_offered_secrets(before, chosen, offered[section])
         try:
             await store.update(section, values)
         except InvalidSettingError as error:
@@ -189,7 +192,7 @@ async def apply(
                 "Settings of %s not taken over from the sister app: %s", section, errors[section]
             )
             continue
-        applied += len(values)
+        applied += len(chosen)
     if applied:
         logger.info("Settings taken over from the sister app: %s (%d fields)", group, applied)
     return TransferResult(applied=applied, errors=errors)

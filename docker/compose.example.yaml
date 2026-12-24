@@ -32,6 +32,14 @@ services:
     <<: *common
     image: ghcr.io/opa3/audioarr:${AUDIOARR_VERSION:-0.16.0} # a fixed version, never main
     container_name: audioarr
+    # AudioARR handles files and names from the internet. It gets no more rights than it needs:
+    # as root it only gives /config to PUID:PGID, then it runs as that user for good.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
+    read_only: true
+    tmpfs: ["/tmp"]
+    pids_limit: 512
     ports:
       - "8585:8585"
     volumes:

@@ -57,6 +57,18 @@ class ProbeResult(BaseModel):
     """A real video stream, not a cover picture."""
 
 
+AUDIO_FORMATS = (
+    "mp3,mov,flac,ogg,aac,wav,w64,asf,matroska,aiff,amr,caf,ape,ac3,eac3,dts,wv,mpeg,mpegts"
+)
+"""What ffmpeg may take an audio file for. It goes by the content, not by the name, and some
+formats (playlists, DASH) are lists of addresses it would fetch."""
+
+
+def only_local(formats: str) -> list[str]:
+    """Options in front of an input: these formats, read from this machine only."""
+    return ["-protocol_whitelist", "file", "-format_whitelist", formats]
+
+
 Prober = Callable[[Path], ProbeResult]
 """Anything that probes one file. ``run_ffprobe`` in production, a fake in tests."""
 
@@ -77,8 +89,7 @@ def run_ffprobe(
         program,
         "-v",
         "error",
-        "-protocol_whitelist",
-        "file",
+        *only_local(AUDIO_FORMATS),
         "-print_format",
         "json",
         "-show_format",

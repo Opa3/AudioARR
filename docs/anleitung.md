@@ -74,6 +74,9 @@ feste Version eintragen ([betrieb.md](betrieb.md#image-und-versionen)).
          - ${MEDIA_DIRECTORY}:/data
        ports:
          - "8585:8585"
+       security_opt: ["no-new-privileges:true"]
+       cap_drop: [ALL]
+       cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
        restart: unless-stopped
    ```
 
@@ -81,6 +84,7 @@ feste Version eintragen ([betrieb.md](betrieb.md#image-und-versionen)).
      oder `latest`, damit ein Update eine bewusste Entscheidung bleibt.
    - `PUID`, `PGID`, `INSTALL_DIRECTORY` und `MEDIA_DIRECTORY` kommen aus der `.env` von YAMS.
      Der Container gibt `/config` beim Start an `PUID:PGID`; Medienordner stellt er nie um.
+   - Die drei Zeilen vor `restart` nehmen dem Container alle Rechte, die AudioARR nicht braucht.
    - `/data` ist derselbe Pfad wie in qBittorrent und Audiobookshelf. Darum braucht es keine
      Pfadzuordnung, und Hardlinks funktionieren.
    - Zugangsdaten gehören nicht hierher. Alle Adressen, Logins und Tokens werden in der
@@ -117,8 +121,9 @@ einem anderen AudioARR übernehmen“ ([betrieb.md](betrieb.md#umzug-auf-einen-a
    Regeln ([anmeldung.md](anmeldung.md#über-den-header-des-reverse-proxys)).
 2. `FORWARDED_ALLOW_IPS` im Compose-Eintrag ist die Adresse des Proxys, dem AudioARR `https` und
    die echte Adresse des Browsers glaubt. `172.60.0.0/24` passt, wenn der Proxy als Container
-   im Netz von YAMS läuft. Läuft er auf einem anderen Rechner, dessen IP eintragen und
-   `yams start audioarr` ([anmeldung.md](anmeldung.md#hinter-einem-reverse-proxy)).
+   im Netz von YAMS läuft. Hat er dort eine feste Adresse oder läuft er auf einem anderen
+   Rechner, nur dessen IP eintragen und `yams start audioarr`. Nie `*`
+   ([anmeldung.md](anmeldung.md#hinter-einem-reverse-proxy)).
 3. In AudioARR unter Einstellungen → Anmeldung die **Adresse von AudioARR** eintragen:
    `https://requests.example.com`. Daraus entstehen die Redirect-URI für Keycloak und die
    Links in Nachrichten.
