@@ -14,7 +14,10 @@ for every request, not only its own:
   downloads (``browse_downloads``, ``import_folder``); approve or reject
   (``decide_request``); open a failed request again or search now (``search_again``),
 - hold AudioARR's own downloads and let them go on (``pause_downloads``, ``resume_downloads``,
-  ``core/pausing.py``).
+  ``core/pausing.py``),
+- put a decision off (``put_off_decision``): the agent leaves it out of ``list_decisions`` until
+  then and, if it still waits, reports it once more (``remind_put_off``). The web page shows it all
+  the same.
 
 The same core functions as the web UI run, with the login of the agent (``login_of``), or of the
 admin who wrote (``caller.py``), as the one who decided. ``get_decision`` and the reports
@@ -27,7 +30,7 @@ import posixpath
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any, Literal, Protocol
 
@@ -51,7 +54,7 @@ from audioarr.core.downloads import (
 )
 from audioarr.core.hermes.base import Args, NoArgs, ToolError, ToolSpec, compact, iso
 from audioarr.core.hermes.caller import current_caller
-from audioarr.core.hermes.texts import listing, say
+from audioarr.core.hermes.texts import duration, listing, say
 from audioarr.core.hermes.words import quoted
 from audioarr.core.history import record
 from audioarr.core.import_review import ImportReview, review
@@ -101,6 +104,7 @@ from audioarr.db.base import utcnow
 from audioarr.db.models import (
     Book,
     BookAuthor,
+    DecisionSnooze,
     Download,
     HistoryEvent,
     ImportJob,
@@ -123,10 +127,15 @@ BROWSE_TOOL = "browse_downloads"
 IMPORT_FOLDER_TOOL = "import_folder"
 DECIDE_REQUEST_TOOL = "decide_request"
 SEARCH_AGAIN_TOOL = "search_again"
+PUT_OFF_TOOL = "put_off_decision"
 PAUSE_TOOL = "pause_downloads"
 RESUME_TOOL = "resume_downloads"
 CANCEL_TOOL = "cancel_request"
 """Served by ``tools.py``; with decisions switched on it cancels any open request."""
+
+PUT_OFF_EVENT = "decision.put_off"
+REMINDER_EVENT = "decision.reminder"
+"""A put off decision still waits: the agent hears about it once more (``reports.py``)."""
 
 MAX_REASON = 500
 """Like the reason of a rejection in the web UI."""
@@ -446,6 +455,10 @@ class SearchAgainArgs(Args):
     )
 
 
+class PutOffArgs(DecisionArgs):
+    hours: int = Field(default=24, ge=1, le=720, description="For how many hours.")
+
+
 DECISION_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name=LIST_TOOL,
@@ -560,6 +573,18 @@ DECISION_TOOLS: tuple[ToolSpec, ...] = (
         switch="decisions",
     ),
     ToolSpec(
+        name=PUT_OFF_TOOL,
+        title="Put a decision off",
+        description=(
+            "Put one waiting request or import off for some hours, when the person says later: "
+            "list_decisions leaves it out until then, and it is reported again if it still "
+            "waits. Nothing is decided by it."
+        ),
+        arguments=PutOffArgs,
+        read_only=False,
+        switch="decisions",
+    ),
+    ToolSpec(
         name=PAUSE_TOOL,
         title="Pause the downloads",
         description=(
@@ -595,6 +620,67 @@ class Case:
     job: ImportJob | None = None
     hits: list[Release] = field(default_factory=list)
     """``PICK_RELEASE``: the hits a person may choose from."""
+
+
+def _case_key(case: Case) -> str:
+    if case.wish is not None:
+        return f"request:{case.wish.id}"
+    return f"import:{case.job.id if case.job is not None else 0}"
+
+
+def _still(snooze: DecisionSnooze, case: Case) -> bool:
+    """Whether ``case`` is what was put off, not something new about the same request."""
+    return snooze.reason == case.reason.value and (
+        case.job is None or snooze.import_job_id == case.job.id
+    )
+
+
+async def _put_off(
+    session: AsyncSession, cases: Sequence[Case], now: datetime
+) -> dict[str, DecisionSnooze]:
+    """Those of ``cases`` that are put off, by ``_case_key``."""
+    rows = {
+        row.case_key: row
+        for row in await session.scalars(select(DecisionSnooze).where(DecisionSnooze.until > now))
+    }
+    return {
+        key: rows[key]
+        for case in cases
+        if (key := _case_key(case)) in rows and _still(rows[key], case)
+    }
+
+
+async def remind_put_off(session: AsyncSession, *, now: datetime, agent: bool) -> int:
+    """Forget the put off decisions whose time is up. With ``agent`` (it listens and decides),
+    write ``REMINDER_EVENT`` for those of a request that still wait. Returns how many; does not
+    commit."""
+    due = list(
+        await session.scalars(
+            select(DecisionSnooze).where(DecisionSnooze.until <= now).order_by(DecisionSnooze.id)
+        )
+    )
+    reminded = 0
+    for snooze in due:
+        await session.delete(snooze)
+        if not agent or snooze.wish_id is None:
+            continue
+        wish = await session.scalar(
+            select(Wish).where(Wish.id == snooze.wish_id).options(*_wish_options())
+        )
+        case = await case_of(session, wish) if wish is not None else None
+        if wish is None or case is None or not _still(snooze, case):
+            continue
+        record(
+            session,
+            REMINDER_EVENT,
+            "Ein zurückgestellter Eingriff ist noch offen",
+            wish_id=wish.id,
+            book_id=wish.book_id,
+            import_job_id=case.job.id if case.job is not None else None,
+            data={"reason": case.reason.value},
+        )
+        reminded += 1
+    return reminded
 
 
 async def case_of(session: AsyncSession, wish: Wish) -> Case | None:
@@ -801,7 +887,10 @@ async def decision_report(
     case = await case_of(session, wish)
     if case is None:
         return None
-    if event.event_type == "wish.created":
+    if event.event_type == REMINDER_EVENT:
+        if case.reason.value != event.data.get("reason"):
+            return None
+    elif event.event_type == "wish.created":
         if case.reason is not Reason.APPROVAL:
             return None
     elif case.reason is not Reason.IMPORT or case.job is None:
@@ -875,6 +964,7 @@ class Decisions:
             IMPORT_FOLDER_TOOL: (ImportFolderArgs, self.import_folder),
             DECIDE_REQUEST_TOOL: (DecideRequestArgs, self.decide_request),
             SEARCH_AGAIN_TOOL: (SearchAgainArgs, self.search_again),
+            PUT_OFF_TOOL: (PutOffArgs, self.put_off),
             PAUSE_TOOL: (NoArgs, self.pause_downloads),
             RESUME_TOOL: (NoArgs, self.resume_downloads),
         }
@@ -903,11 +993,28 @@ class Decisions:
         reasons = {Reason(args.reason)} if args.reason else set(Reason)
         async with self._sessions() as session:
             cases = await self._waiting(session, reasons)
-            entries = [self._entry(case) for case in cases[: args.limit]]
+            put_off = await _put_off(session, cases, self._clock())
+            open_cases = [case for case in cases if _case_key(case) not in put_off]
+            entries = [self._entry(case) for case in open_cases[: args.limit]]
+            later = [
+                compact(
+                    {
+                        "request_id": case.wish.id if case.wish is not None else None,
+                        "import_id": case.job.id if case.job is not None else None,
+                        "title": _title(case),
+                        "until": iso(put_off[_case_key(case)].until),
+                    }
+                )
+                for case in cases
+                if _case_key(case) in put_off
+            ]
             return compact(
                 {
                     "decisions": entries,
-                    "more": len(cases) - args.limit if len(cases) > args.limit else None,
+                    "more": (
+                        len(open_cases) - args.limit if len(open_cases) > args.limit else None
+                    ),
+                    "put_off": later or None,
                     "message": None if entries else "Nothing waits for a decision.",
                 }
             )
@@ -989,6 +1096,9 @@ class Decisions:
                 facts["import"] = await self._import_facts(session, case.job)
             if case.hits:
                 facts["possible_hits"] = len(case.hits)
+            snooze = (await _put_off(session, [case], self._clock())).get(_case_key(case))
+            if snooze is not None:
+                facts["put_off_until"] = iso(snooze.until)
             return facts
 
     async def _case_for(self, session: AsyncSession, args: DecisionArgs) -> Case:
@@ -1385,6 +1495,49 @@ class Decisions:
                 "message": f"{message} A sure hit is downloaded by itself.",
                 "request": await self._summary(session, wish.id),
             }
+
+    async def put_off(self, args: PutOffArgs) -> dict[str, Any]:
+        async with self._sessions() as session:
+            case = await self._case_for(session, args)
+            key = _case_key(case)
+            row = await session.scalar(select(DecisionSnooze).where(DecisionSnooze.case_key == key))
+            if row is None:
+                row = DecisionSnooze(case_key=key)
+                session.add(row)
+            row.wish_id = case.wish.id if case.wish is not None else None
+            row.import_job_id = case.job.id if case.job is not None else None
+            row.reason = case.reason.value
+            row.until = self._clock() + timedelta(hours=args.hours)
+            row.created_by = self._login
+            title = quoted(_title(case))
+            record(
+                session,
+                PUT_OFF_EVENT,
+                f"Eingriff zu „{title}“ zurückgestellt",
+                actor=f"user:{self._login}",
+                wish_id=row.wish_id,
+                book_id=case.wish.book_id if case.wish is not None else None,
+                import_job_id=row.import_job_id,
+                data={"until": iso(row.until)},
+            )
+            await session.commit()
+        hermes = self._settings.hermes
+        reminds = hermes.webhook_enabled and case.wish is not None
+        text = say(
+            self._language,
+            "done.put_off" if reminds else "done.put_off.quiet",
+            title=title,
+            span=duration(self._language, args.hours * 3600),
+        )
+        return compact(
+            {
+                "result": "put_off",
+                "text": text,
+                "request_id": case.wish.id if case.wish is not None else None,
+                "import_id": case.job.id if case.job is not None else None,
+                "until": iso(row.until),
+            }
+        )
 
     # --- the downloads as a whole ------------------------------------------------------------
 

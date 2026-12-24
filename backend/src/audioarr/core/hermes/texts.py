@@ -106,6 +106,15 @@ _DE: dict[str, str] = {
         "Mehr geht erst später."
     ),
     "files.one": "einer Datei",
+    # put_off_decision
+    "done.put_off": (
+        "Der Eingriff zu „{title}“ ist für {span} zurückgestellt. Ist er dann noch nötig, melde "
+        "ich mich wieder."
+    ),
+    "done.put_off.quiet": (
+        "Der Eingriff zu „{title}“ ist für {span} zurückgestellt. Ist er dann noch nötig, steht "
+        "er wieder in der Liste."
+    ),
     "files": "{count} Dateien",
     # where a request stands (core/progress.py)
     "stage.awaiting_approval": "wartet auf die Freigabe",
@@ -286,6 +295,14 @@ _EN: dict[str, str] = {
         "The agent already deleted {limit} audiobooks in the last hour. More only later."
     ),
     "files.one": "one file",
+    "done.put_off": (
+        "The intervention about “{title}” is put off for {span}. If it is still needed then, I "
+        "will tell you again."
+    ),
+    "done.put_off.quiet": (
+        "The intervention about “{title}” is put off for {span}. If it is still needed then, it "
+        "is back in the list."
+    ),
     "files": "{count} files",
     "stage.awaiting_approval": "waits for approval",
     "stage.searching": "is being searched",

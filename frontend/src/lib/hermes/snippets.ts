@@ -3,6 +3,14 @@
  * Kept apart from the component so the texts can be tested.
  */
 
+/** The name of AudioARR's entry in the agent's configuration (docs/hermes.md). */
+export const SERVER_NAME = 'audioarr';
+
+/** A tool as Hermes names it: `mcp_<server>_<tool>`. */
+export function toolName(tool: string): string {
+	return `mcp_${SERVER_NAME}_${tool}`;
+}
+
 export const TOKEN_PLACEHOLDER = '<TOKEN>';
 export const SECRET_PLACEHOLDER = '<SECRET>';
 
@@ -10,7 +18,7 @@ export const SECRET_PLACEHOLDER = '<SECRET>';
 export function mcpSnippet(address: string, token: string | null): string {
 	return [
 		'mcp_servers:',
-		'  audioarr:',
+		`  ${SERVER_NAME}:`,
 		`    url: "${address}"`,
 		'    headers:',
 		`      Authorization: "Bearer ${token ?? TOKEN_PLACEHOLDER}"`
@@ -21,7 +29,7 @@ export function mcpSnippet(address: string, token: string | null): string {
  * The webhook route AudioARR reports to. `deliver_only` passes the finished sentence on without
  * the language model; `mirror_to_session` lets the agent know what a reply refers to.
  */
-export function webhookSnippet(route = 'audioarr'): string {
+export function webhookSnippet(route = SERVER_NAME): string {
 	return [
 		'platforms:',
 		'  webhook:',

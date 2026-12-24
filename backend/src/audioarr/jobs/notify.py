@@ -32,8 +32,10 @@ from audioarr.connections import Adapters, NotConfiguredError, build_email_notif
 from audioarr.core.hermes import (
     AGENT_RECIPIENT,
     Report,
+    decides,
     record_ebooks_not_found,
     record_not_found,
+    remind_put_off,
     report_for,
 )
 from audioarr.core.hermes import wanted as agent_wants
@@ -223,6 +225,11 @@ class NotificationRunner:
                 now=self._clock(),
                 agent=settings.hermes.webhook_enabled,
                 every=settings.hermes.all_requests,
+            )
+            await remind_put_off(
+                session,
+                now=self._clock(),
+                agent=settings.hermes.webhook_enabled and decides(settings.hermes),
             )
             await session.flush()
             cursor = await session.get(NotificationCursor, "history")

@@ -56,7 +56,7 @@ from sqlalchemy.orm import selectinload
 
 from audioarr.core.hermes.base import compact
 from audioarr.core.hermes.caller import agent_logins
-from audioarr.core.hermes.decisions import Reason, decides, decision_report
+from audioarr.core.hermes.decisions import REMINDER_EVENT, Reason, decides, decision_report
 from audioarr.core.hermes.follow import FOLLOW_EVENT, followed_ebooks, is_followed
 from audioarr.core.hermes.words import quoted
 from audioarr.core.history import record
@@ -174,7 +174,9 @@ _NEW_EBOOK = timedelta(days=1)
 """With ``hermes.all_requests``, "nothing found" is told about e-book requests this young that the
 agent does not follow: switching it on says nothing about the old ones."""
 
-ADMIN_EVENTS = frozenset({"import.needs_attention", "import.failed", "wish.created"})
+ADMIN_EVENTS = frozenset(
+    {"import.needs_attention", "import.failed", "wish.created", REMINDER_EVENT}
+)
 """What the agent hears about every request while it decides (``decides``)."""
 
 _WHOLE_REQUEST = frozenset({Kind.CANCELLED, Kind.REJECTED})
@@ -227,6 +229,7 @@ _TEXTS: dict[HermesLanguage, dict[str, str]] = {
         "ebook_problem": "Problem beim E-Book „{title}“: {message}",
         "ebook_cancelled": "Die Anfrage für das E-Book „{title}“ wurde abgebrochen.",
         "ebook_rejected": "Die Anfrage für das E-Book „{title}“ wurde abgelehnt.",
+        "reminder": "Zur Erinnerung: {text}",
         "test": "AudioARR ist mit dem Agenten verbunden. So kommen Rückmeldungen zu Anfragen an.",
     },
     HermesLanguage.EN: {
@@ -270,6 +273,7 @@ _TEXTS: dict[HermesLanguage, dict[str, str]] = {
         "ebook_problem": "Problem with the e-book “{title}”: {message}",
         "ebook_cancelled": "The request for the e-book “{title}” was cancelled.",
         "ebook_rejected": "The request for the e-book “{title}” was rejected.",
+        "reminder": "A reminder: {text}",
         "test": "AudioARR is connected to the agent. This is how news about requests arrive.",
     },
 }
@@ -550,6 +554,8 @@ async def _decision(
     if found is None:
         return None
     reason, text, facts = found
+    if event.event_type == REMINDER_EVENT:
+        text = _TEXTS[settings.language]["reminder"].format(text=text)
     kind = Kind.APPROVAL if reason is Reason.APPROVAL else Kind.DECISION
     link = f"{base_url}/wishes/{wish.id}" if base_url else None
     if link:

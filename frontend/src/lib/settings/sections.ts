@@ -1354,12 +1354,20 @@ export const hermes: SectionDef = {
 			help: 'settings.hermes.userHelp',
 			placeholder: 'hermes'
 		},
+		{ name: 'heading_interventions', kind: 'heading', label: 'settings.hermes.interventions' },
 		{
 			name: 'admin_tools',
 			kind: 'toggle',
 			label: 'settings.hermes.adminTools',
 			help: 'settings.hermes.adminToolsHelp'
 		},
+		{
+			name: 'deletions',
+			kind: 'toggle',
+			label: 'settings.hermes.deletions',
+			help: 'settings.hermes.deletionsHelp'
+		},
+		{ name: 'heading_people', kind: 'heading', label: 'settings.hermes.persons' },
 		{
 			name: 'people',
 			kind: 'toggle',
