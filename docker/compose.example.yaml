@@ -30,7 +30,7 @@ x-common: &common
 services:
   audioarr:
     <<: *common
-    image: ghcr.io/opa3/audioarr:${AUDIOARR_VERSION:-0.16.0} # a fixed version, never main
+    image: ghcr.io/opa3/audioarr:${AUDIOARR_VERSION:-0.17.0} # a fixed version, never main
     container_name: audioarr
     # AudioARR handles files and names from the internet. It gets no more rights than it needs:
     # as root it only gives /config to PUID:PGID, then it runs as that user for good.

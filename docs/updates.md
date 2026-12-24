@@ -1,10 +1,10 @@
 # Update-Hinweis: AudioARR sagt, wenn eine neue Version da ist
 
 AudioARR fragt GitHub, ob es ein neueres Release gibt als das, das gerade läuft. Gibt es eins,
-steht oben in der Leiste „Update 0.16.0“, und auf der Systemseite zeigt die Karte **Updates**:
+steht oben in der Leiste „Update 0.17.0“, und auf der Systemseite zeigt die Karte **Updates**:
 
 - die neue Version und seit wann es sie gibt,
-- **die Zeile für den Compose-Eintrag** (`image: ghcr.io/opa3/audioarr:0.16.0`) und den Befehl
+- **die Zeile für den Compose-Eintrag** (`image: ghcr.io/opa3/audioarr:0.17.0`) und den Befehl
   `yams start audioarr`, jeweils mit „Kopieren“,
 - **was neu ist**: die Beschreibung jedes Releases seit der laufenden Version (bis zu zehn,
   das neueste aufgeklappt), so wie sie auf GitHub steht, mit Link dorthin.
@@ -80,7 +80,7 @@ Update starten. Wer es angestoßen hat, steht im Verlauf (`system.update`).
 ## Was zählt als neue Version
 
 - Ein Release zählt, wenn es veröffentlicht ist (kein Entwurf, kein Vorab-Release) und sein Tag
-  eine einfache Version ist (`v0.16.0`). Verglichen wird nach Zahlen: 0.10.0 ist neuer als 0.9.0.
+  eine einfache Version ist (`v0.17.0`). Verglichen wird nach Zahlen: 0.10.0 ist neuer als 0.9.0.
 - Läuft eine Version, die kein Release ist (ein Entwicklungsstand ohne Versionsnummer), vergleicht
   AudioARR nichts und sagt das auch.
 - Läuft ein Stand, der neuer ist als jedes Release (ein `main`-Image), gibt es keinen Hinweis.

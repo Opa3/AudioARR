@@ -46,7 +46,7 @@ Geduld (drei bis zum Verbindungsaufbau); die Seite fragt jede Minute neu.
 ```json
 {
   "app": "audioarr",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "stuck": { "total": 3, "items": [ … ] },
   "loading": { "total": 1, "items": [ … ] },
   "recent": { "total": 12, "items": [ … ] }

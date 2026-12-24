@@ -5,6 +5,12 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+## 0.17.0 – 2026-12-24
+
+Ausfall-Alarm mit Push für Admins, fertige E-Books zum Lesen in Audiobookshelf, ein Chat-Agent, der
+sagt, wie es steht, und besser geschützte Zugänge. Das Update wird allen empfohlen. Migrationen 0043
+bis 0045; AudioARR legt vorher selbst eine Kopie der Datenbank an.
+
 ### Neu
 
 - **Update per Knopf, wo `arr` läuft.** Unter System → Updates steht dann „Jetzt aktualisieren“ statt
