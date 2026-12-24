@@ -6,17 +6,23 @@ export const hermesDe = {
 		'Ein Chat-Agent wie Hermes Agent sucht und wünscht Hörbücher für dich, etwa aus Matrix heraus: „Hol mir Buch X“. AudioARR meldet ihm zurück, was aus der Anfrage wird.',
 	'settings.hermes.enabled': 'Werkzeuge für den Agenten bereitstellen',
 	'settings.hermes.enabledHelp':
-		'Der Agent darf suchen, Hörbücher anfragen, den Stand ansehen und eigene Anfragen abbrechen. Ausgeschaltet gibt es die Adresse nicht.',
+		'Der Agent darf suchen, Hörbücher anfragen, sagen, was neu ist, was lädt, was bald erscheint und ob alles läuft, und eigene Anfragen abbrechen. Ausgeschaltet gibt es die Adresse nicht.',
 	'settings.hermes.user': 'Anfragen laufen unter',
 	'settings.hermes.userHelp':
 		'Login, unter dem Anfragen des Agenten in AudioARR stehen, etwa dein eigener. Leer: hermes. Sie brauchen keine Freigabe.',
 	'settings.hermes.adminTools': 'Eingriffe über den Agenten erlauben',
 	'settings.hermes.adminToolsHelp':
-		'Der Agent darf beantworten, was auf einen Admin wartet: angehaltene Importe und Importkonflikte, mehrdeutige Treffer und Ordner, Freigaben. Dafür darf er Releases suchen und laden, die Downloads durchsehen, Ordner importieren und jede Anfrage abbrechen. Er handelt nur auf deine ausdrückliche Antwort im Chat. Nur einschalten, wenn allein Admins mit dem Agenten sprechen.',
+		'Der Agent darf beantworten, was auf einen Admin wartet: angehaltene Importe und Importkonflikte, mehrdeutige Treffer und Ordner, Freigaben. Dafür darf er Releases suchen und laden, die Downloads durchsehen, anhalten und fortsetzen, Ordner importieren und jede Anfrage abbrechen. Er handelt nur auf deine ausdrückliche Antwort im Chat. Nur einschalten, wenn allein Admins mit dem Agenten sprechen oder „Personen unterscheiden“ an ist.',
+	'settings.hermes.people': 'Personen unterscheiden',
+	'settings.hermes.peopleHelp':
+		'Aus: jede Nachricht an den Agenten zählt als deine, Anfragen laufen unter dem Login oben. An: der Agent sagt bei jedem Aufruf, wer geschrieben hat, und AudioARR fragt unter dem Login dieser Person an, mit ihren Rechten und Grenzen. Wer was darf, steht unter Nutzer. Trag dich dort vorher selbst mit deinem Namen im Chat und „Alles“ ein.',
 	'settings.hermes.reports': 'Rückmeldungen an den Agenten',
 	'settings.hermes.webhookEnabled': 'Rückmeldungen senden',
 	'settings.hermes.webhookEnabledHelp':
 		'Nur zu Anfragen, die über den Agenten kamen: fertig, noch nichts gefunden, Problem, abgebrochen, und die Rückfrage, ob die Ausgabe in der anderen Sprache recht ist. Mit Eingriffen über den Agenten zu allen Anfragen: ein angehaltener Import und eine Anfrage, die auf Freigabe wartet, jeweils mit den Möglichkeiten.',
+	'settings.hermes.allRequests': 'Alle Anfragen melden',
+	'settings.hermes.allRequestsHelp':
+		'Auch zu Anfragen aus der Oberfläche melden, was aus ihnen wird. Rückfragen gehen weiter nur an die Person, die angefragt hat.',
 	'settings.hermes.webhookUrl': 'Webhook des Agenten',
 	'settings.hermes.webhookUrlHelp':
 		'Adresse der Route in Hermes, so wie AudioARR sie erreicht. Der Name am Ende ist der Name der Route.',
@@ -58,6 +64,11 @@ export const hermesDe = {
 	'hermes.tool.request_audiobook': 'Ein Hörbuch oder eine ganze Serie anfragen',
 	'hermes.tool.list_requests': 'Anfragen mit ihrem Stand auflisten',
 	'hermes.tool.get_request': 'Eine Anfrage genau ansehen',
+	'hermes.tool.get_status': 'Sagen, wie es um einen Titel steht, nach seinem Namen',
+	'hermes.tool.queue': 'Sagen, was gerade lädt und was hängt',
+	'hermes.tool.whats_new': 'Sagen, was neu in Audiobookshelf ist',
+	'hermes.tool.whats_coming': 'Sagen, was in den nächsten Tagen erscheint',
+	'hermes.tool.service_status': 'Sagen, ob alle Dienste erreichbar sind',
 	'hermes.tool.answer_language_question':
 		'Die Rückfrage zur anderen Sprache beantworten, wenn du geantwortet hast',
 	'hermes.tool.answer_question':
@@ -74,7 +85,27 @@ export const hermesDe = {
 	'hermes.tool.import_folder': 'Einen Ordner aus den Downloads importieren',
 	'hermes.tool.decide_request': 'Eine Anfrage freigeben oder ablehnen',
 	'hermes.tool.search_again': 'Für eine Anfrage erneut suchen',
+	'hermes.tool.pause_downloads': 'Die Downloads von AudioARR anhalten',
+	'hermes.tool.resume_downloads': 'Angehaltene Downloads fortsetzen',
+	'users.hermes.title': 'Chat-Agent (Hermes)',
+	'users.hermes.chatName': 'Name im Chat',
+	'users.hermes.chatNameHelp':
+		'Wie der Agent die Person nennt, zum Beispiel die Matrix-Kennung @alex:example.org.',
+	'users.hermes.access': 'Über den Agenten',
+	'users.hermes.none': 'Nichts',
+	'users.hermes.request': 'Suchen und anfragen',
+	'users.hermes.admin': 'Alles, wie ein Admin',
+	'users.hermes.noneHelp': 'Der Agent lehnt alles ab, was die Person schreibt.',
+	'users.hermes.requestHelp':
+		'Anfragen unter dem eigenen Login, mit den Rechten, Grenzen und der Freigabe wie in der Wunsch-App. Sieht und bricht nur eigene Anfragen ab.',
+	'users.hermes.adminHelp':
+		'Alles, was der Agent kann. Anfragen sind sofort freigegeben. Eingriffe nur, wenn sie unter Einstellungen → Hermes an sind.',
+	'users.hermes.off':
+		'Gilt erst, wenn unter Einstellungen → Hermes „Personen unterscheiden“ an ist.',
+	'users.hermes.needsName': 'Ohne Namen im Chat erkennt der Agent die Person nicht.',
 	'notifications.toAgent': 'Agent',
 	'history.event.wishNotFound': 'Noch nichts gefunden',
-	'history.event.hermesFollow': 'Chat-Agent meldet den Stand'
+	'history.event.hermesFollow': 'Chat-Agent meldet den Stand',
+	'history.event.downloadsPaused': 'Downloads angehalten',
+	'history.event.downloadsResumed': 'Downloads fortgesetzt'
 } as const;

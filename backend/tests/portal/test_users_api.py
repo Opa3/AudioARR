@@ -365,3 +365,64 @@ async def test_the_colour_theme_stays_at_the_account(
         assert (await anna.get("/api/v1/users/me")).json()["palette"] == "rose"
     async with login("ben") as ben:
         assert (await ben.get("/api/v1/users/me")).json()["palette"] is None
+
+
+async def test_who_someone_is_in_the_chat_of_the_agent(
+    client: httpx.AsyncClient, login: Login
+) -> None:
+    async with login("anna"), login("bert"):
+        pass
+    anna, bert = await _user(client, "anna"), await _user(client, "bert")
+    assert (anna["chat_name"], anna["hermes_access"]) == (None, "none")
+
+    saved = await client.patch(
+        f"/api/v1/users/{anna['id']}",
+        json={"chat_name": " @Anna:example.org ", "hermes_access": "request"},
+    )
+    taken = await client.patch(
+        f"/api/v1/users/{bert['id']}", json={"chat_name": "@anna:example.org"}
+    )
+
+    assert saved.status_code == 200, saved.text
+    assert (saved.json()["chat_name"], saved.json()["hermes_access"]) == (
+        "@anna:example.org",
+        "request",
+    )
+    assert taken.status_code == 409
+    assert "anna" in taken.json()["detail"]
+    # Other changes leave it alone, and empty takes it away.
+    await client.patch(f"/api/v1/users/{anna['id']}", json={"max_open_wishes": 3})
+    assert (await _user(client, "anna"))["chat_name"] == "@anna:example.org"
+    gone = await client.patch(
+        f"/api/v1/users/{anna['id']}", json={"chat_name": "  ", "hermes_access": None}
+    )
+    assert (gone.json()["chat_name"], gone.json()["hermes_access"]) == (None, "none")
+
+
+async def test_only_admins_decide_who_may_do_everything_through_the_agent(
+    client: httpx.AsyncClient, login: Login
+) -> None:
+    async with login("anna"), login("bert"):
+        pass
+    anna, bert = await _user(client, "anna"), await _user(client, "bert")
+    await client.patch(
+        f"/api/v1/users/{anna['id']}", json={"permission_overrides": {"manage_users": True}}
+    )
+    await client.patch(
+        f"/api/v1/users/{bert['id']}",
+        json={"chat_name": "@bert:example.org", "hermes_access": "admin"},
+    )
+
+    async with login("anna") as manager:
+        own = f"/api/v1/users/{anna['id']}"
+        others = f"/api/v1/users/{bert['id']}"
+        everything = await manager.patch(own, json={"hermes_access": "admin"})
+        renamed = await manager.patch(others, json={"chat_name": "@anna:example.org"})
+        demoted = await manager.patch(others, json={"hermes_access": "none"})
+        requests = await manager.patch(
+            own, json={"chat_name": "@anna:example.org", "hermes_access": "request"}
+        )
+
+    assert [everything.status_code, renamed.status_code, demoted.status_code] == [403, 403, 403]
+    assert requests.status_code == 200, requests.text
+    assert (await _user(client, "bert"))["hermes_access"] == "admin"

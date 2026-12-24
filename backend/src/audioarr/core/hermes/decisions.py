@@ -12,18 +12,22 @@ for every request, not only its own:
   series folders (``decide_import``); pick a release by hand, also in place of a finished
   download that waits (``find_releases``, ``grab_release``); import another folder from the
   downloads (``browse_downloads``, ``import_folder``); approve or reject
-  (``decide_request``); open a failed request again or search now (``search_again``).
+  (``decide_request``); open a failed request again or search now (``search_again``),
+- hold AudioARR's own downloads and let them go on (``pause_downloads``, ``resume_downloads``,
+  ``core/pausing.py``).
 
-The same core functions as the web UI run, with the login of the agent (``login_of``) as the
-one who decided. ``get_decision`` and the reports (``reports.py``) name the options with the
-tools for each, in words the agent can pass on: the agent decides nothing by itself, it asks
-the person and acts on the answer (``docs/hermes/SKILL.md``).
+The same core functions as the web UI run, with the login of the agent (``login_of``), or of the
+admin who wrote (``caller.py``), as the one who decided. ``get_decision`` and the reports
+(``reports.py``) name the options with the tools for each, in words the agent can pass on: the
+agent decides nothing by itself, it asks the person and acts on the answer
+(``docs/hermes/SKILL.md``).
 """
 
 import posixpath
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal, Protocol
 
@@ -36,15 +40,19 @@ from audioarr.core.catalog import CatalogError, add_edition
 from audioarr.core.crypto import SecretCipher
 from audioarr.core.download_folder import FolderError, Source, list_existing
 from audioarr.core.downloads import (
+    CLIENT_NAMES,
     COMPLETE_STAGES,
     ClientSettings,
     GrabError,
     active_download,
+    client_key,
     grab,
     release_protocol,
 )
-from audioarr.core.hermes.base import Args, ToolError, ToolSpec, compact, iso
-from audioarr.core.hermes.follow import login_of
+from audioarr.core.hermes.base import Args, NoArgs, ToolError, ToolSpec, compact, iso
+from audioarr.core.hermes.caller import current_caller
+from audioarr.core.hermes.texts import listing, say
+from audioarr.core.history import record
 from audioarr.core.import_review import ImportReview, review
 from audioarr.core.importer import ImportProblem, ProblemCode
 from audioarr.core.imports import (
@@ -67,6 +75,7 @@ from audioarr.core.interactive_search import search_now
 from audioarr.core.mam import MamGuard
 from audioarr.core.notifications.messages import wish_title
 from audioarr.core.packs import StoredPack, stored_pack
+from audioarr.core.pausing import Switched, switch_download, unfinished
 from audioarr.core.questions import QuestionError, turn_down
 from audioarr.core.releases.scoring import SURE_MATCH
 from audioarr.core.search import (
@@ -87,6 +96,7 @@ from audioarr.core.wishes import (
     approve_wish,
     retry_wish,
 )
+from audioarr.db.base import utcnow
 from audioarr.db.models import (
     Book,
     BookAuthor,
@@ -112,6 +122,8 @@ BROWSE_TOOL = "browse_downloads"
 IMPORT_FOLDER_TOOL = "import_folder"
 DECIDE_REQUEST_TOOL = "decide_request"
 SEARCH_AGAIN_TOOL = "search_again"
+PAUSE_TOOL = "pause_downloads"
+RESUME_TOOL = "resume_downloads"
 CANCEL_TOOL = "cancel_request"
 """Served by ``tools.py``; with decisions switched on it cancels any open request."""
 
@@ -546,6 +558,27 @@ DECISION_TOOLS: tuple[ToolSpec, ...] = (
         read_only=False,
         admin=True,
     ),
+    ToolSpec(
+        name=PAUSE_TOOL,
+        title="Pause the downloads",
+        description=(
+            "Hold AudioARR's own downloads that are not complete, in qBittorrent and SABnzbd, "
+            "for example because the connection is needed for something else. What seeds keeps "
+            "seeding, and downloads of other programs stay as they are. They stay paused until "
+            "resume_downloads."
+        ),
+        arguments=NoArgs,
+        read_only=False,
+        admin=True,
+    ),
+    ToolSpec(
+        name=RESUME_TOOL,
+        title="Resume the downloads",
+        description="Let AudioARR's own paused downloads in qBittorrent and SABnzbd go on.",
+        arguments=NoArgs,
+        read_only=False,
+        admin=True,
+    ),
 )
 
 
@@ -818,6 +851,7 @@ class Decisions:
         enqueue_search: _EnqueueSearch,
         connections: Connections | None,
         summary: Summary,
+        clock: Callable[[], datetime] = utcnow,
     ) -> None:
         self._sessions = session_factory
         self._store = settings_store
@@ -825,6 +859,7 @@ class Decisions:
         self._enqueue_search = enqueue_search
         self._connections = connections
         self._summary = summary
+        self._clock = clock
 
     def handlers(
         self,
@@ -839,6 +874,8 @@ class Decisions:
             IMPORT_FOLDER_TOOL: (ImportFolderArgs, self.import_folder),
             DECIDE_REQUEST_TOOL: (DecideRequestArgs, self.decide_request),
             SEARCH_AGAIN_TOOL: (SearchAgainArgs, self.search_again),
+            PAUSE_TOOL: (NoArgs, self.pause_downloads),
+            RESUME_TOOL: (NoArgs, self.resume_downloads),
         }
 
     @property
@@ -847,7 +884,7 @@ class Decisions:
 
     @property
     def _login(self) -> str:
-        return login_of(self._store.current.hermes)
+        return current_caller().acting_login(self._store.current.hermes)
 
     @property
     def _language(self) -> HermesLanguage:
@@ -1347,6 +1384,101 @@ class Decisions:
                 "message": f"{message} A sure hit is downloaded by itself.",
                 "request": await self._summary(session, wish.id),
             }
+
+    # --- the downloads as a whole ------------------------------------------------------------
+
+    async def pause_downloads(self, _args: NoArgs) -> dict[str, Any]:
+        return await self._switch_downloads(pause=True)
+
+    async def resume_downloads(self, _args: NoArgs) -> dict[str, Any]:
+        return await self._switch_downloads(pause=False)
+
+    async def _switch_downloads(self, *, pause: bool) -> dict[str, Any]:
+        """Asks only the clients that hold something of AudioARR's. One that does not answer
+        does not keep the other from being switched."""
+        clients: list[Switched] = []
+        async with self._sessions() as session:
+            for protocol in (DownloadProtocol.TORRENT, DownloadProtocol.USENET):
+                downloads = await unfinished(session, client_key(protocol))
+                if downloads:
+                    clients.append(await self._switch(protocol, downloads, pause=pause))
+            count = sum(client.count for client in clients)
+            verb = "paused" if pause else "resumed"
+            if count:
+                counts = listing(
+                    HermesLanguage.DE,
+                    [
+                        say(
+                            HermesLanguage.DE,
+                            "downloads.count",
+                            count=client.count,
+                            client=CLIENT_NAMES[client.client],
+                        )
+                        for client in clients
+                        if client.count
+                    ],
+                )
+                record(
+                    session,
+                    "downloads.paused" if pause else "downloads.resumed",
+                    say(HermesLanguage.DE, f"downloads.{verb}", counts=counts),
+                    actor=f"user:{self._login}",
+                    data={client.client: client.count for client in clients},
+                )
+            await session.commit()
+        sentences = []
+        if count:
+            named = [
+                say(
+                    self._language,
+                    "downloads.count",
+                    count=client.count,
+                    client=CLIENT_NAMES[client.client],
+                )
+                for client in clients
+                if client.count
+            ]
+            sentences.append(
+                say(self._language, f"downloads.{verb}", counts=listing(self._language, named))
+            )
+        elif not any(client.error for client in clients):
+            sentences.append(say(self._language, f"downloads.nothing.{verb}"))
+        sentences += [
+            say(
+                self._language,
+                "downloads.failed",
+                client=CLIENT_NAMES[client.client],
+                error=client.error,
+            )
+            for client in clients
+            if client.error
+        ]
+        return {
+            "result": verb if count else "nothing_changed",
+            "text": " ".join(sentences),
+            "count": count,
+            "clients": [
+                compact({"client": client.client, "count": client.count, "problem": client.error})
+                for client in clients
+            ],
+        }
+
+    async def _switch(
+        self, protocol: DownloadProtocol, downloads: Sequence[Download], *, pause: bool
+    ) -> Switched:
+        key, count = client_key(protocol), 0
+        try:
+            client, _settings = self._reach.download_client(self._settings, protocol)
+            known = await client.find(
+                [download.client_id for download in downloads if download.client_id]
+            )
+            for download in downloads:
+                status = known.get(download.client_id or "")
+                if await switch_download(download, status, client, pause=pause, now=self._clock()):
+                    count += 1
+        except (IntegrationError, ToolError) as exc:
+            return Switched(client=key, count=count, error=str(exc))
+        return Switched(client=key, count=count)
 
 
 # --- facts ---------------------------------------------------------------------------------

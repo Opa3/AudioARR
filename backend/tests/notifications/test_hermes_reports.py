@@ -22,6 +22,7 @@ from audioarr.core.wishes import cancel_wish, reject_wish, wish_book, wish_serie
 from audioarr.db.base import utcnow
 from audioarr.db.models import (
     Book,
+    HermesAccess,
     HistoryEvent,
     ImportJob,
     ImportStatus,
@@ -1140,3 +1141,82 @@ async def test_a_request_waiting_for_approval_is_told_while_the_agent_decides(
 
     await store.update("hermes", {"admin_tools": False})
     assert await _report(runner, adapters, events[waiting.id]) is None
+
+
+async def test_with_every_request_reported_only_questions_wait_for_a_followed_one(
+    session_factory: Sessions,
+    runner: NotificationRunner,
+    store: SettingsStore,
+    adapters: FakeAgentAdapters,
+) -> None:
+    async def told_not_found() -> list[bool]:
+        async with session_factory() as session:
+            return [
+                bool(event.data.get(FOR_AGENT))
+                for event in await session.scalars(
+                    select(HistoryEvent)
+                    .where(HistoryEvent.event_type == NOT_FOUND_EVENT)
+                    .order_by(HistoryEvent.id)
+                )
+            ]
+
+    before = await _request(session_factory, followed=False)
+    await _set(session_factory, before, status=WishStatus.NOT_FOUND, requested_by="sam")
+    await _queued(runner, session_factory)
+    assert await told_not_found() == [False]
+
+    await store.update("hermes", {"all_requests": True})
+    after = await _request(session_factory, DUNE_DE, followed=False)
+    await _set(session_factory, after, status=WishStatus.NOT_FOUND, requested_by="sam")
+    await _queued(runner, session_factory)
+
+    # What was written before stays as it is: no flood of old news.
+    assert await told_not_found() == [False, True]
+    done = await _event(session_factory, "import.completed", "Fertig", wish_id=after)
+    report = await _report(runner, adapters, done)
+    assert report is not None
+    assert report["text"].startswith("„Dune“ ist fertig")
+    # Whether the other language will do is for the person who asked, not for the room.
+    await _set(session_factory, after, status=WishStatus.NOT_FOUND, requested_by="sam")
+    question = await _suggested(session_factory, after)
+    assert await _report(runner, adapters, question) is None
+
+
+async def test_what_an_admin_of_the_agent_cancelled_through_it_is_no_news(
+    session_factory: Sessions,
+    runner: NotificationRunner,
+    store: SettingsStore,
+    adapters: FakeAgentAdapters,
+) -> None:
+    async with session_factory() as session:
+        session.add(
+            User(
+                login="alex",
+                role="admin",
+                chat_name="@alex:example.org",
+                hermes_access=HermesAccess.ADMIN,
+            )
+        )
+        await session.commit()
+    wish_id = await _request(session_factory)
+
+    async def cancelled(by: str) -> int:
+        async with session_factory() as session:
+            wish = await session.get(Wish, wish_id)
+            assert wish is not None
+            wish.status = WishStatus.PENDING
+            await cancel_wish(session, wish, by=by)
+            await session.commit()
+            event = await session.scalar(
+                select(HistoryEvent)
+                .where(HistoryEvent.event_type == "wish.cancelled")
+                .order_by(HistoryEvent.id.desc())
+            )
+            assert event is not None
+            return event.id
+
+    first = await cancelled("alex")
+    assert await _report(runner, adapters, first) is not None
+    await store.update("hermes", {"people": True})
+    assert await _report(runner, adapters, await cancelled("alex")) is None
+    assert await _report(runner, adapters, await cancelled("sam")) is not None

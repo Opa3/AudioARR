@@ -200,7 +200,10 @@ class NotificationRunner:
             await self._report_failed_jobs(session)
             # For the recap of the request app and the agent (Hermes).
             await record_not_found(
-                session, today=self._clock().date(), agent=settings.hermes.webhook_enabled
+                session,
+                today=self._clock().date(),
+                agent=settings.hermes.webhook_enabled,
+                every=settings.hermes.all_requests,
             )
             await session.flush()
             cursor = await session.get(NotificationCursor, "history")

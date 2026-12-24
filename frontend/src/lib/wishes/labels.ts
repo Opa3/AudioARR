@@ -145,6 +145,8 @@ export const eventLabel: Partial<Record<string, MessageKey>> = {
 	'download.healed': 'history.event.downloadHealed',
 	'download.removed': 'history.event.downloadRemoved',
 	'download.replaced': 'history.event.downloadReplaced',
+	'downloads.paused': 'history.event.downloadsPaused',
+	'downloads.resumed': 'history.event.downloadsResumed',
 	'import.manual': 'history.event.importManual',
 	'import.retried': 'history.event.importRetried',
 	'import.needs_attention': 'history.event.importNeedsAttention',

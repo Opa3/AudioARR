@@ -76,6 +76,8 @@ class FakeSabnzbd:
     """Every accepted ``addfile``: its query and the uploaded file."""
     deleted: list[tuple[str, str, dict[str, str]]] = field(default_factory=list)
     """(list, nzo_id, parameters) of every delete."""
+    switched: list[tuple[str, str]] = field(default_factory=list)
+    """(``pause`` or ``resume``, nzo_id) of every call."""
     requests: list[httpx.Request] = field(default_factory=list)
     next_id: int = 1
 
@@ -116,6 +118,12 @@ class FakeSabnzbd:
             self.queue = [slot for slot in self.queue if slot["nzo_id"] != nzo_id]
             self.deleted.append(("queue", nzo_id, params))
             return _json({"status": True, "nzo_ids": [nzo_id]})
+        if params.get("name") in ("pause", "resume"):
+            self.switched.append((params["name"], params["value"]))
+            for slot in self.queue:
+                if slot["nzo_id"] == params["value"]:
+                    slot["status"] = "Paused" if params["name"] == "pause" else "Queued"
+            return _json({"status": True, "nzo_ids": [params["value"]]})
         slots = _filter(self.queue, "cat", params)
         return _json({"queue": {"slots": slots, "noofslots": len(slots)}})
 

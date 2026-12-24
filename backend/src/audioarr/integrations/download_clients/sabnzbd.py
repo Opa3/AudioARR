@@ -4,9 +4,9 @@ Written against SABnzbd 4.5 and 5.1. The API has kept these calls and fields sin
 job ids changed: ``SABnzbd_nzo_…`` before, a UUID in newer versions, both are accepted):
 
 * ``mode=version`` (no key), ``mode=queue``, ``mode=history`` (both filter by ``cat`` and
-  ``nzo_ids``), ``mode=queue&name=delete``, ``mode=history&name=delete``, ``mode=addfile``,
-  ``mode=get_config`` and ``mode=set_config`` for the category, ``mode=fullstatus`` for the
-  news servers.
+  ``nzo_ids``), ``mode=queue&name=delete|pause|resume``, ``mode=history&name=delete``,
+  ``mode=addfile``, ``mode=get_config`` and ``mode=set_config`` for the category,
+  ``mode=fullstatus`` for the news servers.
 * The API key goes into the query string (``apikey``): SABnzbd reads no header. A wrong key is
   answered with HTTP 403. httpx logs request URLs only at INFO, which AudioARR switches off.
 
@@ -354,9 +354,19 @@ class SabnzbdClient:
     ) -> None:
         """Nothing to do: Usenet downloads are not seeded."""
 
+    async def pause(self, client_id: str, *, category: str) -> None:
+        """Pause one job of the queue. One in post-processing or done cannot be paused."""
+        await self._switch("pause", client_id, category)
+
     async def resume(self, client_id: str, *, category: str) -> None:
-        """Nothing to do: only torrents stopped before their minimum seed time are started
-        again (UP-21), and Usenet downloads have none."""
+        await self._switch("resume", client_id, category)
+
+    async def _switch(self, action: str, client_id: str, category: str) -> None:
+        found = await self._locate(client_id, category)
+        if found is None or found[0] != "queue":
+            logger.info("Not switching a job that is not in the queue of category %r", category)
+            return
+        await self._api("queue", check=False, name=action, value=client_id)
 
     async def connection_status(self) -> ConnectionStatus:
         """``disconnected`` when every active news server reports an error (VPN down,
