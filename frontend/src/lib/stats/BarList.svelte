@@ -9,14 +9,15 @@
 	const max = $derived(Math.max(0, ...rows.map((row) => row.value)));
 </script>
 
-<figure class="grid min-w-0 content-start gap-2">
+<!-- `minmax(0,1fr)` at every level: a long label is cut off instead of widening the bars. -->
+<figure class="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2">
 	<figcaption class="text-sm font-medium">{title}</figcaption>
 	{#if rows.length === 0}
 		<p class="text-sm text-fg-muted">{empty ?? t('stats.chart.empty')}</p>
 	{:else}
-		<ol class="grid gap-2.5">
+		<ol class="grid grid-cols-[minmax(0,1fr)] gap-2.5">
 			{#each rows as row (row.key)}
-				<li class="grid gap-1">
+				<li class="grid grid-cols-[minmax(0,1fr)] gap-1">
 					<div class="flex items-baseline justify-between gap-3 text-sm">
 						<span class="min-w-0 truncate" title={row.label}>{row.label}</span>
 						<span class="shrink-0 tabular-nums">{row.display}</span>
