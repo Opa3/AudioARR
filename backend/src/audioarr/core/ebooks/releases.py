@@ -20,7 +20,7 @@ from audioarr.core.downloads import (
     hand_to_client,
     release_protocol,
 )
-from audioarr.core.history import record
+from audioarr.core.ebooks.people import ebook_event
 from audioarr.core.mam import GrabPlan, MamGuard, SeedProtectionError
 from audioarr.core.releases import parse_release_name
 from audioarr.core.releases.scoring import SURE_MATCH, WantedBook, score_ebook
@@ -222,13 +222,14 @@ async def grab_release(
     request.status = EbookStatus.DOWNLOADING
     request.status_message = f"Lädt: {release.title}"
     wedge = " (mit Freeleech-Wedge)" if wedged else ""
-    record(
+    await ebook_event(
         session,
         "ebook.grabbed",
         f"E-Book-Download gestartet{wedge}: {release.title}{note}",
-        actor=f"user:{by}" if by else "system",
+        request,
+        by=by,
         download_id=download.id,
-        data={"ebook_request_id": request.id, "release_id": release.id},
+        data={"release_id": release.id},
     )
     await session.flush()
     return download

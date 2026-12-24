@@ -58,6 +58,9 @@ weiterverwendet und nie umbenannt.
 | `wish_followers` | „Benachrichtige mich“ einer Person an einer Anfrage (oberster Wunsch): `notify` aus schaltet die Person stumm, die angefragt hat, an lässt andere mitlesen |
 | `problem_reports` | Problem-Meldung zu einem Buch (AP-174): Buch, Ordner und Anfrage zur Zeit der Meldung, Titel, Grund, Text, Zustand (`open`, `resolved`), wer gemeldet und wer erledigt hat, Ersatz-Wunsch nach „neu suchen“ (Migration 0019), siehe [meldungen.md](meldungen.md) |
 | `problem_report_messages` | Eine Nachricht in der Unterhaltung einer Meldung: Login (oder `system`), ob von einem Admin, Text |
+| `ebook_requests` | E-Book-Anfrage ([ebooks.md](ebooks.md)): Titel, Autoren, Sprache, Stand, Datei, `abs_item_id` (der Eintrag in Audiobookshelf), `ready_at` (wann die Personen Bescheid bekamen), `portrait_url` (Cover im Hochformat) |
+| `ebook_followers` | Wer dasselbe E-Book ebenfalls angefragt hat (Migration 0044) |
+| `ebook_covers` | Gemerkte Antworten der Cover-Suche für E-Books, auch „keines gefunden“ (Migration 0044) |
 | `history` | Verlauf: wer oder was hat wann was getan. Einträge bleiben erhalten, auch wenn das Buch oder der Wunsch gelöscht wird. Nur eine Anfrage, die gleich wieder zurückgenommen wird („Rückgängig“, [portal.md](portal.md#rückgängig-zurückziehen-wiederherstellen)), nimmt ihre Einträge mit. Nummern werden nie zweimal vergeben (`AUTOINCREMENT`, Migration 0038), weil Benachrichtigungen und Live-Ereignisse den Verlauf nach Nummer lesen |
 
 Status eines Wunsches: (`awaiting_approval`) → `pending` → `searching` → (`not_found`) →

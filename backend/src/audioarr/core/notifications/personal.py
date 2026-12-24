@@ -78,9 +78,16 @@ EVENT_KINDS: dict[str, PersonalEvent] = {
     "watchlist.released": PersonalEvent.WATCHLIST,
     "wish.asked": PersonalEvent.QUESTION,
     "wish.question_reminded": PersonalEvent.QUESTION,
+    "ebook.approved": PersonalEvent.APPROVED,
+    "ebook.rejected": PersonalEvent.REJECTED,
+    "ebook.grabbed": PersonalEvent.DOWNLOADING,
+    "ebook.available": PersonalEvent.AVAILABLE,
 }
-"""History event → occasion. ``report.*``, ``watchlist.released`` and the questions carry their
-recipients in ``data.logins``."""
+"""History event → occasion. ``report.*``, ``watchlist.released``, the questions and the e-books
+(``core/ebooks/people.py``) carry their recipients in ``data.logins``."""
+
+EBOOK_READY = "ebook.available"
+"""An e-book can be read, in Audiobookshelf if ``ebooks.abs_library_id`` is set."""
 
 _LOGINS = frozenset({PersonalEvent.WATCHLIST, PersonalEvent.PROBLEM_REPLY, PersonalEvent.QUESTION})
 
@@ -293,7 +300,9 @@ async def recipients(
     logins = event.data.get("logins") if isinstance(event.data, dict) else None
     if kind is PersonalEvent.QUESTION and not logins:
         return []
-    if kind in _LOGINS and logins:
+    if event.event_type.startswith("ebook."):
+        picked = await _ebook_people(session, event, logins or [])
+    elif kind in _LOGINS and logins:
         names = [str(login) for login in logins]
         users = await session.scalars(select(User).where(User.login.in_(names)))
         picked = [(user, True) for user in users]
@@ -342,6 +351,20 @@ async def _followers(session: AsyncSession, root: Wish, wish: Wish) -> list[tupl
         picked += [
             (user, False) for user in await session.scalars(select(User).where(User.id.in_(others)))
         ]
+    return picked
+
+
+async def _ebook_people(
+    session: AsyncSession, event: HistoryEvent, logins: Iterable[object]
+) -> list[tuple[User, bool]]:
+    """Everyone who asked for the e-book, as for a wish: admins only with an own choice. Whoever
+    did it themselves (approved the request, picked the release) needs no message about it."""
+    names = {str(login) for login in logins} - {event.actor.removeprefix("user:")}
+    owner = event.data.get("requested_by")
+    picked = []
+    for user in await session.scalars(select(User).where(User.login.in_(names)).order_by(User.id)):
+        if user.role != "admin" or await session.get(NotificationPreference, user.id) is not None:
+            picked.append((user, user.login == owner))
     return picked
 
 
@@ -497,6 +520,19 @@ _TEXTS: dict[str, dict[str, str]] = {
             "„{title}“ ist jetzt in der Bibliothek. In Audiobookshelf siehst du es, sobald du es "
             "in AudioARR freischaltest."
         ),
+        "ebook_approved.subject": "E-Book freigegeben: „{title}“",
+        "ebook_approved.own": (
+            "das E-Book „{title}“ wurde freigegeben. AudioARR sucht jetzt danach."
+        ),
+        "ebook_rejected.subject": "E-Book abgelehnt: „{title}“",
+        "ebook_rejected.own": "das E-Book „{title}“ wurde abgelehnt.",
+        "ebook_downloading.subject": "E-Book wird geladen: „{title}“",
+        "ebook_downloading.own": "das E-Book „{title}“ wird jetzt heruntergeladen.",
+        "ebook_available.subject": "E-Book „{title}“ ist da",
+        "ebook_available.own": (
+            "das E-Book „{title}“ ist jetzt in Audiobookshelf und kann dort gelesen werden."
+        ),
+        "ebook_available.no_link": "das E-Book „{title}“ ist jetzt da.",
         "problem_reply.subject": "Antwort auf deine Meldung: „{title}“",
         "problem_reply.own": "ein Admin hat auf deine Meldung zu „{title}“ geantwortet.",
         "problem_resolved.subject": "Meldung erledigt: „{title}“",
@@ -535,6 +571,19 @@ _TEXTS: dict[str, dict[str, str]] = {
             "“{title}” is now in the library. You will see it in Audiobookshelf once you unlock "
             "it in AudioARR."
         ),
+        "ebook_approved.subject": "E-book approved: “{title}”",
+        "ebook_approved.own": (
+            "the e-book “{title}” was approved. AudioARR is searching for it now."
+        ),
+        "ebook_rejected.subject": "E-book declined: “{title}”",
+        "ebook_rejected.own": "the e-book “{title}” was declined.",
+        "ebook_downloading.subject": "Downloading e-book: “{title}”",
+        "ebook_downloading.own": "the e-book “{title}” is being downloaded now.",
+        "ebook_available.subject": "E-book “{title}” is available",
+        "ebook_available.own": (
+            "the e-book “{title}” is now in Audiobookshelf, ready to read there."
+        ),
+        "ebook_available.no_link": "the e-book “{title}” is available now.",
         "problem_reply.subject": "Reply to your report: “{title}”",
         "problem_reply.own": "an admin replied to your report about “{title}”.",
         "problem_resolved.subject": "Report resolved: “{title}”",
@@ -605,17 +654,26 @@ def personal_message(
     text_kind = "problem_resolved" if event.event_type == "report.resolved" else kind
     if event.event_type == "wish.question_reminded":
         text_kind = "question_reminder"
+    ebook = event.event_type.startswith("ebook.")
+    if ebook:
+        text_kind = f"ebook_{kind}"
     own_key = (
         f"{text_kind}.own"
         if recipient.own or f"{text_kind}.other" not in texts
         else f"{text_kind}.other"
     )
-    if locked and kind == PersonalEvent.AVAILABLE:
+    if event.event_type == EBOOK_READY and library_url is None:
+        own_key = "ebook_available.no_link"
+    elif locked and kind == PersonalEvent.AVAILABLE:
         own_key = "available.locked"
     requester = wish.requested_by if wish is not None and wish.requested_by else ""
     text = texts[own_key].format(title=title, login=requester)
     if kind == PersonalEvent.REJECTED:
-        reason = (event.message or "").removeprefix("Abgelehnt").lstrip(": ").strip()
+        reason = (
+            str(event.data.get("reason") or "")
+            if ebook
+            else (event.message or "").removeprefix("Abgelehnt").lstrip(": ").strip()
+        )
         if reason:
             text += "\n\n" + texts["reason"].format(reason=reason)
     elif kind == PersonalEvent.PROBLEM_REPLY:
@@ -641,11 +699,15 @@ def personal_message(
     url = None
     if wish is not None:
         url = request_url(base_url, wish, app=app)
-    if kind == PersonalEvent.PROBLEM_REPLY and base_url and event.data.get("report_id"):
+    if ebook and base_url:
+        url = f"{base_url}/app/mine" if app else f"{base_url}/ebooks"
+    elif kind == PersonalEvent.PROBLEM_REPLY and base_url and event.data.get("report_id"):
         url = f"{base_url}/app/reports/{event.data['report_id']}"
     elif app and not recipient.own and report_id is not None and base_url:
         url = f"{base_url}/app/reports/{report_id}"
     tag = f"audioarr-wish-{root.id}" if root is not None else f"audioarr-history-{event.id}"
+    if ebook:
+        tag = f"audioarr-ebook-{event.data.get('ebook_request_id')}"
     if kind == NEW_REQUEST and wish is not None:
         tag = f"audioarr-approve-{wish.id}"
     if kind == PersonalEvent.PROBLEM_REPLY and event.data.get("report_id"):

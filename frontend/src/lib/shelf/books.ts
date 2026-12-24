@@ -41,9 +41,15 @@ export function isNarrow(width: number): boolean {
 	return width < NARROW;
 }
 
-/** The measures for a shelf with `width` pixels for its books. */
-export function measuresFor(width: number): Measures {
-	return isNarrow(width)
+/** An upright cover is this much taller than wide. */
+const UPRIGHT = 1.5;
+
+/**
+ * The measures for a shelf with `width` pixels for its books. The covers of audiobooks are
+ * square, those of e-books upright: as tall as the tallest spine.
+ */
+export function measuresFor(width: number, media: Media = 'audio'): Measures {
+	const measures: Measures = isNarrow(width)
 		? {
 				front: Math.min(150, Math.floor(width * 0.42)),
 				edge: 5,
@@ -51,6 +57,9 @@ export function measuresFor(width: number): Measures {
 				height: [158, 196]
 			}
 		: { front: 222, edge: 6, spine: [36, 50], height: [204, 268] };
+	if (media === 'audio') return measures;
+	const front = Math.round(measures.height[1] / UPRIGHT) + measures.edge;
+	return { ...measures, front: Math.min(measures.front, front) };
 }
 
 export interface Spine {

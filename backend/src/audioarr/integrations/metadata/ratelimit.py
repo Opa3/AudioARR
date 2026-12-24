@@ -50,6 +50,16 @@ class RateLimiter:
                     return
                 await self._sleep(self._calls[0] + self._period - now)
 
+    def try_acquire(self) -> bool:
+        """Count a call if one is allowed right now, without waiting for it."""
+        now = self._clock()
+        while self._calls and now - self._calls[0] >= self._period:
+            self._calls.popleft()
+        if self._lock.locked() or len(self._calls) >= self._max_calls:
+            return False
+        self._calls.append(now)
+        return True
+
     async def __aenter__(self) -> None:
         await self.acquire()
 

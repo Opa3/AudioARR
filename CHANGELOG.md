@@ -16,6 +16,12 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 - **Bibliothek sortieren.** Bücher nach Titel, „Zuletzt dazugekommen“, Autor oder
   Erscheinungsdatum, Autoren nach Name, „Zuletzt dazugekommen“ oder „Meiste Bücher“
   ([docs/oberflaeche.md](docs/oberflaeche.md#bibliothek-library)).
+- **Fertige E-Books melden sich und lassen sich öffnen.** Wer ein E-Book angefragt hat, bekommt eine
+  Nachricht, sobald es in Audiobookshelf steht, und den Knopf „In Audiobookshelf lesen“. Dafür unter
+  Einstellungen → Wunsch-Portal → E-Books die Bibliothek wählen. Eigene E-Books stehen jetzt auch
+  unter „Meine Hörbücher“ ([docs/ebooks.md](docs/ebooks.md#in-audiobookshelf-lesen)). Migration 0044.
+- **E-Books zeigen ihr Cover im Hochformat.** AudioARR sucht es bei Apple Books; abschaltbar in
+  denselben Einstellungen ([docs/ebooks.md](docs/ebooks.md#cover)).
 - **Der Chat-Agent sagt, wie es steht**, wie in Filmarr: „Wo bleibt …?“ (`get_status`), „Was lädt
   gerade?“ (`queue`), „Was ist neu?“ (`whats_new`), „Was kommt?“ (`whats_coming`) und „Läuft
   alles?“ (`service_status`), auch für E-Books. Dafür den Skill
@@ -33,6 +39,8 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ### Geändert
 
+- **Dasselbe E-Book kann mehrere Personen haben.** Wer eines anfragt, das schon jemand angefragt
+  hat, kommt dazu statt eine Fehlermeldung zu sehen.
 - **Die Suche in der Bibliothek läuft beim Tippen mit** und findet Umlaute auch klein
   geschrieben („über“ findet „Über“). Solche Titel stehen jetzt an ihrer Stelle im Alphabet und
   nicht mehr hinter Z.

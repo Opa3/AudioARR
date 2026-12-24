@@ -119,6 +119,15 @@ class LibraryTarget(Protocol):
         """
         ...
 
+    async def list_ebooks(self, library_id: str) -> dict[str, str]:
+        """The items of a library that can be read there and are not missing: their folder
+        relative to the library folder (as ``normalize_rel_path`` returns it) with their
+        identifier.
+
+        Only the light listing, no details: used to find e-books AudioARR filed.
+        """
+        ...
+
     async def scan(self, library_id: str, *, force: bool = False) -> None:
         """Ask the library server to pick up new and changed folders.
 

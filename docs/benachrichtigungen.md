@@ -104,6 +104,11 @@ und alle mit „Benachrichtige mich“. `watchlist.released`, `report.replied`, 
 Frage folgt, schickt nichts mehr: weder die Ablehnung unter „Geht gerade nicht“ noch die
 Freigabe oder „ist da“, die die eigene Antwort ausgelöst hat. Jede Person bekommt nur die Anlässe, die sie gewählt hat.
 
+[E-Books](ebooks.md#benachrichtigungen) nutzen dieselben Anlässe: `ebook.approved`,
+`ebook.rejected`, `ebook.grabbed` und `ebook.available` („E-Book … ist da“). Die Empfänger, also
+alle, die das Buch angefragt haben, stehen in `data.logins`. Der Link führt auf „Meine Hörbücher“
+(`/app/mine`), bei Admins auf `/ebooks`.
+
 Der Link einer Nachricht führt Admins auf `/wishes/{id}`, alle anderen auf die Buchseite in der
 Request-App (`/app/books/{asin}`, die Ausgabe der Anfrage), ohne ASIN auf die Seite der Anfrage
 (`/app/requests/{id}`). Eine neue Anfrage zur Freigabe führt immer in den Admin-Bereich

@@ -11,6 +11,9 @@
 	import LanguageBadge from '#lib/components/LanguageBadge.svelte';
 	import { editionFacts } from '#lib/discover/facts.ts';
 	import { bookHref } from '#lib/discover/links.ts';
+	import EbookCover from '#lib/ebooks/EbookCover.svelte';
+	import { portraits } from '#lib/ebooks/portraits.svelte.ts';
+	import ReadLink from '#lib/ebooks/ReadLink.svelte';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import { portalState, stateWord, wishAsks } from '#lib/portal/state.ts';
 	import { toast } from '#lib/portal/toast.svelte.ts';
@@ -41,12 +44,14 @@
 	} = $props();
 
 	const mayRequest = $derived(can(page.data.auth?.user, 'request'));
+	const portrait = $derived(media === 'ebook' ? portraits.of(book.asin) : null);
 	const item = $derived({
 		media,
 		asin: book.asin,
 		title: book.title,
 		authors: book.authors,
-		cover_url: book.cover_url
+		cover_url: book.cover_url,
+		portrait_url: portrait
 	});
 	const inCart = $derived(cart.has(item));
 
@@ -102,8 +107,11 @@
 		}
 		sending = true;
 		try {
-			onebook(await createEbook({ asin: book.asin }));
-			toast.show({ title: t('shelf.requested'), text: book.title });
+			const made = await createEbook({ asin: book.asin });
+			onebook(made);
+			// Someone else had asked for it before, and it is there already.
+			const there = made.status === 'done';
+			toast.show({ title: t(there ? 'shelf.ebook.done' : 'shelf.requested'), text: book.title });
 			void refreshMe();
 		} catch (cause) {
 			toast.show({ title: problemOf(cause).message ?? t('error.network'), text: book.title });
@@ -125,7 +133,14 @@
 		{t(best ? 'shelf.selectedBest' : 'shelf.selected')}
 	</p>
 	<div class="flex items-start gap-4">
-		{#if cover && book.cover_url}
+		{#if cover && media === 'ebook'}
+			<EbookCover
+				{portrait}
+				square={book.cover_url}
+				shelfBook={book.asin}
+				class="w-20 desktop:w-28"
+			/>
+		{:else if cover && book.cover_url}
 			<img
 				src={book.cover_url}
 				alt=""
@@ -166,6 +181,9 @@
 				<Check class="size-5 text-ok" aria-hidden="true" />
 				{standing}
 			</p>
+			{#if ebook?.library_url}
+				<ReadLink href={ebook.library_url} title={book.title} class="min-h-button-sm px-5" />
+			{/if}
 		{:else if mayRequest}
 			<button
 				type="button"

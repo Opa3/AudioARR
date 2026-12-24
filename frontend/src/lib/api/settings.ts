@@ -246,6 +246,10 @@ export interface EbookSettings {
 	enabled: boolean;
 	/** Where finished e-books go; not the audiobook library. */
 	folder: string;
+	/** The library in Audiobookshelf that shows this folder. Empty: no link and no scan. */
+	abs_library_id: string;
+	/** Look for the upright covers of e-books in Apple's book store. */
+	portrait_covers: boolean;
 }
 
 export interface NotificationSettings {

@@ -21,6 +21,7 @@ LIBRARY_MOVE = "library.move"
 LIBRARY_VERIFY_MOVES = "library.verify_moves"
 LIBRARY_TAG_REQUESTERS = "library.tag_requesters"
 USERS_LIMIT_ABS = "users.limit_abs"
+EBOOK_LINKS = "ebooks.links"
 MONITOR_CHECK = "monitor.check"
 UPGRADES_SCAN = "upgrades.scan"
 
@@ -91,6 +92,12 @@ async def queue_account_limits(queue: JobQueue, *, session: AsyncSession | None 
     the settings changed. No dedupe key, like ``queue_request_tags``: a run under way may have
     read the settings before the change."""
     await queue.enqueue(USERS_LIMIT_ABS, {}, session=session)
+
+
+async def queue_ebook_links(queue: JobQueue, *, session: AsyncSession | None = None) -> None:
+    """Look the e-books up in Audiobookshelf soon (``jobs/ebooks.py``), for example after another
+    library was chosen for them. No dedupe key, like ``queue_request_tags``."""
+    await queue.enqueue(EBOOK_LINKS, {}, session=session)
 
 
 async def queue_moves(queue: JobQueue, run_id: str, *, session: AsyncSession | None = None) -> None:

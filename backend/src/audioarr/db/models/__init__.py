@@ -11,7 +11,7 @@ from audioarr.db.models.ai import AiCall
 from audioarr.db.models.catalog import Author, Book, BookAuthor, Edition, Series, SeriesBook
 from audioarr.db.models.chapters import ChapterCheck
 from audioarr.db.models.discover import AiRecommendation, DismissedRecommendation, FavoriteNarrator
-from audioarr.db.models.ebooks import EbookRequest
+from audioarr.db.models.ebooks import EbookCover, EbookFollower, EbookRequest
 from audioarr.db.models.enums import (
     AudioFormat,
     DownloadStage,
@@ -72,6 +72,8 @@ __all__ = [
     "DismissedRecommendation",
     "Download",
     "DownloadStage",
+    "EbookCover",
+    "EbookFollower",
     "EbookRequest",
     "EbookStatus",
     "Edition",
