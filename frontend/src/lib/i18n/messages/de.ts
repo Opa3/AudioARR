@@ -639,6 +639,7 @@ export const de = {
 	'history.event.systemBackupUploaded': 'Sicherung hochgeladen',
 	'history.event.systemPackage': 'Umzugspaket heruntergeladen',
 	'history.event.systemRestart': 'Neustart',
+	'history.event.systemUpdate': 'Update angefordert',
 	'history.event.systemRestorePlanned': 'Wiederherstellung geplant',
 	'history.event.systemRestored': 'Sicherung eingespielt',
 	'history.event.systemRestoreFailed': 'Wiederherstellung fehlgeschlagen',

@@ -108,7 +108,8 @@ Version, weil es sie noch nicht hat, und ersetzt den Container. Ohne YAMS:
 `docker compose pull audioarr && docker compose up -d audioarr`. Die Migrationen laufen beim
 Start, vorher legt AudioARR eine Kopie der Datenbank an (siehe unten). Vorher
 [CHANGELOG.md](../CHANGELOG.md) lesen. Ob es eine neue Version gibt, zeigt AudioARR selbst,
-wenn man den [Update-Hinweis](updates.md) einschaltet.
+wenn man den [Update-Hinweis](updates.md) einschaltet. In einer Installation von `arr` macht das
+ein [Knopf auf der Systemseite](updates.md#per-knopf-installieren-mit-arr), mit Sicherung und Rückweg.
 
 ## Was zum Stand gehört
 

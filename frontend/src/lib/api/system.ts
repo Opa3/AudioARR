@@ -176,6 +176,53 @@ export function getUpdate(refresh = false): Promise<UpdateInfo> {
 	return apiRequest<UpdateInfo>(`/system/update${refresh ? '?refresh=true' : ''}`);
 }
 
+export type InstallStep = 'check' | 'pull' | 'backup' | 'start' | 'verify' | 'rollback';
+export type InstallJobState = 'running' | 'done' | 'failed' | 'rolled_back' | 'broken';
+
+/** One update by `arr` on the server (docs/updates.md). */
+export interface InstallJob {
+	/** The `request_id` of the request it belongs to. */
+	id: string;
+	old: string;
+	new: string;
+	state: InstallJobState;
+	step: InstallStep;
+	/** Why it did not go well; empty if it did. */
+	code: string;
+	/** What Docker or the log said. */
+	detail: string;
+	started_at: string | null;
+	finished_at: string | null;
+}
+
+export interface InstallInfo {
+	/** `arr` takes requests on this server. Otherwise there is no button. */
+	available: boolean;
+	/** The request `arr` has not taken yet; after asking, the new one. */
+	request_id: string | null;
+	requested_at: string | null;
+	/** The update under way, else the last one. */
+	job: InstallJob | null;
+}
+
+/**
+ * Whether `arr` can install a newer release, and how far it is. AudioARR is away for a while
+ * then, so a 401 is left to the caller, who loads the page anew.
+ */
+export function getInstall(): Promise<InstallInfo> {
+	return apiRequest<InstallInfo>('/system/update/install', { handleUnauthorized: false });
+}
+
+/** Ask `arr` for this version. */
+export function installUpdate(version: string): Promise<InstallInfo> {
+	return apiRequest<InstallInfo>('/system/update/install', { method: 'POST', json: { version } });
+}
+
+/** Take the request back, as long as `arr` has not started with it. */
+export function withdrawUpdate(): Promise<void> {
+	return apiRequest<void>('/system/update/install', { method: 'DELETE' });
+}
+
 export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 
 export interface Job {

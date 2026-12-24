@@ -633,6 +633,7 @@ export const en: Messages = {
 	'history.event.systemBackupUploaded': 'Backup uploaded',
 	'history.event.systemPackage': 'Move package downloaded',
 	'history.event.systemRestart': 'Restart',
+	'history.event.systemUpdate': 'Update asked for',
 	'history.event.systemRestorePlanned': 'Restore scheduled',
 	'history.event.systemRestored': 'Backup restored',
 	'history.event.systemRestoreFailed': 'Restore failed',

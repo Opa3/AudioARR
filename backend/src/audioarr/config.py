@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     config_dir: Path = Path("/config")
     """Database, backups and logs. The only directory AudioARR needs write access to at start."""
 
+    arr_dir: Path = Path("/arr")
+    """Where ``arr`` mounts its two folders if it may install updates (``docs/updates.md``)."""
+
     static_dir: Path = _PACKAGE_DIR / "static"
     """Built web UI. Missing directory means the API runs without a UI (development)."""
 
