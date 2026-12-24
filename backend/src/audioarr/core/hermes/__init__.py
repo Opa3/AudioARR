@@ -8,17 +8,21 @@ what becomes of them (``reports.py``): available, nothing found yet, a problem, 
 such as "only the English edition exists, take it?".
 
 Switched on in the settings, the agent may also decide what waits for an admin
-(``decisions.py``): imports that stopped, ambiguous hits and folders, approvals.
+(``decisions.py``): imports that stopped, ambiguous hits and folders, approvals, or put one off
+until later. With another
+switch it deletes audiobooks, after a question (``deletion.py``). While e-books are on, it asks for
+those too (``ebooks.py``).
 """
 
 from audioarr.core.hermes.base import ToolError, ToolSpec
-from audioarr.core.hermes.decisions import Connections, decides
+from audioarr.core.hermes.decisions import Connections, decides, remind_put_off
 from audioarr.core.hermes.follow import FOLLOW_EVENT, follow, followed_ids, is_followed, login_of
 from audioarr.core.hermes.reports import (
     AGENT_RECIPIENT,
     NOT_FOUND_EVENT,
     Kind,
     Report,
+    record_ebooks_not_found,
     record_not_found,
     report_for,
     test_payload,
@@ -42,7 +46,9 @@ __all__ = [
     "followed_ids",
     "is_followed",
     "login_of",
+    "record_ebooks_not_found",
     "record_not_found",
+    "remind_put_off",
     "report_for",
     "test_payload",
     "wanted",

@@ -5,7 +5,8 @@
   wünschen").
 - A monitored **author** does the same for books in ``monitor_language`` that name the author.
 - Skipped are books in the library, books that ever had a wish (cancelled and rejected ones
-  too: a person decided about them), omnibus editions ("1-3"), series volumes without a
+  too: a person decided about them), books a person deleted from the library
+  (``core/library/deletion.py``), omnibus editions ("1-3"), series volumes without a
   position, other languages and books without a release date.
 - Announced books (release date in the future) wait and are wished on their release day.
 - A new volume joins the open series wish of its series, if there is one. Otherwise it gets a
@@ -25,6 +26,7 @@ from sqlalchemy.orm import selectinload
 
 from audioarr.core.catalog import is_omnibus_position, text_key
 from audioarr.core.history import record
+from audioarr.core.library.deletion import was_deleted
 from audioarr.core.types import Language
 from audioarr.core.wishes import (
     add_volume_to_series_wish,
@@ -188,7 +190,7 @@ async def _wanted(session: AsyncSession, book: Book) -> bool:
         return False
     if await owned_item(session, book.id) is not None:
         return False
-    if await owned_elsewhere(session, [book]):
+    if await owned_elsewhere(session, [book]) or await was_deleted(session, book.id):
         return False
     return not await _ever_wished(session, book.id)
 

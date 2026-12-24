@@ -8,8 +8,10 @@ export interface HermesTool {
 	/** English, written for the agent. */
 	description: string;
 	read_only: boolean;
-	/** Only there while decisions through the agent are switched on (`admin_tools`). */
-	admin: boolean;
+	/** Takes something away that was there. */
+	destructive: boolean;
+	/** What has to be on for it (decisions, deleting, e-books), `null`: always there. */
+	switch: 'decisions' | 'deletions' | 'ebooks' | null;
 }
 
 export interface HermesStatus {

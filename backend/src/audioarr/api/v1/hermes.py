@@ -12,6 +12,7 @@ from audioarr.api.deps import SettingsStoreDep
 from audioarr.api.mcp import PATH
 from audioarr.core.hermes import TOOLS, login_of
 from audioarr.core.hermes.access import create_token, delete_token, token_set
+from audioarr.core.hermes.base import Switch
 
 router = APIRouter()
 
@@ -21,8 +22,11 @@ class ToolView(BaseModel):
     title: str
     description: str
     read_only: bool
-    admin: bool
-    """Only while decisions through the agent are switched on (``admin_tools``)."""
+    destructive: bool
+    """Takes something away that was there."""
+    switch: Switch | None
+    """What has to be on for it: ``decisions`` (``hermes.admin_tools``), ``deletions``
+    (``hermes.deletions``) or ``ebooks`` (``ebooks.enabled``). ``null``: always there."""
 
 
 class HermesStatus(BaseModel):
@@ -51,7 +55,8 @@ async def hermes_status(store: SettingsStoreDep) -> HermesStatus:
                 title=spec.title,
                 description=spec.description,
                 read_only=spec.read_only,
-                admin=spec.admin,
+                destructive=spec.destructive,
+                switch=spec.switch,
             )
             for spec in TOOLS
         ],

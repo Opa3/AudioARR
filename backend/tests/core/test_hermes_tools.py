@@ -61,9 +61,9 @@ class Tags:
         self.queued: list[int] = []
 
     async def __call__(
-        self, book_ids: Sequence[int], *, session: AsyncSession | None = None
+        self, book_ids: Sequence[int] | None, *, session: AsyncSession | None = None
     ) -> None:
-        self.queued.extend(book_ids)
+        self.queued.extend(book_ids or ())
 
 
 @pytest.fixture
@@ -164,6 +164,8 @@ def test_every_tool_has_a_schema_an_agent_can_read() -> None:
         "answer_language_question",
         "answer_question",
         "cancel_request",
+        "request_ebook",
+        "cancel_ebook",
         "list_decisions",
         "get_decision",
         "find_releases",
@@ -173,10 +175,14 @@ def test_every_tool_has_a_schema_an_agent_can_read() -> None:
         "import_folder",
         "decide_request",
         "search_again",
+        "put_off_decision",
         "pause_downloads",
         "resume_downloads",
+        "delete_audiobook",
     ]
-    assert [spec.name for spec in TOOLS if spec.admin] == [spec.name for spec in TOOLS[12:]]
+    switches = [spec.switch for spec in TOOLS]
+    assert switches == [None] * 12 + ["ebooks"] * 2 + ["decisions"] * 12 + ["deletions"]
+    assert [spec.name for spec in TOOLS if spec.destructive] == ["delete_audiobook"]
     for spec in TOOLS:
         schema = spec.input_schema
         assert schema["type"] == "object"

@@ -1,6 +1,6 @@
 """The tools a chat agent calls: search, request, look, answer, cancel, tell where things stand
-(``status.py``), and, while decisions through the agent are switched on, what an admin decides
-(``decisions.py``).
+(``status.py``), and, each behind a switch, what an admin decides (``decisions.py``), deleting
+an audiobook (``deletion.py``) and e-books (``ebooks.py``).
 
 Plain functions over the same core the web UI uses, so a request made in a chat is a request
 like any other. They return JSON-ready dictionaries with English keys; ``api/mcp.py`` serves
@@ -17,7 +17,7 @@ says which ones its account does not show.
 """
 
 import logging
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, Protocol
@@ -46,6 +46,14 @@ from audioarr.core.hermes.decisions import (
     Connections,
     Decisions,
     decides,
+)
+from audioarr.core.hermes.deletion import DELETE_TOOLS, DeletionTools, deletes
+from audioarr.core.hermes.ebooks import (
+    EBOOK_TOOLS,
+    EbookTools,
+    QueueSearch,
+    QueueTags,
+    ebooks_of_hits,
 )
 from audioarr.core.hermes.follow import follow, followed_ids, login_of, root_id
 from audioarr.core.hermes.reports import (
@@ -77,6 +85,7 @@ from audioarr.core.language_fallback import (
     decline_fallback,
     fallback_obstacle,
 )
+from audioarr.core.library.deletion import Deletions, deleted_books
 from audioarr.core.library.links import book_links
 from audioarr.core.library.unlocks import UnlockReason, locked_books, unlock_for
 from audioarr.core.notifications.messages import wish_title
@@ -225,7 +234,8 @@ _TOOLS: tuple[ToolSpec, ...] = (
             "already in the library (state available; locked: the person's own account in "
             "Audiobookshelf does not show it yet, requesting it unlocks it), already "
             "requested (state requested, with request_id) or can be requested (state "
-            "not_requested). Call this first when someone asks for a book, then request the "
+            "not_requested). ebook, if there: the e-book of that book is there (available) or "
+            "requested. Call this first when someone asks for a book, then request the "
             "fitting hit by its asin."
         ),
         arguments=SearchArgs,
@@ -300,22 +310,14 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ),
 )
 
-TOOLS: tuple[ToolSpec, ...] = (*_TOOLS, *DECISION_TOOLS)
-"""Every tool. Those marked ``admin`` only while ``decides``."""
+TOOLS: tuple[ToolSpec, ...] = (*_TOOLS, *EBOOK_TOOLS, *DECISION_TOOLS, *DELETE_TOOLS)
+"""Every tool. One with a ``switch`` is only served while that is on."""
 _SPECS = {spec.name: spec for spec in TOOLS}
 
 
 class _EnqueueSearch(Protocol):
     def __call__(
         self, wish_ids: Sequence[int], *, session: AsyncSession | None = None
-    ) -> Awaitable[None]: ...
-
-
-class _QueueTags(Protocol):
-    """``jobs.kinds.queue_request_tags`` for these books."""
-
-    def __call__(
-        self, book_ids: Sequence[int], *, session: AsyncSession | None = None
     ) -> Awaitable[None]: ...
 
 
@@ -335,13 +337,16 @@ class HermesTools:
         settings_store: SettingsStore,
         metadata: Callable[[], MetadataProvider],
         enqueue_search: _EnqueueSearch,
-        queue_tags: _QueueTags | None = None,
+        queue_tags: QueueTags | None = None,
+        queue_ebooks: QueueSearch | None = None,
         connections: Connections | None = None,
         health: Health | None = None,
+        deletions: Callable[[], Deletions] | None = None,
         clock: Callable[[], datetime] = utcnow,
     ) -> None:
         """``connections``: what the decisions reach beyond the database (``decisions.py``).
-        ``health``: the health checks of the system page, for ``service_status``."""
+        ``health``: the health checks of the system page, for ``service_status``.
+        ``deletions``: what puts books into the trash of the library."""
         self._sessions = session_factory
         self._store = settings_store
         self._metadata = metadata
@@ -364,6 +369,17 @@ class HermesTools:
             health=health,
             clock=clock,
         )
+        ebooks = EbookTools(
+            session_factory=session_factory,
+            settings_store=settings_store,
+            metadata=metadata,
+            rules=lambda session: self._rules(session, series=False),
+            promised=self._promised,
+            queue_search=queue_ebooks,
+            queue_tags=queue_tags,
+            clock=clock,
+        )
+        deleting = DeletionTools(settings_store=settings_store, deletions=deletions)
         self._handlers: dict[
             str, tuple[type[BaseModel], Callable[[Any], Awaitable[dict[str, Any]]]]
         ] = {
@@ -379,12 +395,25 @@ class HermesTools:
             ANSWER_TOOL: (AnswerArgs, self.answer),
             ANSWER_QUESTION_TOOL: (AnswerQuestionArgs, self.answer_question),
             CANCEL_TOOL: (RequestIdArgs, self.cancel),
+            **ebooks.handlers(),
             **decisions.handlers(),
+            **deleting.handlers(),
         }
 
     def available(self) -> list[ToolSpec]:
-        """The tools the agent gets now: those for decisions only while ``decides``."""
-        return [spec for spec in TOOLS if not spec.admin or self._decides]
+        """The tools the agent gets now: one behind a switch only while that is on."""
+        return [spec for spec in TOOLS if self._on(spec)]
+
+    def _on(self, spec: ToolSpec) -> bool:
+        match spec.switch:
+            case "decisions":
+                return self._decides
+            case "deletions":
+                return deletes(self._hermes)
+            case "ebooks":
+                return self._settings.ebooks.enabled
+            case None:
+                return True
 
     def input_schema(self, spec: ToolSpec) -> dict[str, Any]:
         """The arguments of ``spec`` as the agent sees them now: with ``person`` while the
@@ -403,11 +432,8 @@ class HermesTools:
         entry = self._handlers.get(name)
         if entry is None:
             raise ToolError(f"Unknown tool: {name}")
-        if _SPECS[name].admin and not self._decides:
-            raise ToolError(
-                f"The tool {name} is switched off: AudioARR does not let the agent decide what "
-                "waits for an admin (settings, chat agent)."
-            )
+        if not self._on(_SPECS[name]):
+            raise ToolError(self._say(f"error.{_SPECS[name].switch}_off"))
         model, handler = entry
         values = dict(arguments or {})
         # Taken out always: an agent that names the sender while AudioARR does not tell people
@@ -512,8 +538,13 @@ class HermesTools:
         # Not shown by the person's account in Audiobookshelf yet: requesting unlocks it.
         locked = await locked_books(session, self._login, owned, lock=can_request(self._settings))
         caller = current_caller()
+        ebooks = (
+            await ebooks_of_hits(session, self._settings, editions)
+            if self._settings.ebooks.enabled
+            else [None] * len(editions)
+        )
         hits = []
-        for edition, asin in zip(editions, asins, strict=True):
+        for edition, asin, ebook in zip(editions, asins, ebooks, strict=True):
             book_id = known.get(asin)
             requested = open_wishes.get(book_id) if book_id is not None else None
             hit: dict[str, Any] = {
@@ -532,6 +563,7 @@ class HermesTools:
                 "runtime_minutes": edition.runtime_minutes,
                 "release_date": iso(known_day(edition.release_date)),
                 "state": "not_requested",
+                "ebook": ebook,
             }
             if book_id is not None and book_id in owned:
                 hit["state"] = "available"
@@ -749,10 +781,19 @@ class HermesTools:
             child for wish in wishes if wish.series_id is not None for child in wish.children
         ]
         logins = current_caller().logins(self._hermes)
+        # Fulfilled once, deleted from the library since.
+        gone = await deleted_books(
+            session,
+            [
+                wish.book_id
+                for wish in [*wishes, *volumes_of]
+                if wish.book_id is not None and wish.status is WishStatus.FULFILLED
+            ],
+        )
         takes = {wish.id for wish in [*wishes, *volumes_of] if await self._takes(session, wish)}
         summaries = []
         for wish in wishes:
-            summary = self._summary(wish, progress, ask=wish.id in takes)
+            summary = self._summary(wish, progress, ask=wish.id in takes, gone=gone)
             summary["followed_by_agent"] = root_id(wish) in followed
             question = asked.get(wish.id)
             if "question" not in summary and question is not None:
@@ -763,7 +804,7 @@ class HermesTools:
             if wish.series_id is not None:
                 children = sorted(wish.children, key=_reading_order(wish.series_id))
                 questions = [
-                    self._summary(child, progress, ask=True)
+                    self._summary(child, progress, ask=True, gone=gone)
                     for child in children
                     if child.id in takes
                 ]
@@ -771,7 +812,8 @@ class HermesTools:
                     summary["volumes_with_question"] = questions
                 if volumes:
                     summary["volumes"] = [
-                        self._summary(child, progress, ask=child.id in takes) for child in children
+                        self._summary(child, progress, ask=child.id in takes, gone=gone)
+                        for child in children
                     ]
             summaries.append(summary)
         return summaries
@@ -788,9 +830,15 @@ class HermesTools:
         )
 
     def _summary(
-        self, wish: Wish, progress: Mapping[int, RequestProgress], *, ask: bool
+        self,
+        wish: Wish,
+        progress: Mapping[int, RequestProgress],
+        *,
+        ask: bool,
+        gone: Collection[int],
     ) -> dict[str, Any]:
-        """``ask``: the language suggestion of ``wish`` waits (``_takes``)."""
+        """``ask``: the language suggestion of ``wish`` waits (``_takes``). ``gone``: books a
+        person deleted from the library after their request was fulfilled."""
         state = progress.get(wish.id)
         # Its words can name releases: a person who may only request sees them as in the app.
         detail = (
@@ -798,7 +846,16 @@ class HermesTools:
             if not current_caller().only_own or wish.status in _OWN_MESSAGES
             else None
         )
-        text = self._sentence(wish, state)
+        deleted = wish.status is WishStatus.FULFILLED and wish.book_id in gone
+        text = (
+            self._say(
+                "state",
+                title=wish_label(self._hermes.language, wish),
+                state=self._say("stage.deleted"),
+            )
+            if deleted
+            else self._sentence(wish, state)
+        )
         if detail and wish.status in PROBLEMS:
             text = f"{text} {sentence(self._say('detail', detail=cut(detail)))}"
         summary: dict[str, Any] = {
@@ -806,7 +863,13 @@ class HermesTools:
             "type": "series" if wish.series_id is not None else "book",
             "title": wish_title(wish),
             "language": wish.language.value,
-            "status": state.stage.value if state is not None else wish.status.value,
+            "status": (
+                "deleted"
+                if deleted
+                else state.stage.value
+                if state is not None
+                else wish.status.value
+            ),
             "problem": wish.status in PROBLEMS or None,
             "detail": detail,
             "requested_by": wish.requested_by,

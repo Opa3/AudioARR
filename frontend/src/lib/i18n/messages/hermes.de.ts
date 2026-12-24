@@ -6,13 +6,18 @@ export const hermesDe = {
 		'Ein Chat-Agent wie Hermes Agent sucht und wünscht Hörbücher für dich, etwa aus Matrix heraus: „Hol mir Buch X“. AudioARR meldet ihm zurück, was aus der Anfrage wird.',
 	'settings.hermes.enabled': 'Werkzeuge für den Agenten bereitstellen',
 	'settings.hermes.enabledHelp':
-		'Der Agent darf suchen, Hörbücher anfragen, sagen, was neu ist, was lädt, was bald erscheint und ob alles läuft, und eigene Anfragen abbrechen. Ausgeschaltet gibt es die Adresse nicht.',
+		'Der Agent darf suchen, Hörbücher anfragen, sagen, was neu ist, was lädt, was bald erscheint und ob alles läuft, und eigene Anfragen abbrechen. Sind E-Books an, fragt er auch die an. Ausgeschaltet gibt es die Adresse nicht.',
 	'settings.hermes.user': 'Anfragen laufen unter',
 	'settings.hermes.userHelp':
 		'Login, unter dem Anfragen des Agenten in AudioARR stehen, etwa dein eigener. Leer: hermes. Sie brauchen keine Freigabe.',
+	'settings.hermes.interventions': 'Eingriffe und Löschen',
+	'settings.hermes.persons': 'Personen',
 	'settings.hermes.adminTools': 'Eingriffe über den Agenten erlauben',
 	'settings.hermes.adminToolsHelp':
-		'Der Agent darf beantworten, was auf einen Admin wartet: angehaltene Importe und Importkonflikte, mehrdeutige Treffer und Ordner, Freigaben. Dafür darf er Releases suchen und laden, die Downloads durchsehen, anhalten und fortsetzen, Ordner importieren und jede Anfrage abbrechen. Er handelt nur auf deine ausdrückliche Antwort im Chat. Nur einschalten, wenn allein Admins mit dem Agenten sprechen oder „Personen unterscheiden“ an ist.',
+		'Der Agent darf beantworten, was auf einen Admin wartet: angehaltene Importe und Importkonflikte, mehrdeutige Treffer und Ordner, Freigaben. Dafür darf er Releases suchen und laden, die Downloads durchsehen, anhalten und fortsetzen, Ordner importieren, jede Anfrage abbrechen und einen Eingriff zurückstellen. Er handelt nur auf deine ausdrückliche Antwort im Chat. Nur einschalten, wenn allein Admins mit dem Agenten sprechen oder „Personen unterscheiden“ an ist.',
+	'settings.hermes.deletions': 'Löschen erlauben',
+	'settings.hermes.deletionsHelp':
+		'Der Agent darf ein Hörbuch aus der Bibliothek nehmen. Er fragt vorher nach, und der Ordner kommt in den Papierkorb, aus dem du ihn zurückholen kannst. Höchstens fünf Bücher in der Stunde.',
 	'settings.hermes.people': 'Personen unterscheiden',
 	'settings.hermes.peopleHelp':
 		'Aus: jede Nachricht an den Agenten zählt als deine, Anfragen laufen unter dem Login oben. An: der Agent sagt bei jedem Aufruf, wer geschrieben hat, und AudioARR fragt unter dem Login dieser Person an, mit ihren Rechten und Grenzen. Wer was darf, steht unter Nutzer. Trag dich dort vorher selbst mit deinem Namen im Chat und „Alles“ ein.',
@@ -36,7 +41,7 @@ export const hermesDe = {
 		'Drei Einträge in Hermes, dann reicht eine Nachricht an den Agenten. Die Anleitung mit allen Einzelheiten steht in docs/hermes.md.',
 	'hermes.token.title': '1. Token für den Agenten',
 	'hermes.token.text':
-		'Mit diesem Token meldet sich der Agent an. Er kann damit nur, was die Werkzeuge unten erlauben, nicht die ganze API.',
+		'Mit diesem Token meldet sich der Agent an. Er kann damit nur, was die Werkzeuge erlauben, nicht die ganze API.',
 	'hermes.token.none': 'Es ist kein Token angelegt.',
 	'hermes.token.set': 'Ein Token ist angelegt.',
 	'hermes.token.create': 'Token erzeugen',
@@ -56,10 +61,14 @@ export const hermesDe = {
 	'hermes.snippet.label': 'Ausschnitt der Konfiguration',
 	'hermes.copy': 'Kopieren',
 	'hermes.copied': 'Kopiert',
-	'hermes.tools.title': 'Was der Agent kann',
-	'hermes.tools.readOnly': 'liest nur',
-	'hermes.tools.writes': 'ändert etwas',
-	'hermes.tools.admin': 'nur mit Eingriffen über den Agenten',
+	'hermes.tools.title': 'Werkzeuge',
+	'hermes.tools.text': 'Was Hermes über AudioARR tun kann.',
+	'hermes.tools.readOnly': 'nur lesen',
+	'hermes.tools.changes': 'ändert etwas',
+	'hermes.tools.destructive': 'entfernt etwas',
+	'hermes.tools.switch.decisions': 'nur mit „Eingriffe über den Agenten erlauben“',
+	'hermes.tools.switch.deletions': 'nur mit „Löschen erlauben“',
+	'hermes.tools.switch.ebooks': 'nur mit eingeschalteten E-Books',
 	'hermes.tool.search_audiobooks': 'Hörbücher im Audible-Katalog suchen',
 	'hermes.tool.request_audiobook': 'Ein Hörbuch oder eine ganze Serie anfragen',
 	'hermes.tool.list_requests': 'Anfragen mit ihrem Stand auflisten',
@@ -75,6 +84,10 @@ export const hermesDe = {
 		'Andere Rückfragen zu Anfragen des Agenten beantworten, wenn du geantwortet hast',
 	'hermes.tool.cancel_request':
 		'Eine Anfrage abbrechen, die über den Agenten kam (mit Eingriffen über den Agenten jede)',
+	'hermes.tool.request_ebook': 'Ein E-Book anfragen',
+	'hermes.tool.cancel_ebook': 'Eine E-Book-Anfrage zurückziehen',
+	'hermes.tool.delete_audiobook': 'Ein Hörbuch nach Rückfrage in den Papierkorb legen',
+	'hermes.tool.put_off_decision': 'Einen Eingriff für später zurückstellen',
 	'hermes.tool.list_decisions': 'Auflisten, was auf eine Entscheidung wartet',
 	'hermes.tool.get_decision': 'Eine Entscheidung mit ihren Möglichkeiten ansehen',
 	'hermes.tool.find_releases': 'Die gefundenen Releases einer Anfrage ansehen oder neu suchen',
@@ -106,6 +119,10 @@ export const hermesDe = {
 	'notifications.toAgent': 'Agent',
 	'history.event.wishNotFound': 'Noch nichts gefunden',
 	'history.event.hermesFollow': 'Chat-Agent meldet den Stand',
+	'history.event.libraryDeleted': 'Gelöscht, im Papierkorb',
+	'history.event.ebookNotFound': 'Noch kein E-Book gefunden',
+	'history.event.decisionPutOff': 'Eingriff zurückgestellt',
+	'history.event.decisionReminder': 'An Eingriff erinnert',
 	'history.event.downloadsPaused': 'Downloads angehalten',
 	'history.event.downloadsResumed': 'Downloads fortgesetzt'
 } as const;

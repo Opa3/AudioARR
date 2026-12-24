@@ -34,13 +34,21 @@ _DE: dict[str, str] = {
     "error.not_allowed": "{name} darf über den Agenten nichts tun (Nutzer).",
     "error.admins_only": "Das geht über den Agenten nur für Admins.",
     "error.no_request": "{name} hat keine Anfrage {request_id}.",
-    "error.may_not_request": "{name} darf keine Hörbücher anfragen.",
+    "error.may_not_request": "{name} darf nichts anfragen.",
     "error.may_not_request_series": "{name} darf keine ganzen Serien anfragen.",
     "error.limit": "Das geht gerade nicht: {error}",
     "error.not_withdrawable": (
         "Die Anfrage {request_id} lässt sich nicht mehr zurückziehen, sie ist schon in Arbeit "
         "oder abgeschlossen."
     ),
+    # what is switched off (tools.py)
+    "error.decisions_off": (
+        "Eingriffe über den Agenten sind in AudioARR ausgeschaltet (Einstellungen → Hermes)."
+    ),
+    "error.deletions_off": (
+        "Löschen über den Agenten ist in AudioARR ausgeschaltet (Einstellungen → Hermes)."
+    ),
+    "error.ebooks_off": "E-Books sind in AudioARR ausgeschaltet (Einstellungen → Wunsch-Portal).",
     # request_audiobook, cancel_request
     "request.requested": "{title} ist angefragt, AudioARR sucht jetzt danach.",
     "request.waiting": "{title} ist angefragt und wartet auf die Freigabe.",
@@ -49,6 +57,65 @@ _DE: dict[str, str] = {
     "request.already_available": "{title} ist schon in Audiobookshelf.",
     "request.nothing_to_request": "Von {title} ist schon alles da oder angefragt.",
     "cancel.done": "Die Anfrage für {title} ist abgebrochen.",
+    # request_ebook, cancel_ebook
+    "ebook.joined": "{title} ist schon angefragt, {name} bekommt es auch.",
+    "ebook.already_there": "{title} ist schon da.",
+    "ebook.left": "Für andere läuft die Anfrage für {title} weiter, die eigene ist zurückgezogen.",
+    "error.no_ebook": "Eine E-Book-Anfrage {request_id} gibt es hier nicht.",
+    "error.ebook_closed": "Die E-Book-Anfrage {request_id} ist schon abgeschlossen.",
+    "error.ebook_not_agents": (
+        "Diese E-Book-Anfrage kam nicht über den Agenten. Sie lässt sich nur in AudioARR selbst "
+        "abbrechen."
+    ),
+    # delete_audiobook
+    "delete.plan": (
+        "Löschen würde {title} aus der Bibliothek nehmen: Der Ordner „{path}“ mit {files} "
+        "({size}) kommt in den Papierkorb von AudioARR."
+    ),
+    "delete.plan_several": (
+        "Löschen würde {title} aus der Bibliothek nehmen: Alle {count} Ordner ({paths}) mit "
+        "{files} ({size}) kommen in den Papierkorb von AudioARR."
+    ),
+    "delete.trash": (
+        "Von dort lässt es sich in AudioARR unter „Ordner ohne Buch“ zurückholen. Der Platz auf "
+        "der Platte wird erst frei, wenn jemand den Papierkorb leert."
+    ),
+    "delete.ask": (
+        "Nur wenn die Person ausdrücklich ja sagt: delete_audiobook noch einmal mit confirm "
+        "„{confirm}“ (gilt 10 Minuten)."
+    ),
+    "delete.done": (
+        "{title} ist gelöscht und liegt mit {files} ({size}) im Papierkorb von AudioARR."
+    ),
+    "delete.stayed": "Geblieben ist der Ordner „{path}“: {error}.",
+    "error.delete_unknown_book": "Ein Buch {book_id} gibt es in AudioARR nicht.",
+    "error.delete_not_there": "Da gibt es nichts zu löschen: {error}.",
+    "error.delete_confirm": (
+        "Diese Bestätigung gilt nicht (mehr). Erst delete_audiobook ohne confirm aufrufen und "
+        "die Person fragen."
+    ),
+    "error.delete_changed": (
+        "Das Buch hat sich seit der Nachfrage geändert. Bitte noch einmal nachfragen."
+    ),
+    "error.delete_busy": (
+        "Das Buch lässt sich gerade nicht löschen: {error}. Bitte später noch einmal."
+    ),
+    "error.delete_failed": "Das Buch ließ sich nicht in den Papierkorb legen: {error}.",
+    "error.delete_limit": (
+        "Über den Agenten sind in der letzten Stunde schon {limit} Hörbücher gelöscht worden. "
+        "Mehr geht erst später."
+    ),
+    "files.one": "einer Datei",
+    # put_off_decision
+    "done.put_off": (
+        "Der Eingriff zu „{title}“ ist für {span} zurückgestellt. Ist er dann noch nötig, melde "
+        "ich mich wieder."
+    ),
+    "done.put_off.quiet": (
+        "Der Eingriff zu „{title}“ ist für {span} zurückgestellt. Ist er dann noch nötig, steht "
+        "er wieder in der Liste."
+    ),
+    "files": "{count} Dateien",
     # where a request stands (core/progress.py)
     "stage.awaiting_approval": "wartet auf die Freigabe",
     "stage.searching": "wird gesucht",
@@ -63,6 +130,7 @@ _DE: dict[str, str] = {
     "stage.available": "ist in Audiobookshelf",
     "stage.rejected": "wurde abgelehnt",
     "stage.cancelled": "wurde abgebrochen",
+    "stage.deleted": "ist aus der Bibliothek gelöscht",
     "ebook.done": "liegt im E-Book-Ordner",
     "hint.queued": "wartet im Download-Client",
     "hint.paused": "ist angehalten ({percent} %)",
@@ -85,6 +153,9 @@ _DE: dict[str, str] = {
     "requests.none.all": "Es gibt keine Anfragen.",
     "requests.none.query": "Zu „{query}“ gibt es keine solche Anfrage.",
     "requests.newest": "Die neuesten {shown}:",
+    "requests.ebooks.open": "Offene E-Book-Anfragen: {total}.",
+    "requests.ebooks.problems": "E-Book-Anfragen mit Problem: {total}.",
+    "requests.ebooks.all": "E-Book-Anfragen: {total}.",
     # get_status
     "title.unknown": (
         "„{query}“ ist weder in der Bibliothek noch angefragt. Ob es sich anfragen lässt, zeigt "
@@ -164,12 +235,19 @@ _EN: dict[str, str] = {
     "error.not_allowed": "{name} may not do anything through the agent (Users).",
     "error.admins_only": "Only admins can do that through the agent.",
     "error.no_request": "{name} has no request {request_id}.",
-    "error.may_not_request": "{name} may not request audiobooks.",
+    "error.may_not_request": "{name} may not request anything.",
     "error.may_not_request_series": "{name} may not request whole series.",
     "error.limit": "That is not possible right now: {error}",
     "error.not_withdrawable": (
         "Request {request_id} can no longer be taken back, it is being worked on or closed already."
     ),
+    "error.decisions_off": (
+        "Decisions through the agent are switched off in AudioARR (Settings → Hermes)."
+    ),
+    "error.deletions_off": (
+        "Deleting through the agent is switched off in AudioARR (Settings → Hermes)."
+    ),
+    "error.ebooks_off": "E-books are switched off in AudioARR (Settings → Request portal).",
     "request.requested": "{title} is requested, AudioARR searches for it now.",
     "request.waiting": "{title} is requested and waits for approval.",
     "request.already_requested": "{title} is requested already.",
@@ -177,6 +255,55 @@ _EN: dict[str, str] = {
     "request.already_available": "{title} is in Audiobookshelf already.",
     "request.nothing_to_request": "Everything of {title} is there or requested already.",
     "cancel.done": "The request for {title} is cancelled.",
+    "ebook.joined": "{title} is requested already, {name} gets it too.",
+    "ebook.already_there": "{title} is there already.",
+    "ebook.left": "The request for {title} goes on for others, the own one is taken back.",
+    "error.no_ebook": "There is no e-book request {request_id} here.",
+    "error.ebook_closed": "The e-book request {request_id} is closed already.",
+    "error.ebook_not_agents": (
+        "This e-book request was not made through the agent. It can only be cancelled in "
+        "AudioARR itself."
+    ),
+    "delete.plan": (
+        "Deleting would take {title} out of the library: the folder “{path}” with {files} "
+        "({size}) goes into AudioARR's trash."
+    ),
+    "delete.plan_several": (
+        "Deleting would take {title} out of the library: all {count} folders ({paths}) with "
+        "{files} ({size}) go into AudioARR's trash."
+    ),
+    "delete.trash": (
+        "It can be brought back from there in AudioARR under “Folders without a book”. The disk "
+        "gets its space back only once someone empties the trash."
+    ),
+    "delete.ask": (
+        "Only if the person explicitly says yes: call delete_audiobook again with confirm "
+        "“{confirm}” (valid for 10 minutes)."
+    ),
+    "delete.done": "{title} is deleted and lies with {files} ({size}) in AudioARR's trash.",
+    "delete.stayed": "The folder “{path}” stayed: {error}.",
+    "error.delete_unknown_book": "There is no book {book_id} in AudioARR.",
+    "error.delete_not_there": "There is nothing to delete: {error}.",
+    "error.delete_confirm": (
+        "This confirmation is not valid (any more). Call delete_audiobook without confirm first "
+        "and ask the person."
+    ),
+    "error.delete_changed": "The book changed since the person was asked. Please ask again.",
+    "error.delete_busy": "The book cannot be deleted right now: {error}. Please try again later.",
+    "error.delete_failed": "The book could not be put into the trash: {error}.",
+    "error.delete_limit": (
+        "The agent already deleted {limit} audiobooks in the last hour. More only later."
+    ),
+    "files.one": "one file",
+    "done.put_off": (
+        "The intervention about “{title}” is put off for {span}. If it is still needed then, I "
+        "will tell you again."
+    ),
+    "done.put_off.quiet": (
+        "The intervention about “{title}” is put off for {span}. If it is still needed then, it "
+        "is back in the list."
+    ),
+    "files": "{count} files",
     "stage.awaiting_approval": "waits for approval",
     "stage.searching": "is being searched",
     "stage.searching.waiting_for_release": (
@@ -192,6 +319,7 @@ _EN: dict[str, str] = {
     "stage.available": "is in Audiobookshelf",
     "stage.rejected": "was rejected",
     "stage.cancelled": "was cancelled",
+    "stage.deleted": "is deleted from the library",
     "ebook.done": "is in the e-book folder",
     "hint.queued": "waits in the download client",
     "hint.paused": "is paused ({percent} %)",
@@ -213,6 +341,9 @@ _EN: dict[str, str] = {
     "requests.none.all": "There are no requests.",
     "requests.none.query": "There is no such request for “{query}”.",
     "requests.newest": "The newest {shown}:",
+    "requests.ebooks.open": "Open e-book requests: {total}.",
+    "requests.ebooks.problems": "E-book requests with a problem: {total}.",
+    "requests.ebooks.all": "E-book requests: {total}.",
     "title.unknown": (
         "“{query}” is neither in the library nor requested. search_audiobooks shows whether it "
         "can be requested."
@@ -310,6 +441,20 @@ def day(language: HermesLanguage, when: date) -> str:
     if language is HermesLanguage.DE:
         return f"{when.day}.{when.month}."
     return f"{_MONTHS[when.month - 1]} {when.day}"
+
+
+def files(language: HermesLanguage, count: int) -> str:
+    """``einer Datei``, ``12 Dateien``: after "mit"."""
+    return say(language, "files.one") if count == 1 else say(language, "files", count=count)
+
+
+def size(language: HermesLanguage, size_bytes: int) -> str:
+    """``840 MB``, ``1,2 GB``."""
+    megabytes = size_bytes / 1_000_000
+    if megabytes < 1000:
+        return f"{max(1, round(megabytes))} MB"
+    gigabytes = f"{megabytes / 1000:.1f} GB"
+    return gigabytes.replace(".", ",") if language is HermesLanguage.DE else gigabytes
 
 
 def percent(progress: float | None) -> int:

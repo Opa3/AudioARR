@@ -49,6 +49,7 @@ async def test_the_section_starts_switched_off(client: httpx.AsyncClient) -> Non
         "webhook_url": "",
         "webhook_secret_set": False,
         "admin_tools": False,
+        "deletions": False,
         "people": False,
         "all_requests": False,
     }
@@ -109,6 +110,8 @@ async def test_status_lists_the_tools_and_whether_a_token_exists(
         "answer_language_question",
         "answer_question",
         "cancel_request",
+        "request_ebook",
+        "cancel_ebook",
         "list_decisions",
         "get_decision",
         "find_releases",
@@ -118,13 +121,17 @@ async def test_status_lists_the_tools_and_whether_a_token_exists(
         "import_folder",
         "decide_request",
         "search_again",
+        "put_off_decision",
         "pause_downloads",
         "resume_downloads",
+        "delete_audiobook",
     ]
     assert status["tools"][0]["read_only"] is True
     assert status["tools"][1]["read_only"] is False
     # Listed on the settings page all the same, marked: the agent gets them only when switched on.
-    assert [tool["admin"] for tool in status["tools"]] == [False] * 12 + [True] * 11
+    switches = [tool["switch"] for tool in status["tools"]]
+    assert switches == [None] * 12 + ["ebooks"] * 2 + ["decisions"] * 12 + ["deletions"]
+    assert [tool["name"] for tool in status["tools"] if tool["destructive"]] == ["delete_audiobook"]
 
 
 async def test_a_token_is_shown_once_and_can_be_deleted(

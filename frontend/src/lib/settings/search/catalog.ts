@@ -195,6 +195,7 @@ export const catalog: Record<SettingsTabRoute, readonly CatalogPart[]> = {
 	],
 	'/settings/hermes': [
 		form(hermes),
+		card({ anchor: 'hermes-tools', title: 'hermes.tools.title', text: 'hermes.tools.text' }),
 		card({
 			anchor: 'hermes-setup-title',
 			title: 'hermes.setup.title',

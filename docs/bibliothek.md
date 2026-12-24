@@ -376,6 +376,12 @@ Auch ein zugeordneter Ordner kann in den Papierkorb kommen: als doppelter Ordner
 [Doppelte Hörbücher](#doppelte-hörbücher). Nach dem Zurückholen wird die Bibliothek neu geprüft,
 damit der Ordner wieder mit seinem Zustand auf „Bibliothek prüfen“ steht.
 
+Und ein Ordner kann über den Chat-Agenten gelöscht werden, nach Rückfrage und nur mit „Löschen
+erlauben“ ([hermes.md](hermes.md#löschen)): Dann kommen alle Ordner des Buches in den Papierkorb,
+der Eintrag bekommt `is_missing` und `detected["trashed"]` mit `reason: "deleted"`, das Protokoll
+das Ereignis `library.deleted`. Die Überwachung von Serien und Autoren fragt ein so gelöschtes
+Buch nicht von selbst neu an. Code: `core/library/deletion.py`.
+
 ## Doppelte Hörbücher
 
 Die Seite „Doppelte Hörbücher“ (`/library/duplicates`) zeigt Bücher, die mehrfach in der
@@ -869,7 +875,7 @@ etwas; danach kann der Ordner wie jeder andere umsortiert werden.
 | `GET /api/v1/inventory/unmatched/lookup` | Wie viele ASINs noch nicht nachgeschlagen sind (`pending`), wie viele scheiterten (`failed`), ob ein Lauf ansteht (`running`) und was der letzte tat (`last`: nachgeschlagen, zugeordnet, übrig, Abbruchgrund) |
 | `GET /api/v1/inventory/unmatched?other_language=true` | Nur Ordner, deren Buch Audible nur in einer anderen Sprache kennt |
 | `POST /api/v1/inventory/items/{id}/trash` | Ordner ohne Buch in den Papierkorb legen (409, wenn er ein Buch hat oder nicht verschoben werden kann) |
-| `GET /api/v1/inventory/trash` | Ordner im Papierkorb, neueste zuerst, mit altem Pfad, wann und von wem; bei doppelten Ordnern `reason: "duplicate"` und der Ordner, der blieb (`kept_path`) |
+| `GET /api/v1/inventory/trash` | Ordner im Papierkorb, neueste zuerst, mit altem Pfad, wann und von wem; bei doppelten Ordnern `reason: "duplicate"` und der Ordner, der blieb (`kept_path`), bei einem über den Chat-Agenten gelöschten `reason: "deleted"` |
 | `POST /api/v1/inventory/trash/{id}/restore` | Ordner an den alten Platz zurück (409, wenn dort schon etwas liegt); danach wird die Bibliothek neu geprüft |
 | `POST /api/v1/inventory/unmatched/lookup` | Alle ASINs jetzt nachschlagen und zuordnen (202). `{"retry_failed": false}` lässt gescheiterte ASINs aus (Standard: noch einmal versuchen). Steht schon ein Lauf an, kommt dieser zurück |
 | `POST /api/v1/series/{id}/hardcover` | Serie mit Hardcover vergleichen: fehlende Nummern ergänzen, Abweichungen und fehlende Werke zeigen. 409, wenn Hardcover aus ist oder das Token fehlt; 502, wenn Hardcover nicht antwortet oder das Token ablehnt |

@@ -100,6 +100,12 @@ vom Gerät der Person. Das Bild selbst lädt der Browser von Apples Bildserver, 
 - Wird eine Anfrage zurückgezogen, entfernt AudioARR einen noch unvollständigen Download. Ein
   fertiger Download seedet weiter.
 
+## Über den Chat-Agenten
+
+Ist Hermes angeschlossen, lassen sich E-Books auch im Chat anfragen und zurückziehen, mit
+denselben Grenzen und derselben Freigabe, und der Agent hört, was daraus wird
+([hermes.md](hermes.md#e-books)).
+
 ## Admin-Seite
 
 Ist das eingeschaltet, hat der Admin-Bereich die Seite **E-Books**: alle Anfragen, freigeben,

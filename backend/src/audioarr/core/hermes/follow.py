@@ -2,7 +2,8 @@
 
 A request made through the agent, or one it was asked about again, gets the history event
 ``hermes.follow``. That event is the whole memory: no column, no table. Reports go out for a
-followed request and for the volumes of a followed series request.
+followed request and for the volumes of a followed series request. E-book requests are followed
+the same way (``follow_ebook``).
 """
 
 from collections.abc import Iterable
@@ -12,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from audioarr.core.history import record
 from audioarr.core.settings import HermesSettings
-from audioarr.db.models import HistoryEvent, Wish
+from audioarr.db.models import EbookRequest, HistoryEvent, Wish
 
 FOLLOW_EVENT = "hermes.follow"
 DEFAULT_LOGIN = "hermes"
@@ -73,5 +74,36 @@ async def follow(session: AsyncSession, wish: Wish, *, by: str, created: bool) -
         book_id=wish.book_id if wish.parent_id is None else None,
         series_id=wish.series_id if wish.parent_id is None else None,
         data={"created": created},
+    )
+    return True
+
+
+async def followed_ebooks(session: AsyncSession, request_ids: Iterable[int]) -> set[int]:
+    """Those e-book requests the agent follows. They are no wishes: the event names them in
+    ``data.ebook_request_id``, like every event about an e-book (``core/ebooks/people.py``)."""
+    ids = list(set(request_ids))
+    if not ids:
+        return set()
+    number = HistoryEvent.data["ebook_request_id"].as_integer()
+    found = await session.scalars(
+        select(number).where(HistoryEvent.event_type == FOLLOW_EVENT, number.in_(ids)).distinct()
+    )
+    return {request_id for request_id in found if request_id is not None}
+
+
+async def follow_ebook(
+    session: AsyncSession, request: EbookRequest, *, by: str, created: bool
+) -> bool:
+    """``follow`` for an e-book request."""
+    if await followed_ebooks(session, [request.id]):
+        return False
+    record(
+        session,
+        FOLLOW_EVENT,
+        "E-Book über den Chat-Agenten angefragt"
+        if created
+        else "Der Chat-Agent meldet, was aus der E-Book-Anfrage wird",
+        actor=f"user:{by}",
+        data={"created": created, "ebook_request_id": request.id, "title": request.title},
     )
     return True

@@ -11,6 +11,7 @@ from sqlalchemy import select
 from audioarr.core.hermes import HermesTools, ToolError
 from audioarr.db.models import (
     Author,
+    DecisionSnooze,
     Download,
     DownloadStage,
     HistoryEvent,
@@ -138,6 +139,7 @@ async def test_the_tools_for_decisions_come_only_when_switched_on(
         "import_folder",
         "decide_request",
         "search_again",
+        "put_off_decision",
         "pause_downloads",
         "resume_downloads",
     ]
@@ -145,7 +147,7 @@ async def test_the_tools_for_decisions_come_only_when_switched_on(
     await app.state.settings_store.update("hermes", {"admin_tools": False})
 
     assert [spec.name for spec in tools.available()] == names[:12]
-    with pytest.raises(ToolError, match="switched off"):
+    with pytest.raises(ToolError, match="ausgeschaltet"):
         await tools.call("list_decisions", {})
 
 
@@ -609,3 +611,48 @@ async def test_a_client_that_does_not_answer_is_named(
     assert (answer["result"], answer["count"]) == ("nothing_changed", 0)
     assert answer["text"] == ("qBittorrent hat nicht geantwortet: qBittorrent: connection refused")
     assert await _stages(app) == [DownloadStage.DOWNLOADING]
+
+
+async def test_what_is_put_off_leaves_the_list_until_something_new_happens(
+    app: FastAPI, client: httpx.AsyncClient, tools: HermesTools
+) -> None:
+    stuck = await _wish(client, "B0RAD00002")
+    await _stuck_import(app, stuck, RUNTIME)
+    waiting = await _wish(client, "B0RAD00001")
+    await _set(app, waiting, status=WishStatus.AWAITING_APPROVAL, requested_by="anna")
+
+    done = await tools.call("put_off_decision", {"request_id": stuck, "hours": 48})
+
+    assert done["result"] == "put_off"
+    assert "2 Tage" in done["text"]
+    listed = await tools.call("list_decisions", {})
+    assert [entry["request_id"] for entry in listed["decisions"]] == [waiting]
+    [later] = listed["put_off"]
+    assert (later["request_id"], later["title"]) == (stuck, "Die Jagd beginnt")
+    assert later["until"] == done["until"]
+    detail = await tools.call("get_decision", {"request_id": stuck})
+    assert detail["put_off_until"] == done["until"]
+
+    # Put off again: one row, with the new time.
+    again = await tools.call("put_off_decision", {"request_id": stuck, "hours": 1})
+    async with app.state.session_factory() as session:
+        [row] = await session.scalars(select(DecisionSnooze))
+        assert row.wish_id == stuck
+
+    # A newer import stops: that is a new intervention.
+    await _stuck_import(app, stuck, ARCHIVE)
+    listed = await tools.call("list_decisions", {})
+    assert {entry["request_id"] for entry in listed["decisions"]} == {stuck, waiting}
+    assert "put_off" not in listed
+    assert again["result"] == "put_off"
+
+
+async def test_only_what_waits_can_be_put_off(
+    app: FastAPI, client: httpx.AsyncClient, tools: HermesTools
+) -> None:
+    wish_id = await _wish(client, "B0RAD00002")
+
+    with pytest.raises(ToolError, match="waits for no decision"):
+        await tools.call("put_off_decision", {"request_id": wish_id})
+    with pytest.raises(ToolError, match="Invalid arguments"):
+        await tools.call("put_off_decision", {"request_id": wish_id, "hours": 0})

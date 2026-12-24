@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 from typing import Any, Literal
 
 from pydantic import Field
-from sqlalchemy import ColumnElement, and_, func, or_, select
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import InstrumentedAttribute, aliased, selectinload
 
@@ -28,12 +28,22 @@ from audioarr.core.discover.calendar import CalendarEntry, CalendarRequest, Reas
 from audioarr.core.discover.rows import book_options, viewer_of
 from audioarr.core.downloads import ACTIVE_STAGES, CLIENT_NAMES
 from audioarr.core.ebooks.people import followers_of
+from audioarr.core.ebooks.requests import OPEN_STATUSES as OPEN_EBOOKS
 from audioarr.core.hermes.base import Args, NoArgs, ToolError, ToolSpec, compact, iso
 from audioarr.core.hermes.caller import Caller, current_caller
-from audioarr.core.hermes.follow import follow
+from audioarr.core.hermes.deletion import deletes
+from audioarr.core.hermes.ebooks import (
+    ebook_label,
+    ebook_url,
+    ebook_view,
+    moves_on,
+    shown_requester,
+    visible_ebooks,
+)
+from audioarr.core.hermes.follow import follow, follow_ebook
 from audioarr.core.hermes.texts import day, duration, label, listing, percent, say
 from audioarr.core.hermes.words import quoted
-from audioarr.core.library.links import book_links, ebook_link
+from audioarr.core.library.links import book_links
 from audioarr.core.library.unlocks import locked_books
 from audioarr.core.progress import Hint, RequestProgress, Stage, request_progress
 from audioarr.core.service_names import SERVICE_NAMES
@@ -49,7 +59,6 @@ from audioarr.db.models import (
     BookAuthor,
     Download,
     DownloadStage,
-    EbookFollower,
     EbookRequest,
     EbookStatus,
     LibraryItem,
@@ -110,6 +119,7 @@ class ListArgs(Args):
     query: str | None = Field(
         default=None, max_length=200, description="Only requests matching this title or author."
     )
+    kind: Kind | None = Field(default=None, description="Only audiobooks or only e-books.")
     limit: int = Field(default=10, ge=1, le=50, description="How many requests at most.")
 
 
@@ -150,8 +160,9 @@ LIST_SPEC = ToolSpec(
     name="list_requests",
     title="List requests",
     description=(
-        "List audiobook requests with where each stands, newest first: what is still open, what "
-        "has a problem, or everything. total says how many there are. Use it for 'what did I "
+        "List the requests with where each stands, newest first: what is still open, what "
+        "has a problem, or everything. total says how many there are. E-book requests stand in "
+        "ebooks, with numbers of their own (ebook_request_id). Use it for 'what did I "
         "request?' or 'what is still missing?'."
     ),
     arguments=ListArgs,
@@ -230,10 +241,6 @@ def wish_label(language: HermesLanguage, wish: Wish) -> str:
 
 def book_label(language: HermesLanguage, book: Book) -> str:
     return label(language, book.title, [link.author.name for link in book.author_links])
-
-
-def ebook_label(language: HermesLanguage, request: EbookRequest) -> str:
-    return say(language, "label.ebook", label=label(language, request.title, list(request.authors)))
 
 
 def progress_phrase(language: HermesLanguage, progress: RequestProgress) -> str:
@@ -355,6 +362,40 @@ class StatusTools:
 
     async def list_requests(self, args: ListArgs) -> dict[str, Any]:
         caller = current_caller()
+        query = (args.query or "").strip()
+        requests: list[dict[str, Any]] = []
+        ebooks: list[dict[str, Any]] = []
+        total = ebooks_total = 0
+        async with self._sessions() as session:
+            if args.kind != "ebook":
+                requests, total = await self._requests(session, args, query, caller)
+            if args.kind != "audiobook":
+                ebooks, ebooks_total = await self._ebook_requests(session, args, query, caller)
+        sentences = [self._say("requests.own", name=caller.name)] if caller.only_own else []
+        if not requests and not ebooks:
+            sentences.append(
+                self._say("requests.none.query", query=query)
+                if query
+                else self._say(f"requests.none.{args.filter}")
+            )
+        if requests:
+            sentences.append(self._say(f"requests.{args.filter}", total=total))
+            if total > len(requests):
+                sentences.append(self._say("requests.newest", shown=len(requests)))
+            sentences += [request["text"] for request in requests]
+        if ebooks:
+            sentences.append(self._say(f"requests.ebooks.{args.filter}", total=ebooks_total))
+            if ebooks_total > len(ebooks):
+                sentences.append(self._say("requests.newest", shown=len(ebooks)))
+            sentences += [request["text"] for request in ebooks]
+        answer = {"text": " ".join(sentences), "requests": requests, "total": total}
+        if ebooks:
+            answer |= {"ebooks": ebooks, "ebooks_total": ebooks_total}
+        return answer
+
+    async def _requests(
+        self, session: AsyncSession, args: ListArgs, query: str, caller: Caller
+    ) -> tuple[list[dict[str, Any]], int]:
         conditions: list[ColumnElement[bool]] = [Wish.parent_id.is_(None)]
         if args.filter == "open":
             conditions.append(Wish.status.in_(OPEN_STATUSES))
@@ -362,34 +403,38 @@ class StatusTools:
             conditions.append(Wish.status.in_(PROBLEMS))
         if caller.only_own:
             conditions.append(Wish.requested_by == caller.login)
-        query = (args.query or "").strip()
         if query:
             conditions.append(matches(query))
-        async with self._sessions() as session:
-            total = await session.scalar(select(func.count(Wish.id)).where(*conditions)) or 0
-            wishes = list(
-                await session.scalars(
-                    select(Wish)
-                    .where(*conditions)
-                    .options(*wish_options())
-                    .order_by(Wish.created_at.desc(), Wish.id.desc())
-                    .limit(args.limit)
-                )
+        total = await session.scalar(select(func.count(Wish.id)).where(*conditions)) or 0
+        wishes = list(
+            await session.scalars(
+                select(Wish)
+                .where(*conditions)
+                .options(*wish_options())
+                .order_by(Wish.created_at.desc(), Wish.id.desc())
+                .limit(args.limit)
             )
-            requests = await self._summaries(session, wishes)
-        scope = [self._say("requests.own", name=caller.name)] if caller.only_own else []
-        if not requests:
-            none = (
-                self._say("requests.none.query", query=query)
-                if query
-                else self._say(f"requests.none.{args.filter}")
-            )
-            return {"text": " ".join([*scope, none]), "requests": [], "total": 0}
-        sentences = [*scope, self._say(f"requests.{args.filter}", total=total)]
-        if total > len(requests):
-            sentences.append(self._say("requests.newest", shown=len(requests)))
-        sentences += [request["text"] for request in requests]
-        return {"text": " ".join(sentences), "requests": requests, "total": total}
+        )
+        return await self._summaries(session, wishes), total
+
+    async def _ebook_requests(
+        self, session: AsyncSession, args: ListArgs, query: str, caller: Caller
+    ) -> tuple[list[dict[str, Any]], int]:
+        conditions = visible_ebooks(caller)
+        if args.filter == "open":
+            conditions.append(EbookRequest.status.in_(OPEN_EBOOKS))
+        elif args.filter == "problems":
+            conditions.append(EbookRequest.status == EbookStatus.FAILED)
+        if query:
+            conditions.append(_ebook_matches(query))
+        total = await session.scalar(select(func.count(EbookRequest.id)).where(*conditions)) or 0
+        rows = await session.scalars(
+            select(EbookRequest)
+            .where(*conditions)
+            .order_by(EbookRequest.created_at.desc(), EbookRequest.id.desc())
+            .limit(args.limit)
+        )
+        return [ebook_view(self._settings, row, caller) for row in rows], total
 
     # --- get_status ------------------------------------------------------------------------
 
@@ -413,7 +458,14 @@ class StatusTools:
     async def _follow(self, session: AsyncSession, target: _Target, caller: Caller) -> bool:
         """The agent hears from now on what becomes of an open request someone asked it
         about, while it hears reports at all."""
-        wish = target.wish
+        wish, ebook = target.wish, target.ebook
+        if ebook is not None:
+            if caller.only_own or not self._hermes.webhook_enabled or not moves_on(ebook):
+                return False
+            login = caller.acting_login(self._hermes)
+            if await follow_ebook(session, ebook, by=login, created=False):
+                await session.commit()
+            return True
         if (
             wish is None
             or target.owned
@@ -456,7 +508,7 @@ class StatusTools:
         """What a name means and where it stands: ``text`` and the facts."""
         name = self._name(target)
         if target.ebook is not None:
-            return self._ebook_view(target.ebook, name, caller)
+            return ebook_view(self._settings, target.ebook, caller)
         book, wish = target.book, target.wish
         facts: dict[str, Any] = {
             "kind": "audiobook" if book is not None else "series",
@@ -480,6 +532,8 @@ class StatusTools:
                 "status": Stage.AVAILABLE.value,
                 "locked": True if locked else None,
                 "library_url": None if locked else links.get(book.id),
+                # What delete_audiobook wants.
+                "book_id": book.id if caller.admin and deletes(self._hermes) else None,
             }
             return {"text": " ".join(text), **compact(facts)}
         if wish is None:  # pragma: no cover - a target is there, requested or an e-book
@@ -498,43 +552,6 @@ class StatusTools:
         facts |= {"status": request["status"], "library_url": request.get("library_url")}
         return {"text": request["text"], **compact(facts), "request": request}
 
-    def _ebook_url(self, request: EbookRequest) -> str | None:
-        """Its page in Audiobookshelf, once the book is there."""
-        if request.status is not EbookStatus.DONE:
-            return None
-        return ebook_link(self._settings.audiobookshelf, request.abs_item_id)
-
-    def _ebook_view(self, request: EbookRequest, name: str, caller: Caller) -> dict[str, Any]:
-        return {
-            "text": self._say("state", title=name, state=self._ebook_phrase(request)),
-            **compact(
-                {
-                    "kind": "ebook",
-                    "title": request.title,
-                    "authors": list(request.authors),
-                    "language": request.language.value,
-                    "status": request.status.value,
-                    "library_url": self._ebook_url(request),
-                    "requested_by": _shown_requester(caller, request.requested_by),
-                }
-            ),
-        }
-
-    def _ebook_phrase(self, request: EbookRequest) -> str:
-        if request.status is EbookStatus.DONE and request.abs_item_id is not None:
-            return self._say("stage.available")
-        key = {
-            EbookStatus.AWAITING_APPROVAL: "stage.awaiting_approval",
-            EbookStatus.SEARCHING: "stage.searching",
-            EbookStatus.NOT_FOUND: "stage.searching.not_found",
-            EbookStatus.DOWNLOADING: "stage.downloading",
-            EbookStatus.DONE: "ebook.done",
-            EbookStatus.FAILED: "hint.failed",
-            EbookStatus.REJECTED: "stage.rejected",
-            EbookStatus.CANCELLED: "stage.cancelled",
-        }[request.status]
-        return self._say(key)
-
     async def _targets(
         self, session: AsyncSession, query: str, language: Language | None, caller: Caller
     ) -> list[_Target]:
@@ -543,10 +560,13 @@ class StatusTools:
         only when nothing carries the name in its title."""
         by_title = await self._books(session, _title_matches(query), language, caller)
         series = await self._series(session, query, language, caller)
-        ebooks = await self._ebooks(session, query, language, caller)
+        ebooks = await self._ebooks(session, _holds(EbookRequest.title, query), language, caller)
         found = [*series, *by_title, *ebooks]
         if not found:
-            found = await self._books(session, _related(query), language, caller)
+            found = [
+                *await self._books(session, _related(query), language, caller),
+                *await self._ebooks(session, _ebook_matches(query), language, caller),
+            ]
         wanted = fold(query)
         same = [target for target in found if fold(target.name) == wanted]
         return same or found
@@ -639,9 +659,13 @@ class StatusTools:
         ]
 
     async def _ebooks(
-        self, session: AsyncSession, query: str, language: Language | None, caller: Caller
+        self,
+        session: AsyncSession,
+        condition: ColumnElement[bool],
+        language: Language | None,
+        caller: Caller,
     ) -> list[_Target]:
-        conditions = [_holds(EbookRequest.title, query), *_visible(caller)]
+        conditions = [condition, *visible_ebooks(caller)]
         if language is not None:
             conditions.append(EbookRequest.language == language)
         rows = await session.scalars(
@@ -725,8 +749,9 @@ class StatusTools:
                     facts={
                         "kind": "ebook" if ebook is not None else "audiobook",
                         "request_id": wish.id if wish is not None else None,
+                        "ebook_request_id": ebook.id if ebook is not None else None,
                         "title": title,
-                        "requested_by": _shown_requester(caller, requested_by),
+                        "requested_by": shown_requester(caller, requested_by),
                         # A person who may only request never sees releases, as in the app.
                         "release": None if caller.only_own else download.name,
                         "client": CLIENT_NAMES.get(download.client, download.client),
@@ -875,7 +900,7 @@ class StatusTools:
             .where(
                 EbookRequest.status == EbookStatus.DONE,
                 EbookRequest.done_at >= since,
-                *_visible(caller),
+                *visible_ebooks(caller),
             )
             .order_by(EbookRequest.done_at.desc())
             .limit(_ARRIVALS)
@@ -884,11 +909,12 @@ class StatusTools:
                 continue
             facts = {
                 "kind": "ebook",
+                "ebook_request_id": request.id,
                 "title": request.title,
                 "authors": list(request.authors),
                 "language": request.language.value,
                 "arrived_at": iso(request.done_at),
-                "library_url": self._ebook_url(request),
+                "library_url": ebook_url(self._settings, request),
                 "text": ebook_label(self._language, request),
             }
             found.append((request.done_at, compact(facts)))
@@ -1053,23 +1079,19 @@ def _fetched(entry: CalendarEntry) -> bool:
     return entry.monitored or bool({Reason.REQUESTED, Reason.WATCHLIST} & set(entry.reasons))
 
 
-def _visible(caller: Caller) -> list[ColumnElement[bool]]:
-    """The e-book requests the caller sees: a person who may only request sees what they asked
-    for, also when someone else asked first (``core/ebooks/people.py``)."""
-    if not caller.only_own:
-        return []
-    followed = select(EbookFollower.request_id).where(EbookFollower.login == caller.login)
-    return [or_(EbookRequest.requested_by == caller.login, EbookRequest.id.in_(followed))]
-
-
-def _shown_requester(caller: Caller, login: str | None) -> str | None:
-    """Who asked. A person who may only request does not learn who else did."""
-    return None if caller.only_own and login != caller.login else login
-
-
 def _holds(column: InstrumentedAttribute[str], term: str) -> ColumnElement[bool]:
     """``term`` stands somewhere in the text, whatever its capitals and umlauts."""
     return func.instr(func.fold(column), fold(term)) > 0
+
+
+def _ebook_matches(term: str) -> ColumnElement[bool]:
+    """E-book requests whose title, author or series holds ``term``."""
+    author = func.json_each(EbookRequest.authors).table_valued("value")
+    return or_(
+        _holds(EbookRequest.title, term),
+        func.coalesce(func.instr(func.fold(EbookRequest.series), fold(term)), 0) > 0,
+        exists().select_from(author).where(func.instr(func.fold(author.c.value), fold(term)) > 0),
+    )
 
 
 def _by_author(term: str) -> Any:
