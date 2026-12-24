@@ -31,6 +31,7 @@ from sqlalchemy.orm import selectinload
 from audioarr.connections import Adapters, NotConfiguredError, build_email_notifier
 from audioarr.core.hermes import AGENT_RECIPIENT, Report, record_not_found, report_for
 from audioarr.core.hermes import wanted as agent_wants
+from audioarr.core.hermes.words import tidy
 from audioarr.core.history import record
 from audioarr.core.library.links import book_links, ebook_link
 from audioarr.core.library.unlocks import locked_books
@@ -413,7 +414,7 @@ class NotificationRunner:
                 ),
                 device_id=admin.device.id,
             )
-            for admin in await admin_devices(session)
+            for admin in await admin_devices(session, self._clock())
             if admin.device.id not in told
         ]
 
@@ -518,7 +519,7 @@ class NotificationRunner:
 
         async def deliver() -> None:
             async with self._adapters.hermes_webhook(settings.hermes) as webhook:
-                await webhook.post(report.payload, delivery_id=delivery_id)
+                await webhook.post(tidy(report.payload), delivery_id=delivery_id)
 
         return deliver
 

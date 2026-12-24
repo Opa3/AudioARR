@@ -122,7 +122,7 @@ async def test_status_names_both_addresses(ui_app: FastAPI) -> None:
 
 
 @pytest.fixture
-async def keycloak(app: FastAPI, client: httpx.AsyncClient) -> FakeKeycloak:
+async def keycloak(app: FastAPI, signed_in: httpx.AsyncClient) -> FakeKeycloak:
     fake = FakeKeycloak()
     auth: AuthService = app.state.auth
 
@@ -130,7 +130,7 @@ async def keycloak(app: FastAPI, client: httpx.AsyncClient) -> FakeKeycloak:
         return build_identity_provider(settings, transport=fake.transport)
 
     auth.provider_factory = factory  # type: ignore[assignment]
-    response = await client.patch(
+    response = await signed_in.patch(
         "/api/v1/auth/oidc",
         json={
             "enabled": True,
@@ -146,9 +146,9 @@ async def keycloak(app: FastAPI, client: httpx.AsyncClient) -> FakeKeycloak:
 
 
 async def test_login_on_the_own_address_comes_back_there(
-    app: FastAPI, client: httpx.AsyncClient, keycloak: FakeKeycloak
+    app: FastAPI, signed_in: httpx.AsyncClient, keycloak: FakeKeycloak
 ) -> None:
-    view = (await client.get("/api/v1/auth/settings")).json()["oidc"]
+    view = (await signed_in.get("/api/v1/auth/settings")).json()["oidc"]
     assert view["redirect_uri"] == "https://audioarr.example.test/api/v1/auth/oidc/callback"
     assert view["app_redirect_uri"] == f"{APP_URL}/api/v1/auth/oidc/callback"
 

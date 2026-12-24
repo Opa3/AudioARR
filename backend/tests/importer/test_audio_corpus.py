@@ -7,7 +7,7 @@ import pytest
 
 from audioarr.core.importer.analysis import analyze
 from audioarr.core.importer.executor import execute_import
-from audioarr.core.importer.ffprobe import run_ffprobe
+from audioarr.core.importer.ffprobe import FfprobeError, run_ffprobe
 from audioarr.core.importer.models import ImportStatus, ImportTarget, SourceAnalysis
 from audioarr.core.importer.planner import plan_import
 from audioarr.core.library.scanner import SeriesEntry, scan_library
@@ -17,6 +17,21 @@ from audioarr.core.types import Language
 from .corpus import CORPUS, Expected, build_corpus, tools
 
 pytestmark = pytest.mark.audio
+
+
+def test_a_playlist_with_an_audio_name_is_not_followed(tmp_path: Path) -> None:
+    """ffmpeg goes by the content: it would fetch the addresses in the file."""
+    playlist = tmp_path / "book.mp3"
+    playlist.write_text(
+        '<?xml version="1.0"?><MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" '
+        'mediaPresentationDuration="PT4S" profiles="urn:mpeg:dash:profile:isoff-main:2011">'
+        '<Period><AdaptationSet mimeType="audio/mp4"><Representation id="1" bandwidth="64000">'
+        "<BaseURL>http://127.0.0.1:9/a.m4a</BaseURL></Representation></AdaptationSet></Period>"
+        "</MPD>"
+    )
+
+    with pytest.raises(FfprobeError, match="whitelist"):
+        run_ffprobe(playlist)
 
 
 @pytest.fixture(scope="session")

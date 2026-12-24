@@ -68,12 +68,12 @@ async def abs_accounts(app: FastAPI, auth: AuthService) -> AsyncIterator[FakeAbs
     yield fake
 
 
-async def me(client: httpx.AsyncClient) -> httpx.Response:
-    return await client.get("/api/v1/auth/me")
+async def me(signed_in: httpx.AsyncClient) -> httpx.Response:
+    return await signed_in.get("/api/v1/auth/me")
 
 
-async def test_settings_and_switching_it_on(client: httpx.AsyncClient, app: FastAPI) -> None:
-    view = (await client.get("/api/v1/auth/settings")).json()["audiobookshelf"]
+async def test_settings_and_switching_it_on(signed_in: httpx.AsyncClient, app: FastAPI) -> None:
+    view = (await signed_in.get("/api/v1/auth/settings")).json()["audiobookshelf"]
     assert view == {
         "enabled": False,
         "admin_types": ["root", "admin"],
@@ -81,21 +81,21 @@ async def test_settings_and_switching_it_on(client: httpx.AsyncClient, app: Fast
         "server_url": "",
     }
 
-    changed = await client.patch(
+    changed = await signed_in.patch(
         "/api/v1/auth/audiobookshelf",
         json={"enabled": True, "admin_types": ["root"], "user_types": ["admin", "user"]},
     )
     assert changed.status_code == 200, changed.text
     assert changed.json()["user_types"] == ["admin", "user"]
     # Without an address of Audiobookshelf the login page does not offer it yet.
-    assert (await client.get("/api/v1/auth/status")).json()["audiobookshelf"] is False
+    assert (await signed_in.get("/api/v1/auth/status")).json()["audiobookshelf"] is False
 
     await app.state.settings_store.update("audiobookshelf", {"url": ABS_URL})
-    assert (await client.get("/api/v1/auth/status")).json()["audiobookshelf"] is True
-    view = (await client.get("/api/v1/auth/settings")).json()["audiobookshelf"]
+    assert (await signed_in.get("/api/v1/auth/status")).json()["audiobookshelf"] is True
+    view = (await signed_in.get("/api/v1/auth/settings")).json()["audiobookshelf"]
     assert view["server_url"] == ABS_URL
 
-    refused = await client.patch("/api/v1/auth/audiobookshelf", json={"user_types": ["owner"]})
+    refused = await signed_in.patch("/api/v1/auth/audiobookshelf", json={"user_types": ["owner"]})
     assert refused.status_code == 422
 
 
@@ -180,20 +180,20 @@ async def test_failed_attempts_count_also_while_audiobookshelf_is_down(
 
 
 async def test_switching_off_or_changing_types_applies_to_open_sessions(
-    browser: Browser, client: httpx.AsyncClient, abs_accounts: FakeAbsAccounts
+    browser: Browser, signed_in: httpx.AsyncClient, abs_accounts: FakeAbsAccounts
 ) -> None:
-    await client.patch("/api/v1/auth/audiobookshelf", json={"admin_types": ["root", "user"]})
+    await signed_in.patch("/api/v1/auth/audiobookshelf", json={"admin_types": ["root", "user"]})
     async with browser() as anna:
         assert (await log_in(anna, "anna", ABS_PASSWORD)).status_code == 200
         assert (await me(anna)).json()["role"] == "admin"
 
         # No longer an admin type: the session ends, there is no request-app role for it.
-        await client.patch("/api/v1/auth/audiobookshelf", json={"admin_types": ["root"]})
+        await signed_in.patch("/api/v1/auth/audiobookshelf", json={"admin_types": ["root"]})
         assert (await me(anna)).status_code == 401
-        await client.patch("/api/v1/auth/audiobookshelf", json={"admin_types": ["root", "user"]})
+        await signed_in.patch("/api/v1/auth/audiobookshelf", json={"admin_types": ["root", "user"]})
         assert (await log_in(anna, "anna", ABS_PASSWORD)).status_code == 200
 
-        await client.patch("/api/v1/auth/audiobookshelf", json={"enabled": False})
+        await signed_in.patch("/api/v1/auth/audiobookshelf", json={"enabled": False})
         assert (await me(anna)).status_code == 401
         refused = await log_in(anna, "anna", ABS_PASSWORD)
         assert refused.json()["detail"]["code"] == "invalid_credentials"

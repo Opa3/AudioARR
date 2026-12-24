@@ -7,7 +7,9 @@ import {
 	isVisible,
 	localErrors,
 	offersTest,
-	type FieldDef
+	type FieldDef,
+	type FormState,
+	type Saved
 } from './form';
 import { ai, audiobookshelf, downloads, portal, prowlarr, qbittorrent, search } from './sections';
 
@@ -147,6 +149,29 @@ describe('settings form', () => {
 
 		const limits = initialState({ seed_ratio_limit: null }, downloads.fields);
 		expect(localErrors(limits, downloads.fields)).not.toHaveProperty('seed_ratio_limit');
+	});
+
+	it('asks for a stored secret again when the address leads to another server', () => {
+		const saved = { url: 'http://prowlarr:9696', api_key_set: true };
+		const errorsFor = (change: (state: FormState) => void, from: Saved = saved) => {
+			const state = initialState(from, prowlarr.fields);
+			change(state);
+			return localErrors(state, prowlarr.fields, from);
+		};
+		const again = { api_key: { key: 'settings.error.secretAgain' } };
+
+		expect(errorsFor((state) => (state.text.url = 'http://other:9696'))).toEqual(again);
+		expect(errorsFor((state) => (state.text.url = 'https://prowlarr:9696'))).toEqual(again);
+		// The same server, no server, a new secret, none any more, or none before.
+		expect(errorsFor((state) => (state.text.url = 'http://PROWLARR:9696/indexer/'))).toEqual({});
+		expect(errorsFor((state) => (state.text.url = ''))).toEqual({});
+		for (const change of [{ secrets: { api_key: 'new' } }, { removed: { api_key: true } }]) {
+			expect(
+				errorsFor((state) => Object.assign(state, change, { text: { url: 'http://other:9696' } }))
+			).toEqual({});
+		}
+		const none = { ...saved, api_key_set: false };
+		expect(errorsFor((state) => (state.text.url = 'http://other:9696'), none)).toEqual({});
 	});
 
 	it('shows the threshold only while requests may be approved by themselves', () => {

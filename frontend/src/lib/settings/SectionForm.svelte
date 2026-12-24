@@ -19,6 +19,7 @@
 		isTextKind,
 		isVisible,
 		localErrors,
+		needsSecretAgain,
 		offersTest,
 		type FieldDef,
 		type FormState,
@@ -102,7 +103,7 @@
 
 	/** Shows the checks the browser can do; true when the form may be sent. */
 	function checkLocally(): boolean {
-		const found = localErrors(form, fields);
+		const found = localErrors(form, fields, saved ?? {});
 		errors = Object.fromEntries(
 			Object.entries(found).map(([name, error]) => [name, t(error.key, error.params)])
 		);
@@ -160,25 +161,30 @@
 
 	/** Address and secret are filled in (saved or typed), so a list from the server can work. */
 	function connectionReady(secret: string): boolean {
-		return (
-			!!form.text.url &&
-			((saved?.[`${secret}_set`] === true && !form.removed[secret]) ||
-				!!form.secrets[secret]?.trim())
-		);
+		return !!form.text.url && hasSecret(secret);
 	}
 
 	const libraryReady = $derived(connectionReady('token'));
 	const indexerReady = $derived(connectionReady('api_key'));
 
-	/** A stored or newly typed secret that is not marked for removal. */
+	/** A newly typed secret, or a stored one that is not marked for removal and still fits. */
 	function hasSecret(name: string): boolean {
-		return (saved?.[`${name}_set`] === true && !form.removed[name]) || !!form.secrets[name]?.trim();
+		if (form.secrets[name]?.trim()) return true;
+		return saved?.[`${name}_set`] === true && !form.removed[name] && !typeAgain(name);
+	}
+
+	/** The address leads to another server than the one the stored secret is for. */
+	function typeAgain(name: string): boolean {
+		const field = fields.find((candidate) => candidate.name === name);
+		return !!field && !!saved && needsSecretAgain(field, form, saved);
 	}
 
 	/** The AI provider can be asked for its models: address or key are there. */
 	function modelsReady(provider: string): boolean {
-		if (provider === 'ollama') return !!form.text.ollama_url;
-		if (provider === 'openai_compatible') return !!form.text.openai_compatible_url;
+		if (provider === 'ollama') return !!form.text.ollama_url && !typeAgain('ollama_api_key');
+		if (provider === 'openai_compatible') {
+			return !!form.text.openai_compatible_url && !typeAgain('openai_compatible_api_key');
+		}
 		return hasSecret(`${provider}_api_key`);
 	}
 

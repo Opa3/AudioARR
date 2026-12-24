@@ -772,6 +772,8 @@ export const en: Messages = {
 	'settings.unsaved': 'Unsaved changes',
 	'settings.invalid': 'Please check the marked fields.',
 	'settings.error.url': 'Must start with http:// or https://.',
+	'settings.error.secretAgain':
+		'The address now leads to another server. Please enter this again, the stored value only goes to the server before.',
 	'settings.error.required': 'Please fill in.',
 	'settings.error.min': 'At least {min}.',
 	'settings.error.max': 'At most {max}.',

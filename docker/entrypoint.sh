@@ -27,4 +27,5 @@ if [ "$(stat -c '%u:%g' "${config_dir}")" != "${PUID}:${PGID}" ]; then
     chown -R "${PUID}:${PGID}" "${config_dir}"
 fi
 
-exec setpriv --reuid "${PUID}" --regid "${PGID}" --clear-groups "$@"
+# No program started from here can get more rights again (sudo, setuid files).
+exec setpriv --reuid "${PUID}" --regid "${PGID}" --clear-groups --inh-caps=-all --no-new-privs "$@"

@@ -15,13 +15,22 @@ from pathlib import Path
 from typing import Annotated, Any
 from uuid import uuid4
 
-from fastapi import APIRouter, Body
+from fastapi import APIRouter, Body, HTTPException
+from fastapi import status as http_status
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
-from audioarr.api.deps import AdaptersDep, JobsDep, MetadataDep, SettingsStoreDep
+from audioarr.api.deps import (
+    AdaptersDep,
+    CurrentUserDep,
+    JobsDep,
+    MetadataDep,
+    SettingsStoreDep,
+)
+from audioarr.api.security import KEY_NOT_ENOUGH
 from audioarr.connections import Adapters, NotConfiguredError
 from audioarr.core.ai.service import provider_chain, provider_label
+from audioarr.core.auth import AuthMethod
 from audioarr.core.downloads import client_setup, folder_in_library
 from audioarr.core.hermes import test_payload as hermes_test_payload
 from audioarr.core.settings import (
@@ -48,6 +57,7 @@ from audioarr.core.settings import (
     email_list,
     section_classes,
 )
+from audioarr.core.settings.destinations import same_server
 from audioarr.core.updates import classify, parse_releases
 from audioarr.core.updates.checker import TIMEOUT as UPDATE_TIMEOUT
 from audioarr.integrations.base import ConnectionTestResult, IntegrationError
@@ -262,6 +272,23 @@ def _check_ebook_folder(store: SettingsStore, changes: dict[str, Any]) -> None:
         raise _rejected(InvalidSettingError("ebooks", {"folder": problem}))
 
 
+def _check_api_key_may(store: SettingsStore, name: str, changes: dict[str, Any]) -> None:
+    """Two switches that would give the API key more than it has: handing out this app's access
+    data, and the server that decides who may log in with an Audiobookshelf account."""
+    current = store.current
+    shares = (
+        name == "filmarr" and changes.get("share_settings") and not (current.filmarr.share_settings)
+    )
+    moves_login = (
+        name == "audiobookshelf"
+        and current.abs_login.enabled
+        and "url" in changes
+        and not same_server(current.audiobookshelf.url, changes["url"])
+    )
+    if shares or moves_login:
+        raise HTTPException(http_status.HTTP_403_FORBIDDEN, KEY_NOT_ENOUGH)
+
+
 # --- Read and change -----------------------------------------------------------------------
 
 
@@ -283,9 +310,12 @@ def _add_section_routes(name: str) -> None:
     async def change_section(
         store: SettingsStoreDep,
         jobs: JobsDep,
+        user: CurrentUserDep,
         changes: Annotated[changes_model, Body()],  # type: ignore[valid-type]
     ) -> dict[str, Any]:
         values = _changes(changes)
+        if user.method is AuthMethod.API_KEY:
+            _check_api_key_may(store, name, values)
         if name == "ebooks":
             _check_ebook_folder(store, values)
         try:

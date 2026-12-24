@@ -56,9 +56,9 @@ async def test_the_section_starts_switched_off(client: httpx.AsyncClient) -> Non
 
 
 async def test_the_secret_of_the_webhook_is_stored_but_never_shown(
-    client: httpx.AsyncClient, app: FastAPI
+    signed_in: httpx.AsyncClient, app: FastAPI
 ) -> None:
-    response = await client.patch(
+    response = await signed_in.patch(
         "/api/v1/settings/hermes",
         json={
             "enabled": True,
@@ -128,9 +128,9 @@ async def test_status_lists_the_tools_and_whether_a_token_exists(
 
 
 async def test_a_token_is_shown_once_and_can_be_deleted(
-    client: httpx.AsyncClient, app: FastAPI
+    signed_in: httpx.AsyncClient, app: FastAPI
 ) -> None:
-    created = await client.post("/api/v1/hermes/token")
+    created = await signed_in.post("/api/v1/hermes/token")
 
     assert created.status_code == 201
     token = created.json()["token"]
@@ -139,13 +139,13 @@ async def test_a_token_is_shown_once_and_can_be_deleted(
     assert check_token(store, token)
     assert not check_token(store, "")
     assert store.current.hermes_access.token_hash.get_secret_value() != token
-    status = (await client.get("/api/v1/hermes")).json()
+    status = (await signed_in.get("/api/v1/hermes")).json()
     assert status["token_set"] is True
     assert token not in json.dumps(status)
 
-    assert (await client.delete("/api/v1/hermes/token")).status_code == 204
+    assert (await signed_in.delete("/api/v1/hermes/token")).status_code == 204
     assert not check_token(store, token)
-    assert (await client.get("/api/v1/hermes")).json()["token_set"] is False
+    assert (await signed_in.get("/api/v1/hermes")).json()["token_set"] is False
 
 
 async def test_the_token_api_needs_a_login(anonymous_client: httpx.AsyncClient) -> None:
@@ -190,15 +190,15 @@ async def test_the_connection_test_posts_a_signed_message_with_the_form_values(
 
 
 async def test_a_refused_test_reports_without_the_secret(
-    client: httpx.AsyncClient, app: FastAPI
+    signed_in: httpx.AsyncClient, app: FastAPI
 ) -> None:
     agent = _simulate(app)
     agent.answer = httpx.Response(401, json={"error": "Invalid signature"})
-    await client.patch(
+    await signed_in.patch(
         "/api/v1/settings/hermes", json={"webhook_url": URL, "webhook_secret": SECRET}
     )
 
-    response = await client.post("/api/v1/settings/hermes/test", json={})
+    response = await signed_in.post("/api/v1/settings/hermes/test", json={})
 
     result = response.json()
     assert result["ok"] is False

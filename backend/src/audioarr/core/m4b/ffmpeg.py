@@ -30,6 +30,7 @@ from pathlib import Path, PurePosixPath
 from pydantic import BaseModel, ConfigDict
 
 from audioarr.core.importer.executor import RECYCLE_FOLDER
+from audioarr.core.importer.ffprobe import AUDIO_FORMATS, only_local
 from audioarr.core.m4b.chapters import PreparedChapter
 from audioarr.core.m4b.protect import ProtectionError
 from audioarr.core.m4b.rules import MergeMode
@@ -49,6 +50,7 @@ MAX_FILTER_INPUTS = 400
 """Up to this many files are joined with the concat filter, which copes with files of different
 formats and sample rates. More files go through the concat demuxer (one open file at a time)."""
 _STDERR_KEEP = 4000
+_COVER_FORMATS = "image2,jpeg_pipe,png_pipe,webp_pipe"
 _COVER_NAMES = ("cover.jpg", "cover.jpeg", "cover.png", "folder.jpg", "folder.png")
 _COVER_SUFFIXES = (".jpg", ".jpeg", ".png")
 
@@ -170,15 +172,16 @@ def build_command(request: MergeRequest, work: Path, *, ffmpeg: str = "ffmpeg") 
     use_filter = request.mode is MergeMode.ENCODE and len(request.inputs) <= MAX_FILTER_INPUTS
     if use_filter:
         for path in request.inputs:
-            command += ["-i", path]
+            command += [*only_local(AUDIO_FORMATS), "-i", path]
         audio_inputs = len(request.inputs)
     else:
-        command += ["-f", "concat", "-safe", "0", "-i", str(work / CONCAT_FILE)]
+        command += [*only_local(f"concat,{AUDIO_FORMATS}"), "-f", "concat", "-safe", "0"]
+        command += ["-i", str(work / CONCAT_FILE)]
         audio_inputs = 1
     metadata_index = audio_inputs
-    command += ["-i", str(work / METADATA_FILE)]
+    command += [*only_local("ffmetadata"), "-i", str(work / METADATA_FILE)]
     if request.cover:
-        command += ["-i", request.cover]
+        command += [*only_local(_COVER_FORMATS), "-i", request.cover]
     if use_filter:
         command += ["-filter_complex", _filter_graph(audio_inputs, request), "-map", "[out]"]
     else:

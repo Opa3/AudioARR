@@ -272,10 +272,10 @@ async def test_another_open_wish_for_the_book_stops_the_retry(
 
 
 async def test_approvers_try_failed_wishes_again_but_do_not_restart_imports(
-    app: FastAPI, client: httpx.AsyncClient, login: Login, shelf: Shelf
+    app: FastAPI, signed_in: httpx.AsyncClient, login: Login, shelf: Shelf
 ) -> None:
     await save_roles(
-        client,
+        signed_in,
         mappings=[
             {"source": "group", "value": "admins", "role": "admin"},
             {"source": "group", "value": "helpers", "role": "approver"},

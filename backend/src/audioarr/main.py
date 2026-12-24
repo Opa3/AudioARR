@@ -12,12 +12,13 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from audioarr import __version__
 from audioarr.api.docs import mount_docs
+from audioarr.api.headers import SecurityHeadersMiddleware
 from audioarr.api.health import router as health_router
 from audioarr.api.limits import BodyLimitMiddleware
 from audioarr.api.mcp import McpEndpoint, agent_connections, mount_mcp
 from audioarr.api.metrics import router as metrics_router
 from audioarr.api.security import AuthMiddleware, PeerMiddleware
-from audioarr.api.spa import mount_spa
+from audioarr.api.spa import SPA_FALLBACK, mount_spa
 from audioarr.api.v1.router import router as api_v1_router
 from audioarr.backup import InstanceLock, RestoreOutcome, apply_pending_restore
 from audioarr.config import Settings, get_settings
@@ -112,6 +113,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         configure_logging(settings.log_level, settings.log_format)
+        if "*" in settings.forwarded_allow_ips:
+            logger.warning(
+                "FORWARDED_ALLOW_IPS=* lets everyone choose the address that failed logins are "
+                "counted for. Enter the address of the reverse proxy instead (docs/anmeldung.md)."
+            )
         log_buffer = LogBuffer()
         log_buffer.install()
         app.state.logs = log_buffer
@@ -466,6 +472,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # address of the connection itself, for the login via proxy header (api.security).
     app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=settings.forwarded_allow_ips)
     app.add_middleware(PeerMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware, page=settings.static_dir / SPA_FALLBACK)
     app.include_router(health_router)
     app.include_router(metrics_router)
     app.include_router(api_v1_router, prefix="/api/v1")

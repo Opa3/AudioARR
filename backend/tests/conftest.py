@@ -7,7 +7,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from audioarr.api.security import CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE
 from audioarr.config import Settings
+from audioarr.core.auth import AuthMethod, Principal, Role
 from audioarr.db.engine import create_engine, create_session_factory
 from audioarr.db.migrate import upgrade_database
 from audioarr.main import create_app
@@ -27,11 +29,28 @@ async def app(settings: Settings) -> AsyncIterator[FastAPI]:
 
 @pytest.fixture
 async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
-    """Logged in with the API key, so it can call every route. See ``anonymous_client``."""
+    """Logged in with the API key, so it can call every route the key opens. See ``signed_in``
+    for the rest and ``anonymous_client``."""
     api_key = await app.state.auth.create_api_key()
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(
         transport=transport, base_url="http://test", headers={"X-Api-Key": api_key}
+    ) as http_client:
+        yield http_client
+
+
+@pytest.fixture
+async def signed_in(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+    """Signed in as the local admin, like a browser: also for what the API key does not open
+    (``api.security.SIGN_IN_ONLY``)."""
+    auth = app.state.auth
+    session = auth.issue_session(Principal("admin", AuthMethod.LOCAL, Role.ADMIN))
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport,
+        base_url="http://test",
+        cookies={SESSION_COOKIE: auth.encode_session(session), CSRF_COOKIE: session.csrf_token},
+        headers={CSRF_HEADER: session.csrf_token},
     ) as http_client:
         yield http_client
 

@@ -288,10 +288,10 @@ async def test_preview_merges_like_update_but_stores_nothing(
     await store.update("prowlarr", {"url": "http://prowlarr:9696", "api_key": API_KEY})
     before = await _raw_settings(session_factory)
 
-    preview = store.preview("prowlarr", {"url": "http://other:9696/"})
+    preview = store.preview("prowlarr", {"url": "http://prowlarr:9696/indexer/"})
 
     assert isinstance(preview, ProwlarrSettings)
-    assert preview.url == "http://other:9696"
+    assert preview.url == "http://prowlarr:9696/indexer"
     assert preview.api_key is not None
     assert preview.api_key.get_secret_value() == API_KEY
     assert store.preview("prowlarr", {"api_key": "  "}).public_dump()["api_key_set"] is False

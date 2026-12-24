@@ -5,8 +5,8 @@ seconds, further attempts are refused until the oldest failure is older than the
 correct password does not get through while blocked, otherwise guessing could simply go on.
 A restart forgets everything, which is fine for this purpose.
 
-The total does not apply to the home network: anyone on the internet can use it up, and the
-local admin login has to work when Keycloak does not.
+The home network has a total of its own, a higher one: anyone on the internet can use up the
+other, and the local admin login has to work when Keycloak does not.
 """
 
 import ipaddress
@@ -15,6 +15,7 @@ from collections import OrderedDict, deque
 from collections.abc import Callable
 
 _TOTAL = "*"
+_TOTAL_AT_HOME = "home"
 _HOME_NETWORKS = tuple(
     ipaddress.ip_network(network)
     for network in (
@@ -34,18 +35,23 @@ def _at_home(client: str) -> bool:
     return any(address in network for network in _HOME_NETWORKS)
 
 
+def _total_for(client: str) -> str:
+    return _TOTAL_AT_HOME if _at_home(client) else _TOTAL
+
+
 class LoginThrottle:
     def __init__(
         self,
         *,
         max_failures: int = 5,
         max_total_failures: int = 50,
+        max_home_failures: int = 200,
         window: float = 15 * 60,
         max_clients: int = 10_000,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._max_failures = max_failures
-        self._max_total = max_total_failures
+        self._totals = {_TOTAL: max_total_failures, _TOTAL_AT_HOME: max_home_failures}
         self._window = window
         self._max_clients = max_clients
         self._clock = clock
@@ -54,16 +60,15 @@ class LoginThrottle:
     def retry_after(self, client: str) -> int | None:
         """Seconds until ``client`` may try again, ``None`` if it may try now."""
         now = self._clock()
-        limits = [(client, self._max_failures)]
-        if not _at_home(client):
-            limits.append((_TOTAL, self._max_total))
+        total = _total_for(client)
+        limits = [(client, self._max_failures), (total, self._totals[total])]
         waits = [self._wait(key, limit, now) for key, limit in limits]
         longest = max((wait for wait in waits if wait is not None), default=None)
         return None if longest is None else max(1, round(longest))
 
     def record_failure(self, client: str) -> None:
         now = self._clock()
-        for key in (client, _TOTAL):
+        for key in (client, _total_for(client)):
             failures = self._failures.setdefault(key, deque())
             failures.append(now)
             self._failures.move_to_end(key)

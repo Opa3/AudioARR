@@ -32,6 +32,7 @@ from audioarr.core.hermes.base import Args, NoArgs, ToolError, ToolSpec, compact
 from audioarr.core.hermes.caller import Caller, current_caller
 from audioarr.core.hermes.follow import follow
 from audioarr.core.hermes.texts import day, duration, label, listing, percent, say
+from audioarr.core.hermes.words import quoted
 from audioarr.core.library.links import book_links, ebook_link
 from audioarr.core.library.unlocks import locked_books
 from audioarr.core.progress import Hint, RequestProgress, Stage, request_progress
@@ -224,7 +225,7 @@ def wish_label(language: HermesLanguage, wish: Wish) -> str:
     if wish.book is not None:
         return book_label(language, wish.book)
     name = wish.series.name if wish.series is not None else f"#{wish.id}"
-    return say(language, "label.series", title=name)
+    return say(language, "label.series", title=quoted(name))
 
 
 def book_label(language: HermesLanguage, book: Book) -> str:

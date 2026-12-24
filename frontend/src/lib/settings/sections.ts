@@ -122,6 +122,7 @@ export const prowlarr: SectionDef = {
 		{
 			name: 'api_key',
 			kind: 'secret',
+			sentTo: ['url'],
 			label: 'settings.field.apiKey',
 			help: 'settings.prowlarr.apiKeyHelp'
 		},
@@ -155,11 +156,12 @@ export const qbittorrent: SectionDef = {
 		{
 			name: 'api_key',
 			kind: 'secret',
+			sentTo: ['url'],
 			label: 'settings.field.apiKey',
 			help: 'settings.qbittorrent.credentialsHelp'
 		},
 		{ name: 'username', kind: 'text', label: 'settings.field.username' },
-		{ name: 'password', kind: 'secret', label: 'settings.field.password' },
+		{ name: 'password', kind: 'secret', sentTo: ['url'], label: 'settings.field.password' },
 		{
 			name: 'category',
 			kind: 'text',
@@ -196,6 +198,7 @@ export const sabnzbd: SectionDef = {
 		{
 			name: 'api_key',
 			kind: 'secret',
+			sentTo: ['url'],
 			label: 'settings.field.apiKey',
 			help: 'settings.sabnzbd.apiKeyHelp'
 		},
@@ -249,6 +252,7 @@ export const audiobookshelf: SectionDef = {
 		{
 			name: 'token',
 			kind: 'secret',
+			sentTo: ['url'],
 			label: 'settings.field.token',
 			help: 'settings.audiobookshelf.tokenHelp'
 		},
@@ -310,6 +314,7 @@ export const filmarr: SectionDef = {
 		{
 			name: 'api_key',
 			kind: 'secret',
+			sentTo: ['url'],
 			label: 'settings.field.apiKey',
 			help: 'settings.filmarr.apiKeyHelp'
 		},
@@ -519,6 +524,7 @@ export const ai: SectionDef = {
 		{
 			name: 'ollama_api_key',
 			kind: 'secret',
+			sentTo: ['ollama_url'],
 			label: 'settings.field.apiKey',
 			help: 'settings.ai.ollamaApiKeyHelp',
 			...forProvider('ollama')
@@ -595,6 +601,7 @@ export const ai: SectionDef = {
 		{
 			name: 'openai_compatible_api_key',
 			kind: 'secret',
+			sentTo: ['openai_compatible_url'],
 			label: 'settings.field.apiKey',
 			help: 'settings.ai.openaiCompatibleApiKeyHelp',
 			...forProvider('openai_compatible')
@@ -660,6 +667,7 @@ export const searxng: SectionDef = {
 		{
 			name: 'api_key',
 			kind: 'secret',
+			sentTo: ['url'],
 			label: 'settings.field.apiKey',
 			help: 'settings.searxng.apiKeyHelp'
 		},
@@ -1157,7 +1165,12 @@ export const email: SectionDef = {
 			label: 'settings.field.username',
 			help: 'settings.email.usernameHelp'
 		},
-		{ name: 'password', kind: 'secret', label: 'settings.field.password' },
+		{
+			name: 'password',
+			kind: 'secret',
+			sentTo: ['host', 'port', 'security'],
+			label: 'settings.field.password'
+		},
 		{
 			name: 'sender',
 			kind: 'text',
@@ -1197,6 +1210,7 @@ export const matrix: SectionDef = {
 		{
 			name: 'access_token',
 			kind: 'secret',
+			sentTo: ['homeserver_url'],
 			label: 'settings.matrix.accessToken',
 			help: 'settings.matrix.accessTokenHelp'
 		}
@@ -1215,6 +1229,7 @@ export const ntfy: SectionDef = {
 		{
 			name: 'token',
 			kind: 'secret',
+			sentTo: ['url'],
 			label: 'settings.ntfy.token',
 			help: 'settings.ntfy.tokenHelp'
 		}

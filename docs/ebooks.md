@@ -94,6 +94,8 @@ vom Gerät der Person. Das Bild selbst lädt der Browser von Apples Bildserver, 
   AZW3, MOBI und PDF.
 - Die Ablage nutzt die Ordnervorlagen und die Übertragungsart der Hörbuch-Bibliothek. Die Datei im
   Download bleibt liegen, damit ein Torrent weiter seedet.
+- Abgelegt wird nur, was auch dem Inhalt nach ein EPUB, AZW3, MOBI oder PDF ist, bis 2 GB. Ein
+  Programm mit dem Namen `buch.epub` bleibt im Download, die Anfrage nennt dann den Grund.
 - Der [MyAnonamouse-Schutz](mam.md) gilt auch für E-Books.
 - Wird eine Anfrage zurückgezogen, entfernt AudioARR einen noch unvollständigen Download. Ein
   fertiger Download seedet weiter.

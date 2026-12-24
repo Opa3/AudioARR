@@ -57,8 +57,8 @@ def proxy_headers(user: str, groups: str = "", **extra: str) -> dict[str, str]:
     return {"Remote-User": user, "Remote-Groups": groups, **extra}
 
 
-async def test_settings(client: httpx.AsyncClient) -> None:
-    view = (await client.get("/api/v1/auth/settings")).json()["proxy"]
+async def test_settings(signed_in: httpx.AsyncClient) -> None:
+    view = (await signed_in.get("/api/v1/auth/settings")).json()["proxy"]
     assert view == {
         "enabled": False,
         "trusted_proxies": [],
@@ -77,10 +77,10 @@ async def test_settings(client: httpx.AsyncClient) -> None:
         {"user_header": "Remote User"},
         {"user_header": ""},
     ):
-        response = await client.patch("/api/v1/auth/proxy", json=body)
+        response = await signed_in.patch("/api/v1/auth/proxy", json=body)
         assert response.status_code == 422, body
 
-    response = await client.patch(
+    response = await signed_in.patch(
         "/api/v1/auth/proxy",
         json={
             "enabled": True,
@@ -175,9 +175,9 @@ async def test_the_first_request_may_only_read(browser: Browser) -> None:
 
 @pytest.mark.usefixtures("proxy_on")
 async def test_groups_and_names_from_the_proxy_apply(
-    browser: Browser, client: httpx.AsyncClient
+    browser: Browser, signed_in: httpx.AsyncClient
 ) -> None:
-    await client.patch("/api/v1/auth/proxy", json={"allowed_groups": ["audioarr"]})
+    await signed_in.patch("/api/v1/auth/proxy", json={"allowed_groups": ["audioarr"]})
     async with browser() as browser_a:
         # Allowed, but not an admin: no way in through the proxy.
         refused = await browser_a.get("/api/v1/auth/me", headers=proxy_headers("anna", "audioarr"))
@@ -203,7 +203,7 @@ async def test_groups_and_names_from_the_proxy_apply(
         assert browser_a.cookies["audioarr_csrf"] == token
 
         # Without admin groups the allowed groups decide, and everyone allowed is an admin.
-        await client.patch("/api/v1/auth/proxy", json={"admin_groups": []})
+        await signed_in.patch("/api/v1/auth/proxy", json={"admin_groups": []})
         me = await browser_a.get("/api/v1/auth/me", headers=proxy_headers("anna", "audioarr"))
         assert me.json()["name"] == "anna"
         assert me.json()["role"] == "admin"
@@ -211,7 +211,7 @@ async def test_groups_and_names_from_the_proxy_apply(
         assert refused.json()["name"] == "anna"  # bob is not let in, anna's session stays
 
         # Switched off, the proxy's sessions end.
-        await client.patch("/api/v1/auth/proxy", json={"enabled": False})
+        await signed_in.patch("/api/v1/auth/proxy", json={"enabled": False})
         assert (await browser_a.get("/api/v1/auth/me")).status_code == 401
 
 

@@ -52,6 +52,7 @@ from audioarr.core.downloads import (
 from audioarr.core.hermes.base import Args, NoArgs, ToolError, ToolSpec, compact, iso
 from audioarr.core.hermes.caller import current_caller
 from audioarr.core.hermes.texts import listing, say
+from audioarr.core.hermes.words import quoted
 from audioarr.core.history import record
 from audioarr.core.import_review import ImportReview, review
 from audioarr.core.importer import ImportProblem, ProblemCode
@@ -697,7 +698,7 @@ def option_facts(case: Case, language: HermesLanguage) -> list[dict[str, Any]]:
     and words to pass on."""
     words = _OPTION_WORDS[language]
     choices = _choices(case)
-    named = ", ".join(f"„{name}“" for name in choices)
+    named = ", ".join(f"„{quoted(name)}“" for name in choices)
     facts = []
     for option in options_of(case):
         entry: dict[str, Any] = {
@@ -725,7 +726,7 @@ def option_facts(case: Case, language: HermesLanguage) -> list[dict[str, Any]]:
 def decision_text(case: Case, language: HermesLanguage) -> str:
     """The decision as sentences to pass on: what is wrong, what is possible, which request."""
     texts = _TEXTS[language]
-    title = _title(case)
+    title = quoted(_title(case))
     why = _why(case).rstrip(". ")
     if case.reason is Reason.IMPORT:
         failed = case.job is not None and case.job.status is ImportStatus.FAILED
@@ -743,7 +744,7 @@ def decision_text(case: Case, language: HermesLanguage) -> str:
     else:
         text = texts[case.reason.value].format(title=title, why=why)
     words = _OPTION_WORDS[language]
-    choices = ", ".join(f"„{name}“" for name in _choices(case))
+    choices = ", ".join(f"„{quoted(name)}“" for name in _choices(case))
     named = [words[option].format(choices=choices) for option in options_of(case)]
     if named:
         listed = named[-1]
@@ -1176,8 +1177,8 @@ class Decisions:
             return {
                 "result": "downloading",
                 "message": (
-                    f"Downloading “{release.title}”. AudioARR imports it into Audiobookshelf "
-                    "by itself once it is done."
+                    f"Downloading “{quoted(release.title)}”. AudioARR imports it into "
+                    "Audiobookshelf by itself once it is done."
                 ),
                 "request": await self._summary(session, wish.id),
             }
@@ -1200,7 +1201,7 @@ class Decisions:
             elif args.action == "import_anyway" and choices:
                 raise ToolError(
                     "This import also stopped at an ambiguous folder: pass folder too, one of "
-                    f"{', '.join(f'“{name}”' for name in choices)}."
+                    f"{', '.join(f'“{quoted(name)}”' for name in choices)}."
                 )
             accept: list[ProblemCode] = []
             if args.action == "import_anyway":
@@ -1306,8 +1307,8 @@ class Decisions:
             answer: dict[str, Any] = {
                 "result": "import_started",
                 "message": (
-                    f"AudioARR imports {source} as “{book.title}”, in the background. If it "
-                    "stops at a problem, get_decision shows it."
+                    f"AudioARR imports {source} as “{quoted(book.title)}”, in the background. If "
+                    "it stops at a problem, get_decision shows it."
                 ),
                 "import_id": job.id,
             }

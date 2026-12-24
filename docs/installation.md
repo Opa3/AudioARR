@@ -53,6 +53,14 @@ Hardlinks statt Kopien an, und es braucht keine Pfadzuordnung zwischen den Conta
   qBittorrent, Audiobookshelf, Keycloak, Audible, Hardcover, KI). AudioARR speichert sie
   verschlüsselt in `/config` ([einstellungen.md](einstellungen.md)).
 
+## Rechte des Containers
+
+AudioARR startet als root, gibt `/config` an `PUID:PGID` und läuft danach dauerhaft als dieser
+Nutzer. Mehr kann der Container in der Beispiel-Compose auch nicht: Alle übrigen Rechte von root
+sind weg (`cap_drop`), kein Programm darin bekommt welche dazu (`no-new-privileges`), und sein
+Dateisystem ist bis auf `/config`, `/data` und `/tmp` schreibgeschützt. So wenig wie möglich gilt
+auch für `/data`: AudioARR braucht Bibliothek und Downloads, nicht den ganzen Server.
+
 ## VPN mit gluetun
 
 MyAnonamouse bindet eine Sitzung an die IP oder das ASN, von dem sie kommt. Laufen Prowlarr und

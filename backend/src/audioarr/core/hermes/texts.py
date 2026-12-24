@@ -10,6 +10,7 @@ decisions too (``decisions.py``).
 from datetime import date
 from typing import Any
 
+from audioarr.core.hermes.words import quoted
 from audioarr.core.settings import HermesLanguage
 
 _DE: dict[str, str] = {
@@ -287,6 +288,7 @@ def listing(language: HermesLanguage, items: list[str]) -> str:
 
 def label(language: HermesLanguage, title: str, authors: list[str]) -> str:
     """``„Dune“ von Frank Herbert``, with the first two authors at most."""
+    title, authors = quoted(title), [quoted(author) for author in authors]
     if not authors:
         return say(language, "label.plain", title=title)
     return say(language, "label", title=title, authors=listing(language, authors[:_NAMED_AUTHORS]))

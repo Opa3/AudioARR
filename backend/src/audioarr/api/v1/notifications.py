@@ -123,7 +123,7 @@ async def list_admin_devices(session: SessionDep) -> list[AdminDeviceOut]:
             last_success_at=admin.device.last_success_at,
             last_error=admin.device.last_error,
         )
-        for admin in await admin_devices(session)
+        for admin in await admin_devices(session, utcnow())
     ]
 
 
@@ -136,7 +136,7 @@ async def test_admin_devices(
     settings = store.current
     sent, failed = await try_devices(
         session,
-        [admin.device for admin in await admin_devices(session)],
+        [admin.device for admin in await admin_devices(session, utcnow())],
         PushMessage(
             title="AudioARR",
             body="Die Meldungen für Admins kommen auf diesem Gerät an.",

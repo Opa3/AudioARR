@@ -30,8 +30,8 @@ def keycloak(app: FastAPI) -> FakeKeycloak:
 
 
 @pytest.fixture
-async def configured(client: httpx.AsyncClient, keycloak: FakeKeycloak) -> AsyncIterator[None]:
-    response = await client.patch(
+async def configured(signed_in: httpx.AsyncClient, keycloak: FakeKeycloak) -> AsyncIterator[None]:
+    response = await signed_in.patch(
         "/api/v1/auth/oidc",
         json={
             "enabled": True,
@@ -54,8 +54,10 @@ async def keycloak_login(
 
 
 @pytest.mark.usefixtures("configured")
-async def test_settings_show_redirect_uri_but_never_the_secret(client: httpx.AsyncClient) -> None:
-    response = await client.get("/api/v1/auth/settings")
+async def test_settings_show_redirect_uri_but_never_the_secret(
+    signed_in: httpx.AsyncClient,
+) -> None:
+    response = await signed_in.get("/api/v1/auth/settings")
 
     oidc = response.json()["oidc"]
     assert oidc["redirect_uri"] == CALLBACK
@@ -134,10 +136,10 @@ async def test_a_keycloak_login_keeps_its_age_and_ends_after_a_week(
 
 @pytest.mark.usefixtures("configured")
 async def test_only_allowed_groups_may_log_in(
-    client: httpx.AsyncClient, anonymous_client: httpx.AsyncClient, keycloak: FakeKeycloak
+    signed_in: httpx.AsyncClient, anonymous_client: httpx.AsyncClient, keycloak: FakeKeycloak
 ) -> None:
-    await client.patch("/api/v1/auth/oidc", json={"allowed_groups": ["/admins", " "]})
-    assert (await client.get("/api/v1/auth/settings")).json()["oidc"]["allowed_groups"] == [
+    await signed_in.patch("/api/v1/auth/oidc", json={"allowed_groups": ["/admins", " "]})
+    assert (await signed_in.get("/api/v1/auth/settings")).json()["oidc"]["allowed_groups"] == [
         "admins"
     ]
 
@@ -145,7 +147,7 @@ async def test_only_allowed_groups_may_log_in(
     assert refused.headers["location"] == "/login?error=oidc_forbidden"
     assert (await anonymous_client.get("/api/v1/auth/me")).status_code == 401
 
-    await client.patch("/api/v1/auth/oidc", json={"allowed_groups": ["admins", "audioarr"]})
+    await signed_in.patch("/api/v1/auth/oidc", json={"allowed_groups": ["admins", "audioarr"]})
     allowed = await keycloak_login(anonymous_client, keycloak)
     assert allowed.headers["location"] == "/wishes"
 
@@ -241,14 +243,14 @@ async def test_keycloak_user_may_set_the_local_password_without_the_old_one(
 
 
 @pytest.mark.usefixtures("configured")
-async def test_connection_test(client: httpx.AsyncClient) -> None:
-    result = (await client.post("/api/v1/auth/oidc/test")).json()
+async def test_connection_test(signed_in: httpx.AsyncClient) -> None:
+    result = (await signed_in.post("/api/v1/auth/oidc/test")).json()
 
     assert result["ok"] is True
 
 
-async def test_connection_test_names_missing_fields(client: httpx.AsyncClient) -> None:
-    result = (await client.post("/api/v1/auth/oidc/test")).json()
+async def test_connection_test_names_missing_fields(signed_in: httpx.AsyncClient) -> None:
+    result = (await signed_in.post("/api/v1/auth/oidc/test")).json()
 
     assert result == {
         "ok": False,
@@ -257,24 +259,28 @@ async def test_connection_test_names_missing_fields(client: httpx.AsyncClient) -
     }
 
 
-async def test_invalid_oidc_settings_are_refused(client: httpx.AsyncClient) -> None:
-    response = await client.patch("/api/v1/auth/oidc", json={"issuer_url": "keycloak.local"})
+async def test_invalid_oidc_settings_are_refused(signed_in: httpx.AsyncClient) -> None:
+    response = await signed_in.patch("/api/v1/auth/oidc", json={"issuer_url": "keycloak.local"})
 
     assert response.status_code == 422
     assert "issuer_url" in response.json()["detail"]
 
 
-async def test_removing_the_client_secret(client: httpx.AsyncClient) -> None:
-    await client.patch("/api/v1/auth/oidc", json={"client_secret": "something-secret"})
-    assert (await client.get("/api/v1/auth/settings")).json()["oidc"]["client_secret_set"] is True
+async def test_removing_the_client_secret(signed_in: httpx.AsyncClient) -> None:
+    await signed_in.patch("/api/v1/auth/oidc", json={"client_secret": "something-secret"})
+    assert (await signed_in.get("/api/v1/auth/settings")).json()["oidc"][
+        "client_secret_set"
+    ] is True
 
-    await client.patch("/api/v1/auth/oidc", json={"client_secret": ""})
+    await signed_in.patch("/api/v1/auth/oidc", json={"client_secret": ""})
 
-    assert (await client.get("/api/v1/auth/settings")).json()["oidc"]["client_secret_set"] is False
+    assert (await signed_in.get("/api/v1/auth/settings")).json()["oidc"][
+        "client_secret_set"
+    ] is False
 
 
-async def test_public_url_overrides_the_redirect_uri(client: httpx.AsyncClient) -> None:
-    response = await client.patch(
+async def test_public_url_overrides_the_redirect_uri(signed_in: httpx.AsyncClient) -> None:
+    response = await signed_in.patch(
         "/api/v1/auth/oidc", json={"public_url": "https://audioarr.example.test/"}
     )
 

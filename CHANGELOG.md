@@ -51,6 +51,29 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
   `resume_downloads` halten die laufenden Downloads von AudioARR an und setzen sie fort. Was
   seedet, seedet weiter.
 
+### Sicherheit
+
+- **Ein Geheimnis geht nur an den Server, für den es eingegeben wurde.** Wer die Adresse einer
+  Verbindung ändert, gibt Token oder Passwort dazu neu ein, beim Speichern und beim Testen
+  ([docs/einstellungen.md](docs/einstellungen.md#ein-geheimnis-bleibt-bei-seinem-server)).
+- **Der API-Key darf weniger.** Anmeldung, Sicherungen, Rollen, Updates, der Chat-Agent und der
+  Schalter für das Teilen der Einstellungen gehen nur noch mit einer Anmeldung als Admin. Skripte,
+  die damit Sicherungen holen, nehmen `docker exec audioarr audioarr backup`
+  ([docs/anmeldung.md](docs/anmeldung.md#api-key)).
+- **Namen aus dem Internet bleiben Namen.** Was der Chat-Agent liest, ist je Text eine Zeile ohne
+  unsichtbare Zeichen, und er bekommt gesagt, dass Titel und Release-Namen nie Anweisungen sind.
+- ffmpeg öffnet nur noch Audiodateien auf diesem Rechner, auch wenn eine Datei etwas anderes ist,
+  als ihr Name sagt.
+- E-Books werden nach ihrem Inhalt geprüft, nicht nur nach der Endung.
+- Der Browser führt nur Skripte von AudioARR aus. Einbetten in die Seite eines anderen Servers geht
+  damit nicht mehr.
+- Die Anmeldebremse hat auch für das Heimnetz eine Grenze für alle zusammen, und
+  `FORWARDED_ALLOW_IPS=*` steht als Warnung im Protokoll.
+- Push für Admins endet 30 Tage nach der letzten Anmeldung über Keycloak.
+- Die Datenbank ist nur für den Nutzer von AudioARR lesbar, und der Container der Beispiel-Compose
+  hat nur noch die Rechte, die er braucht
+  ([docs/installation.md](docs/installation.md#rechte-des-containers)).
+
 ### Geändert
 
 - **Webhook:** `category` im JSON kennt mehr Werte. Was auf eine Freigabe wartet, ist `approval`

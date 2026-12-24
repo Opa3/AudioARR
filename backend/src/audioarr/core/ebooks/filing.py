@@ -6,13 +6,16 @@ templates of the audiobook library. These functions do file work and run in a th
 """
 
 import contextlib
+import logging
 import os
 import shutil
 import stat
+import zipfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from audioarr.core.importer.files import HEADER_BYTES
 from audioarr.core.importer.naming import (
     format_position,
     is_safe_name,
@@ -23,8 +26,13 @@ from audioarr.core.importer.naming import (
 from audioarr.core.releases.scoring import EBOOK_FORMATS, name_fits_book
 from audioarr.core.settings import LibrarySettings, TransferMode
 
+logger = logging.getLogger(__name__)
+
 _MAX_ENTRIES = 20_000
 """Guard against a download folder that is no download (a whole disk)."""
+_MAX_BYTES = 2_000_000_000
+"""No e-book is larger, also no scanned one."""
+_CHUNK = 1 << 20
 
 
 class FilingError(Exception):
@@ -49,7 +57,7 @@ class FiledEbook:
 
 
 def ebook_files(source: Path) -> list[Path]:
-    """The e-book files of a download. Links are not followed."""
+    """The e-book files of a download, by name and content. Links are not followed."""
     if _is_ebook(source):
         return [source]
     found: list[Path] = []
@@ -75,13 +83,40 @@ def ebook_files(source: Path) -> list[Path]:
 
 
 def _is_ebook(path: Path) -> bool:
-    if path.suffix.lower().lstrip(".") not in EBOOK_FORMATS:
+    file_format = path.suffix.lower().lstrip(".")
+    if file_format not in EBOOK_FORMATS:
         return False
     try:
         info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= _MAX_BYTES:
+            return False
+        with path.open("rb") as file:
+            header = file.read(HEADER_BYTES)
+        if looks_like(file_format, header) and (file_format != "epub" or _has_book(path)):
+            return True
     except OSError:
         return False
-    return stat.S_ISREG(info.st_mode) and info.st_size > 0
+    logger.warning("%s in a download is no %s file, left out", path.name, file_format.upper())
+    return False
+
+
+def looks_like(file_format: str, header: bytes) -> bool:
+    """Whether a file that starts with ``header`` can be of this e-book format."""
+    if file_format == "epub":
+        return header.startswith(b"PK\x03\x04")
+    if file_format == "pdf":
+        return b"%PDF-" in header  # some have a few bytes in front
+    return header[60:68] in (b"BOOKMOBI", b"TEXtREAd")  # MOBI, AZW3 (Palm database)
+
+
+def _has_book(path: Path) -> bool:
+    """An EPUB is a ZIP with this entry, which says where the book is in it."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            archive.getinfo("META-INF/container.xml")
+    except (zipfile.BadZipFile, KeyError, ValueError, NotImplementedError):
+        return False
+    return True
 
 
 def choose_file(files: Sequence[Path], facts: BookFacts) -> Path:
@@ -173,7 +208,13 @@ def _same_file(source: Path, target: Path) -> bool:
     left, right = source.stat(), target.stat()
     if (left.st_dev, left.st_ino) == (right.st_dev, right.st_ino):
         return True
-    return left.st_size == right.st_size and source.read_bytes() == target.read_bytes()
+    if left.st_size != right.st_size:
+        return False
+    with source.open("rb") as one, target.open("rb") as other:
+        while chunk := one.read(_CHUNK):
+            if chunk != other.read(_CHUNK):
+                return False
+    return True
 
 
 def _transfer(source: Path, target: Path, library: LibrarySettings) -> None:

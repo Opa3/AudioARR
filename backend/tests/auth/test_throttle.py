@@ -64,6 +64,16 @@ def test_the_home_network_still_has_its_limit_per_address() -> None:
     assert throttle.retry_after("192.168.1.20") is not None
 
 
+def test_guessing_from_many_addresses_at_home_ends_too() -> None:
+    """A forged address of the home network is no way around the limit in total."""
+    throttle = LoginThrottle(max_failures=5, max_home_failures=8, window=60, clock=Clock())
+    for number in range(8):
+        throttle.record_failure(f"10.0.0.{number}")
+
+    assert throttle.retry_after("10.0.0.99") is not None
+    assert throttle.retry_after("198.51.100.7") is None, "the internet has a total of its own"
+
+
 def test_memory_stays_bounded() -> None:
     throttle = LoginThrottle(max_clients=10, clock=Clock())
     for number in range(100):

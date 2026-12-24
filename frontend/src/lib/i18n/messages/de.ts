@@ -778,6 +778,8 @@ export const de = {
 	'settings.unsaved': 'Ungespeicherte Änderungen',
 	'settings.invalid': 'Bitte die markierten Felder prüfen.',
 	'settings.error.url': 'Muss mit http:// oder https:// beginnen.',
+	'settings.error.secretAgain':
+		'Die Adresse führt jetzt zu einem anderen Server. Bitte hier neu eingeben, der gespeicherte Wert geht nur an den bisherigen.',
 	'settings.error.required': 'Bitte ausfüllen.',
 	'settings.error.min': 'Mindestens {min}.',
 	'settings.error.max': 'Höchstens {max}.',

@@ -235,11 +235,12 @@ async def test_a_change_is_stored_and_the_secret_never_returned(
 async def test_a_secret_left_out_stays_and_null_removes_it(
     client: httpx.AsyncClient, app: FastAPI
 ) -> None:
-    await client.patch("/api/v1/settings/audiobookshelf", json={"token": ABS_TOKEN})
-
-    kept = await client.patch(
-        "/api/v1/settings/audiobookshelf", json={"url": "http://audiobookshelf:13378"}
+    await client.patch(
+        "/api/v1/settings/audiobookshelf",
+        json={"url": "http://audiobookshelf:13378", "token": ABS_TOKEN},
     )
+
+    kept = await client.patch("/api/v1/settings/audiobookshelf", json={"library_id": "lib_1"})
     assert kept.json()["token_set"] is True
 
     removed = await client.patch("/api/v1/settings/audiobookshelf", json={"token": None})
@@ -381,16 +382,36 @@ async def test_a_test_uses_the_stored_secret_when_it_is_left_out(
     client: httpx.AsyncClient, prowlarr: Remote
 ) -> None:
     await client.patch(
-        "/api/v1/settings/prowlarr", json={"url": "http://old:9696", "api_key": PROWLARR_KEY}
+        "/api/v1/settings/prowlarr",
+        json={"url": "http://prowlarr.test:9696", "api_key": PROWLARR_KEY},
     )
 
-    response = await client.post(
-        "/api/v1/settings/prowlarr/test", json={"url": "http://prowlarr.test:9696"}
-    )
+    response = await client.post("/api/v1/settings/prowlarr/test", json={"usenet": True})
 
     assert response.json()["ok"] is True
     assert prowlarr.requests[0].url.host == "prowlarr.test"
     assert prowlarr.requests[0].headers["X-Api-Key"] == PROWLARR_KEY
+
+
+@pytest.mark.parametrize("method", ["PATCH", "POST"])
+async def test_a_stored_secret_does_not_go_to_another_server(
+    client: httpx.AsyncClient, app: FastAPI, prowlarr: Remote, method: str
+) -> None:
+    await client.patch(
+        "/api/v1/settings/prowlarr", json={"url": "http://old:9696", "api_key": PROWLARR_KEY}
+    )
+    path = "/api/v1/settings/prowlarr" + ("/test" if method == "POST" else "")
+
+    refused = await client.request(method, path, json={"url": "http://prowlarr.test:9696"})
+
+    assert refused.status_code == 422
+    [error] = refused.json()["detail"]
+    assert error["loc"] == ["body", "api_key"]
+    assert prowlarr.requests == []
+    assert _store(app).current.prowlarr.url == "http://old:9696"
+
+    entered = {"url": "http://prowlarr.test:9696", "api_key": PROWLARR_KEY}
+    assert (await client.request(method, path, json=entered)).status_code == 200
 
 
 async def test_a_failed_test_reports_without_the_secret(

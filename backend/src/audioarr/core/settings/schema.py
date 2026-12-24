@@ -7,6 +7,7 @@ migration, only a default.
 
 import ipaddress
 import re
+from collections.abc import Mapping
 from enum import StrEnum
 from typing import Annotated, Any, ClassVar, get_args
 
@@ -43,6 +44,11 @@ class SettingsSection(BaseModel):
 
     section: ClassVar[str]
     """Prefix of the keys in the ``settings`` table."""
+
+    secret_destinations: ClassVar[Mapping[str, tuple[str, ...]]] = {}
+    """For every secret that goes to an address from this section the fields that make up the
+    address, the host first. With another server in them the secret has to be entered again
+    (``core/settings/destinations.py``)."""
 
     @classmethod
     def secret_fields(cls) -> frozenset[str]:
@@ -207,6 +213,7 @@ class LibrarySettings(SettingsSection):
 
 class ProwlarrSettings(SettingsSection):
     section: ClassVar[str] = "prowlarr"
+    secret_destinations: ClassVar[Mapping[str, tuple[str, ...]]] = {"api_key": ("url",)}
 
     url: BaseUrl = ""
     api_key: SecretStr | None = None
@@ -219,6 +226,10 @@ class ProwlarrSettings(SettingsSection):
 
 class QbittorrentSettings(SettingsSection):
     section: ClassVar[str] = "qbittorrent"
+    secret_destinations: ClassVar[Mapping[str, tuple[str, ...]]] = {
+        "password": ("url",),
+        "api_key": ("url",),
+    }
 
     url: BaseUrl = ""
     username: TrimmedStr = ""
@@ -236,6 +247,7 @@ class SabnzbdSettings(SettingsSection):
     """The Usenet download client (AP-048)."""
 
     section: ClassVar[str] = "sabnzbd"
+    secret_destinations: ClassVar[Mapping[str, tuple[str, ...]]] = {"api_key": ("url",)}
 
     url: BaseUrl = ""
     api_key: SecretStr | None = None
@@ -271,6 +283,7 @@ type DownloadClientSettings = QbittorrentSettings | SabnzbdSettings
 
 class AudiobookshelfSettings(SettingsSection):
     section: ClassVar[str] = "audiobookshelf"
+    secret_destinations: ClassVar[Mapping[str, tuple[str, ...]]] = {"token": ("url",)}
 
     url: BaseUrl = ""
     token: SecretStr | None = None
@@ -330,6 +343,9 @@ class OidcSettings(SettingsSection):
     """Login via Keycloak (any OpenID Connect provider works)."""
 
     section: ClassVar[str] = "oidc"
+    secret_destinations: ClassVar[Mapping[str, tuple[str, ...]]] = {
+        "client_secret": ("issuer_url",)
+    }
 
     enabled: bool = False
     issuer_url: BaseUrl = ""
@@ -497,6 +513,10 @@ def _fallbacks(value: tuple[AiProvider, ...]) -> tuple[AiProvider, ...]:
 
 class AiSettings(SettingsSection):
     section: ClassVar[str] = "ai"
+    secret_destinations: ClassVar[Mapping[str, tuple[str, ...]]] = {
+        "ollama_api_key": ("ollama_url",),
+        "openai_compatible_api_key": ("openai_compatible_url",),
+    }
 
     provider: AiProvider = AiProvider.NONE
     ollama_url: BaseUrl = ""
@@ -560,6 +580,7 @@ class SearxngSettings(SettingsSection):
     """Web search through an own SearXNG instance (UP-11, ``docs/websuche.md``)."""
 
     section: ClassVar[str] = "searxng"
+    secret_destinations: ClassVar[Mapping[str, tuple[str, ...]]] = {"api_key": ("url",)}
 
     enabled: bool = False
     url: BaseUrl = SEARXNG_DEFAULT_URL
@@ -924,6 +945,7 @@ class AdminPushSettings(ChannelSettings):
 
 class NtfySettings(ChannelSettings):
     section: ClassVar[str] = "ntfy"
+    secret_destinations: ClassVar[Mapping[str, tuple[str, ...]]] = {"token": ("url",)}
 
     url: BaseUrl = "https://ntfy.sh"
     topic: TrimmedStr = ""
@@ -933,6 +955,9 @@ class NtfySettings(ChannelSettings):
 
 class MatrixSettings(ChannelSettings):
     section: ClassVar[str] = "matrix"
+    secret_destinations: ClassVar[Mapping[str, tuple[str, ...]]] = {
+        "access_token": ("homeserver_url",)
+    }
 
     homeserver_url: BaseUrl = ""
     """For example ``https://matrix.example.org``."""
@@ -973,6 +998,9 @@ class EmailSettings(ChannelSettings):
     people who wished something."""
 
     section: ClassVar[str] = "email"
+    secret_destinations: ClassVar[Mapping[str, tuple[str, ...]]] = {
+        "password": ("host", "port", "security")
+    }
 
     notify_requesters: bool = False
     """Tell portal users by e-mail when their wish is approved, rejected or in the library
@@ -1202,6 +1230,7 @@ class FilmarrSettings(SettingsSection):
     """
 
     section: ClassVar[str] = "filmarr"
+    secret_destinations: ClassVar[Mapping[str, tuple[str, ...]]] = {"api_key": ("url",)}
 
     url: BaseUrl = ""
     """How AudioARR reaches Filmarr, for example ``http://filmarr:8586``."""
