@@ -72,7 +72,7 @@ Hermes zeigt die Werkzeuge danach als `mcp_audioarr_<name>`:
 | `queue` | Was gerade lädt, einsortiert oder umgewandelt wird, über qBittorrent und SABnzbd, und was hängt (`limit` bis 50) | nein |
 | `whats_new` | Was in den letzten Tagen in die Bibliothek kam, auch E-Books (`days`, Standard 7, bis 60; `kind`, `limit`) | nein |
 | `whats_coming` | Was bald erscheint und die Bibliothek betrifft: Angefragtes, die nächsten Bände ihrer Serien, beobachtete Autoren (`days`, Standard 14, bis 60; `language`, `limit`). `automatic`: AudioARR holt es am Erscheinungstag selbst | nein |
-| `service_status` | Ob Prowlarr, die Download-Clients, Audiobookshelf und die eingerichteten Extras (SearXNG, Filmarr) antworten, dieselbe Prüfung wie auf der Seite „System“ | nein |
+| `service_status` | Ob Prowlarr, die Download-Clients, Audiobookshelf und die eingerichteten Extras (SearXNG, Filmarr) antworten, dieselbe Prüfung wie auf der Seite „System“. Bei einem Ausfall auch, seit wann (`since`) | nein |
 | `answer_language_question` | Die Rückfrage zur anderen Sprache beantworten (`accept`: ja oder nein). Ohne Eingriffe über den Agenten nur bei eigenen Anfragen | ja |
 | `answer_question` | Eine andere Frage zu einer Anfrage unter dem Login des Agenten beantworten (`answer`: `yes` oder `no`, bei einer Frage in eigenen Worten `text` zu „yes“). „no“ kann die Anfrage beenden | ja |
 | `cancel_request` | Eine offene Anfrage abbrechen, die über den Agenten kam (nach einer schon bestehenden Anfrage nur zu fragen, reicht nicht). Mit Eingriffen über den Agenten jede offene Anfrage, auch einen einzelnen Band einer Serie | ja |
@@ -243,14 +243,14 @@ Agenten, dass er dir Satz und Möglichkeiten zeigt und erst auf deine Antwort ha
 
 ## Was der Agent zurückgemeldet bekommt
 
-Rückmeldungen gibt es nur zu Anfragen, die der Agent verfolgt: die er selbst angelegt hat, und
-die schon bestanden, als jemand ihn danach fragte (`request_audiobook` antwortet dann
+Rückmeldungen gibt es nur zu Anfragen, die der Agent verfolgt: die er selbst angelegt hat, und die
+schon bestanden, als jemand ihn danach fragte (`request_audiobook` antwortet dann
 `already_requested` und verfolgt die Anfrage ab da). Im Verlauf steht dafür das Ereignis
-`hermes.follow`, ebenso nach `get_status` zu einer offenen Anfrage. Bei einer Serienanfrage
-zählen ihre Bände mit. Zwei Ausnahmen: Mit Eingriffen über den Agenten kommen `decision` und
-`approval` (Tabelle unten) zu jeder Anfrage. Mit „Alle Anfragen melden“ (`hermes.all_requests`)
-kommt alles außer den Rückfragen (`question`) zu jeder Anfrage; eine Rückfrage beantwortet nur,
-wer angefragt hat.
+`hermes.follow`, ebenso nach `get_status` zu einer offenen Anfrage. Bei einer Serienanfrage zählen
+ihre Bände mit. Drei Ausnahmen: Ausfälle von Diensten (`service`) kommen immer. Mit Eingriffen
+über den Agenten kommen `decision` und `approval` (Tabelle unten) zu jeder Anfrage. Mit „Alle
+Anfragen melden“ (`hermes.all_requests`) kommt alles außer den Rückfragen (`question`) zu jeder
+Anfrage; eine Rückfrage beantwortet nur, wer angefragt hat.
 
 | `kind` | Wann | Ereignis im Verlauf |
 | --- | --- | --- |
@@ -265,6 +265,7 @@ wer angefragt hat.
 | `rejected` | Ein Admin hat die Anfrage abgelehnt, mit Grund | `wish.rejected` |
 | `decision` | Nur mit Eingriffen über den Agenten, für jede Anfrage: Ein Import hielt an oder schlug fehl. Statt `problem`, mit den Möglichkeiten (`decision`). Bleibt aus, wenn schon entschieden ist, bis die Nachricht rausgeht | `import.needs_attention`, `import.failed` |
 | `approval` | Nur mit Eingriffen über den Agenten: Jemand wünscht sich etwas, das auf Freigabe wartet | `wish.created` |
+| `service` | Ein Dienst ist ausgefallen, lehnt den Zugang ab oder ist wieder da, wie in Filmarr. Kommt immer, welchen Anfragen der Agent auch folgt: Ist Prowlarr weg, bewegt sich keine. Bestätigt erst eine zweite Prüfung den Ausfall ([benachrichtigungen.md](benachrichtigungen.md#ausfall-der-dienste)) | `service.down`, `service.up` |
 | `test` | „Verbindung testen“ | – |
 
 `wish.not_found` schreibt AudioARR selbst, sobald eine Anfrage ohne Release dasteht
@@ -348,6 +349,10 @@ Bei `decision` und `approval` steht statt `question` ein `decision`:
   "details_with": "get_decision"
 }
 ```
+
+Bei `service` heißt `event_type` `service.down` oder `service.up`, und statt der Felder zur
+Anfrage steht `service` mit `kind` (`prowlarr`), `name`, `state` (`down`, `refused` oder `ok`),
+`since` und `problem`.
 
 `library_url` kommt bei `available` dazu, `question` nur bei `kind: question`, `decision` nur
 bei `decision` und `approval`. `link` gibt es, wenn AudioARR seine eigene Adresse kennt

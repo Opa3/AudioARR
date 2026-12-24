@@ -19,11 +19,13 @@ from audioarr.db.models import (
     Book,
     Download,
     DownloadStage,
+    EbookFollower,
     EbookRequest,
     EbookStatus,
     HermesAccess,
     HistoryEvent,
     LibraryItem,
+    ServiceState,
     User,
     Wish,
     WishStatus,
@@ -196,6 +198,28 @@ async def test_a_service_that_is_down_is_named_with_its_problem_only_for_admins(
         "Nicht eingerichtet: SABnzbd."
     )
     assert "prowlarr.test" not in str(for_sam)
+
+
+async def test_a_service_that_is_down_says_since_when(
+    tools: HermesTools, health: Health, session_factory: Sessions
+) -> None:
+    health.break_("prowlarr", "Prowlarr ist nicht erreichbar")
+    async with session_factory() as session:
+        session.add(
+            ServiceState(
+                name="prowlarr",
+                checked_at=NOW,
+                failing_since=NOW - timedelta(hours=2),
+                last_ok_at=NOW - timedelta(hours=2, minutes=2),
+            )
+        )
+        await session.commit()
+
+    prowlarr, qbittorrent, *_rest = (await tools.call("service_status", {}))["services"]
+
+    assert prowlarr["since"] == "2026-12-01T10:00:00+00:00"
+    assert prowlarr["last_ok_at"] == "2026-12-01T09:58:00+00:00"
+    assert "since" not in qbittorrent
 
 
 async def test_nothing_connected_yet(tools: HermesTools, health: Health) -> None:
@@ -438,6 +462,44 @@ async def test_a_series_request_and_an_ebook(tools: HermesTools, session_factory
     )
     assert ebook["text"] == "„Der Hobbit“ von J. R. R. Tolkien (E-Book) lädt."
     assert (ebook["kind"], ebook["status"]) == ("ebook", "downloading")
+
+
+async def test_an_ebook_several_people_asked_for_is_everyones(
+    tools: HermesTools, session_factory: Sessions, store: SettingsStore
+) -> None:
+    await _people(session_factory, store)
+    download = await _add(
+        session_factory,
+        Download(client="sabnzbd", name="hobbit", stage=DownloadStage.DOWNLOADING, progress=0.1),
+    )
+    loading = await _add(
+        session_factory, _ebook(status=EbookStatus.DOWNLOADING, download_id=download)
+    )
+    done = await _add(
+        session_factory,
+        _ebook(
+            "Das Silmarillion",
+            status=EbookStatus.DONE,
+            done_at=NOW - timedelta(days=1),
+            abs_item_id="li_silmarillion",
+        ),
+    )
+
+    hidden = await tools.call("get_status", {"query": "Hobbit", "person": SAM})
+    for request_id in (loading, done):
+        await _add(session_factory, EbookFollower(request_id=request_id, login="sam"))
+    status = await tools.call("get_status", {"query": "Silmarillion", "person": SAM})
+    queue = await tools.call("queue", {"person": SAM})
+    new = await tools.call("whats_new", {"person": SAM})
+
+    assert hidden["result"] == "unknown"
+    link = "https://abs.example.org/audiobookshelf/item/li_silmarillion"
+    assert status["text"].endswith("(E-Book) ist in Audiobookshelf.")
+    assert status["library_url"] == link
+    assert [entry["title"] for entry in queue["downloads"]] == ["Der Hobbit"]
+    assert [entry["library_url"] for entry in new["titles"]] == [link]
+    # That Alex asked first is not Sam's to know.
+    assert "alex" not in str((status, queue, new))
 
 
 async def test_a_title_is_found_whatever_its_umlauts_and_capitals(

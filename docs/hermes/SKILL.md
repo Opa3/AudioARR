@@ -106,6 +106,12 @@ Every answer has a finished sentence in `text`: pass it on, in the person's lang
 E-books can show up in `get_status`, `queue` and `whats_new` (`kind` `ebook`). They are
 requested in AudioARR's own app, not here: say so when someone wants one.
 
+### Outages
+
+With reports switched on, AudioARR also says when a service is away and when it is back
+("Prowlarr ist nicht erreichbar."). That is news for the person, not a task for you.
+`mcp_audioarr_service_status` tells how it is now, and `since` when it went away.
+
 ## Decisions (only when `mcp_audioarr_list_decisions` is there)
 
 AudioARR then lets you answer what waits for an admin, for every request: imports that
