@@ -27,15 +27,18 @@ from sqlalchemy.orm import InstrumentedAttribute, aliased, selectinload
 from audioarr.core.discover.calendar import CalendarEntry, CalendarRequest, Reason, load_calendar
 from audioarr.core.discover.rows import book_options, viewer_of
 from audioarr.core.downloads import ACTIVE_STAGES, CLIENT_NAMES
+from audioarr.core.ebooks.people import followers_of
 from audioarr.core.hermes.base import Args, NoArgs, ToolError, ToolSpec, compact, iso
 from audioarr.core.hermes.caller import Caller, current_caller
 from audioarr.core.hermes.follow import follow
 from audioarr.core.hermes.texts import day, duration, label, listing, percent, say
-from audioarr.core.library.links import book_links
+from audioarr.core.library.links import book_links, ebook_link
 from audioarr.core.library.unlocks import locked_books
 from audioarr.core.progress import Hint, RequestProgress, Stage, request_progress
+from audioarr.core.service_names import SERVICE_NAMES
 from audioarr.core.settings import AppSettings, HermesLanguage, HermesSettings, SettingsStore
 from audioarr.core.system.checks import CheckStatus, HealthReport
+from audioarr.core.system.outages import service_states
 from audioarr.core.types import Language
 from audioarr.core.users import can_request, find_user
 from audioarr.core.wishes import OPEN_STATUSES
@@ -45,6 +48,7 @@ from audioarr.db.models import (
     BookAuthor,
     Download,
     DownloadStage,
+    EbookFollower,
     EbookRequest,
     EbookStatus,
     LibraryItem,
@@ -64,15 +68,6 @@ _CANDIDATES = 40
 _SEVERAL = 10
 """Titles named at most when a name fits several."""
 
-SERVICES = {
-    "prowlarr": "Prowlarr",
-    "qbittorrent": "qBittorrent",
-    "sabnzbd": "SABnzbd",
-    "audiobookshelf": "Audiobookshelf",
-    "searxng": "SearXNG",
-    "filmarr": "Filmarr",
-}
-"""The health checks that ask a service, and its name."""
 _NEEDED = frozenset({"prowlarr", "qbittorrent", "sabnzbd", "audiobookshelf"})
 """Named when they are not set up; the others are extras."""
 
@@ -460,7 +455,7 @@ class StatusTools:
         """What a name means and where it stands: ``text`` and the facts."""
         name = self._name(target)
         if target.ebook is not None:
-            return self._ebook_view(target.ebook, name)
+            return self._ebook_view(target.ebook, name, caller)
         book, wish = target.book, target.wish
         facts: dict[str, Any] = {
             "kind": "audiobook" if book is not None else "series",
@@ -502,7 +497,13 @@ class StatusTools:
         facts |= {"status": request["status"], "library_url": request.get("library_url")}
         return {"text": request["text"], **compact(facts), "request": request}
 
-    def _ebook_view(self, request: EbookRequest, name: str) -> dict[str, Any]:
+    def _ebook_url(self, request: EbookRequest) -> str | None:
+        """Its page in Audiobookshelf, once the book is there."""
+        if request.status is not EbookStatus.DONE:
+            return None
+        return ebook_link(self._settings.audiobookshelf, request.abs_item_id)
+
+    def _ebook_view(self, request: EbookRequest, name: str, caller: Caller) -> dict[str, Any]:
         return {
             "text": self._say("state", title=name, state=self._ebook_phrase(request)),
             **compact(
@@ -512,12 +513,15 @@ class StatusTools:
                     "authors": list(request.authors),
                     "language": request.language.value,
                     "status": request.status.value,
-                    "requested_by": request.requested_by,
+                    "library_url": self._ebook_url(request),
+                    "requested_by": _shown_requester(caller, request.requested_by),
                 }
             ),
         }
 
     def _ebook_phrase(self, request: EbookRequest) -> str:
+        if request.status is EbookStatus.DONE and request.abs_item_id is not None:
+            return self._say("stage.available")
         key = {
             EbookStatus.AWAITING_APPROVAL: "stage.awaiting_approval",
             EbookStatus.SEARCHING: "stage.searching",
@@ -689,6 +693,7 @@ class StatusTools:
                 )
             )
         }
+        also = await followers_of(session, [request.id for request in ebooks.values()])
         items = []
         for download in rows:
             wish, ebook = download.wish, ebooks.get(download.id)
@@ -699,7 +704,8 @@ class StatusTools:
                 if ebook is not None
                 else None
             )
-            if caller.only_own and requested_by != caller.login:
+            joined = ebook is not None and caller.login in also.get(ebook.id, ())
+            if caller.only_own and requested_by != caller.login and not joined:
                 continue
             if wish is not None:
                 name, title = wish_label(self._language, wish), _plain_title(wish)
@@ -719,7 +725,7 @@ class StatusTools:
                         "kind": "ebook" if ebook is not None else "audiobook",
                         "request_id": wish.id if wish is not None else None,
                         "title": title,
-                        "requested_by": requested_by,
+                        "requested_by": _shown_requester(caller, requested_by),
                         # A person who may only request never sees releases, as in the app.
                         "release": None if caller.only_own else download.name,
                         "client": CLIENT_NAMES.get(download.client, download.client),
@@ -881,6 +887,7 @@ class StatusTools:
                 "authors": list(request.authors),
                 "language": request.language.value,
                 "arrived_at": iso(request.done_at),
+                "library_url": self._ebook_url(request),
                 "text": ebook_label(self._language, request),
             }
             found.append((request.done_at, compact(facts)))
@@ -969,11 +976,13 @@ class StatusTools:
         if self._health is None:  # pragma: no cover - main.py always gives it
             raise ToolError("AudioARR cannot check its services from here.")
         report = await self._health()
+        async with self._sessions() as session:
+            states = {state.name: state for state in await service_states(session)}
         # What a service answered can name addresses of the network: only for admins.
         in_detail = not current_caller().only_own
         services, problems, missing, details = [], [], [], []
         for check in report.checks:
-            name = SERVICES.get(check.name)
+            name = SERVICE_NAMES.get(check.name)
             if name is None:
                 continue
             if check.status is CheckStatus.SKIPPED:
@@ -981,6 +990,7 @@ class StatusTools:
                     missing.append(name)
                 continue
             down = check.status is not CheckStatus.OK
+            state = states.get(check.name)
             detail = cut(check.message) if down and in_detail else None
             if down:
                 problems.append(self._say("status.down", name=name))
@@ -994,6 +1004,9 @@ class StatusTools:
                         "state": "down" if down else "ok",
                         "version": check.version,
                         "checked_at": iso(check.checked_at),
+                        # Since when it fails and when it last answered, from the regular checks.
+                        "since": iso(state.failing_since) if down and state else None,
+                        "last_ok_at": iso(state.last_ok_at) if down and state else None,
                         "problem": detail,
                     }
                 )
@@ -1040,8 +1053,17 @@ def _fetched(entry: CalendarEntry) -> bool:
 
 
 def _visible(caller: Caller) -> list[ColumnElement[bool]]:
-    """The e-book requests the caller sees."""
-    return [EbookRequest.requested_by == caller.login] if caller.only_own else []
+    """The e-book requests the caller sees: a person who may only request sees what they asked
+    for, also when someone else asked first (``core/ebooks/people.py``)."""
+    if not caller.only_own:
+        return []
+    followed = select(EbookFollower.request_id).where(EbookFollower.login == caller.login)
+    return [or_(EbookRequest.requested_by == caller.login, EbookRequest.id.in_(followed))]
+
+
+def _shown_requester(caller: Caller, login: str | None) -> str | None:
+    """Who asked. A person who may only request does not learn who else did."""
+    return None if caller.only_own and login != caller.login else login
 
 
 def _holds(column: InstrumentedAttribute[str], term: str) -> ColumnElement[bool]:

@@ -39,6 +39,8 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
   Migration 0043 (`users.chat_name`, `users.hermes_access`).
 - **„Alle Anfragen melden“** (Einstellungen → Hermes, ab Werk aus): Rückmeldungen an den Agenten
   auch zu Anfragen aus der Oberfläche und der Request-App.
+- **Der Chat-Agent meldet Ausfälle**, wie in Filmarr: Ein Dienst ist nicht erreichbar, lehnt den
+  Zugang ab oder ist wieder da. Kommt, sobald „Rückmeldungen senden“ an ist.
 - **Downloads anhalten über den Agenten**, wenn Eingriffe über ihn an sind: `pause_downloads` und
   `resume_downloads` halten die laufenden Downloads von AudioARR an und setzen sie fort. Was
   seedet, seedet weiter.

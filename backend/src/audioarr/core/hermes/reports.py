@@ -21,6 +21,9 @@ every request: an import that stopped or failed, and a request that waits for ap
 reports carry the options of ``get_decision`` (``decision``), and a stopped import of a followed
 request is reported that way instead of as a problem.
 
+An outage of a service, and its end, is reported whatever the agent follows
+(``SERVICE_EVENTS``).
+
 Questions go only to the agent whose request it is: with ``hermes.all_requests`` too, only for
 the requests it follows. While the agent tells people apart (``caller.py``), those of its admins
 count as its own.
@@ -47,6 +50,7 @@ from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from audioarr.core.hermes.base import compact
 from audioarr.core.hermes.caller import agent_logins
 from audioarr.core.hermes.decisions import Reason, decides, decision_report
 from audioarr.core.hermes.follow import FOLLOW_EVENT, is_followed
@@ -55,7 +59,9 @@ from audioarr.core.library.links import book_links
 from audioarr.core.notifications.messages import wish_title
 from audioarr.core.question_state import still_open
 from audioarr.core.question_words import answer_words, question_sentence
+from audioarr.core.service_names import SERVICE_NAMES, outage_page
 from audioarr.core.settings import AppSettings, HermesLanguage, HermesSettings
+from audioarr.core.system.checks import Reach
 from audioarr.core.types import Language
 from audioarr.core.wishes import OPEN_STATUSES, owned_item
 from audioarr.db.base import utcnow
@@ -99,6 +105,11 @@ a request without a release is worth telling: a release to pick by hand, a faile
 _STILL_SEARCHING = frozenset({WishStatus.PENDING, WishStatus.SEARCHING})
 
 
+SERVICE_EVENTS = frozenset({"service.down", "service.up"})
+"""What the agent hears whatever it follows: with a service away, nothing it asked for moves
+(``core/system/outages.py``)."""
+
+
 class Kind(StrEnum):
     AVAILABLE = "available"
     NOT_FOUND = "not_found"
@@ -114,6 +125,8 @@ class Kind(StrEnum):
     """An import stopped or failed and waits for an admin (``decisions.py``)."""
     APPROVAL = "approval"
     """A request waits for approval (``decisions.py``)."""
+    SERVICE = "service"
+    """A service is away, refuses the access, or is back."""
     TEST = "test"
 
 
@@ -175,6 +188,9 @@ _TEXTS: dict[HermesLanguage, dict[str, str]] = {
         "reason": "Grund: {reason}",
         "asked": "{question} (Anfrage {id})",
         "asked_again": "Noch offen: {question} (Anfrage {id})",
+        "service_down": "{service} ist nicht erreichbar.",
+        "service_refused": "{service} lässt AudioARR nicht herein.",
+        "service_up": "{service} ist wieder erreichbar.",
         "test": "AudioARR ist mit dem Agenten verbunden. So kommen Rückmeldungen zu Anfragen an.",
     },
     HermesLanguage.EN: {
@@ -204,6 +220,9 @@ _TEXTS: dict[HermesLanguage, dict[str, str]] = {
         "reason": "Reason: {reason}",
         "asked": "{question} (request {id})",
         "asked_again": "Still open: {question} (request {id})",
+        "service_down": "{service} is not reachable.",
+        "service_refused": "{service} does not let AudioARR in.",
+        "service_up": "{service} is reachable again.",
         "test": "AudioARR is connected to the agent. This is how news about requests arrive.",
     },
 }
@@ -221,7 +240,11 @@ class Report:
 def wanted(event: HistoryEvent, settings: HermesSettings) -> bool:
     """Whether ``event`` may become a report. Whether its request is followed is decided when
     sending."""
-    if not settings.webhook_enabled or event.wish_id is None:
+    if not settings.webhook_enabled:
+        return False
+    if event.event_type in SERVICE_EVENTS:
+        return True
+    if event.wish_id is None:
         return False
     return event.event_type in EVENT_KINDS or (
         event.event_type in ADMIN_EVENTS and decides(settings)
@@ -252,7 +275,11 @@ async def report_for(
     ``wish`` needs ``book``, ``series`` and ``parent`` loaded.
     """
     hermes = settings.hermes
-    if wish is None or not hermes.webhook_enabled:
+    if not hermes.webhook_enabled:
+        return None
+    if event.event_type in SERVICE_EVENTS:
+        return _service_report(event, hermes, base_url=base_url)
+    if wish is None:
         return None
     if event.event_type in ADMIN_EVENTS and decides(hermes):
         return await _decision(session, event, wish, hermes, base_url=base_url)
@@ -349,6 +376,39 @@ async def report_for(
         **facts,
     }
     return Report(kind=kind, text=text, payload=payload)
+
+
+def _service_report(event: HistoryEvent, settings: HermesSettings, *, base_url: str) -> Report:
+    """A service went away or is back, in the shape Filmarr reports it."""
+    data = event.data
+    service = str(data.get("service") or "")
+    name = SERVICE_NAMES.get(service) or str(data.get("name") or "?")
+    down = event.event_type == "service.down"
+    refused = down and data.get("state") == Reach.REFUSED.value
+    key = "service_up" if not down else "service_refused" if refused else "service_down"
+    text = _TEXTS[settings.language][key].format(service=name)
+    link = f"{base_url}{outage_page(service, refused=refused)}" if base_url and down else None
+    if link:
+        text = f"{text} {link}"
+    payload = {
+        "source": SOURCE,
+        "event_type": event.event_type,
+        "kind": Kind.SERVICE.value,
+        "text": text,
+        "language": settings.language.value,
+        "message": event.message,
+        "link": link,
+        "service": compact(
+            {
+                "kind": service or None,
+                "name": name,
+                "state": str(data.get("state") or "down") if down else "ok",
+                "since": data.get("since"),
+                "problem": (data.get("error") or None) if down else None,
+            }
+        ),
+    }
+    return Report(kind=Kind.SERVICE, text=text, payload=payload)
 
 
 async def _decision(

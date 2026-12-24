@@ -503,7 +503,7 @@ class NotificationRunner:
         wish: Wish | None,
         settings: AppSettings,
     ) -> list[_Target]:
-        """The report to the chat agent, for a request it follows."""
+        """The report to the chat agent, for a request it follows or a service."""
         base = link_base(settings.notifications.link_url, settings.oidc.public_url)
         report = await report_for(session, event, wish, settings, base_url=base)
         if report is None:

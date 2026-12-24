@@ -19,7 +19,7 @@ export const hermesEn = {
 	'settings.hermes.reports': 'Reports to the agent',
 	'settings.hermes.webhookEnabled': 'Send reports',
 	'settings.hermes.webhookEnabledHelp':
-		'Only for requests that came through the agent: available, nothing found yet, problem, cancelled, and the question whether the edition in the other language will do. With decisions through the agent, for every request: a stopped import and a request waiting for approval, each with its options.',
+		'Only for requests that came through the agent: available, nothing found yet, problem, cancelled, and the question whether the edition in the other language will do. With decisions through the agent, for every request: a stopped import and a request waiting for approval, each with its options. Always: a service is away or back.',
 	'settings.hermes.allRequests': 'Report every request',
 	'settings.hermes.allRequestsHelp':
 		'Also report what becomes of requests made in the web interface. Questions still go only to the person who requested.',

@@ -272,6 +272,59 @@ async def test_a_finished_request_is_reported_with_the_link_into_the_library(
     assert len(adapters.agent.posted) == 1
 
 
+@pytest.mark.parametrize(
+    ("event_type", "data", "text", "service"),
+    [
+        (
+            "service.down",
+            {"service": "prowlarr", "state": "down", "error": "antwortet nicht"},
+            "Prowlarr ist nicht erreichbar. https://audioarr.example.org/system",
+            {"kind": "prowlarr", "name": "Prowlarr", "state": "down", "problem": "antwortet nicht"},
+        ),
+        (
+            "service.down",
+            {"service": "sabnzbd", "state": "refused", "error": "API-Key falsch"},
+            "SABnzbd lässt AudioARR nicht herein. "
+            "https://audioarr.example.org/settings/connections#sabnzbd-title",
+            {
+                "kind": "sabnzbd",
+                "name": "SABnzbd",
+                "state": "refused",
+                "problem": "API-Key falsch",
+            },
+        ),
+        (
+            "service.up",
+            {"service": "prowlarr"},
+            "Prowlarr ist wieder erreichbar.",
+            {"kind": "prowlarr", "name": "Prowlarr", "state": "ok"},
+        ),
+    ],
+)
+async def test_an_outage_is_reported_whatever_the_agent_follows(
+    session_factory: Sessions,
+    runner: NotificationRunner,
+    adapters: FakeAgentAdapters,
+    event_type: str,
+    data: dict[str, Any],
+    text: str,
+    service: dict[str, Any],
+) -> None:
+    since = "2026-12-01T10:00:00+00:00"
+    async with session_factory() as session:
+        event = record(session, event_type, "Prowlarr", data={**data, "since": since})
+        await session.commit()
+
+    assert await runner.collect() == 1
+    await _send(runner, event.id)
+
+    [(payload, delivery_id)] = adapters.agent.posted
+    assert (payload["event_type"], payload["kind"]) == (event_type, "service")
+    assert payload["text"] == text
+    assert payload["service"] == {**service, "since": since}
+    assert delivery_id == f"audioarr-{event.id}-service"
+
+
 async def test_requests_the_agent_does_not_follow_stay_quiet(
     runner: NotificationRunner, session_factory: Sessions, adapters: FakeAgentAdapters
 ) -> None:

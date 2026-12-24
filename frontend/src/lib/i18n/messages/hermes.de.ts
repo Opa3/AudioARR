@@ -19,7 +19,7 @@ export const hermesDe = {
 	'settings.hermes.reports': 'Rückmeldungen an den Agenten',
 	'settings.hermes.webhookEnabled': 'Rückmeldungen senden',
 	'settings.hermes.webhookEnabledHelp':
-		'Nur zu Anfragen, die über den Agenten kamen: fertig, noch nichts gefunden, Problem, abgebrochen, und die Rückfrage, ob die Ausgabe in der anderen Sprache recht ist. Mit Eingriffen über den Agenten zu allen Anfragen: ein angehaltener Import und eine Anfrage, die auf Freigabe wartet, jeweils mit den Möglichkeiten.',
+		'Nur zu Anfragen, die über den Agenten kamen: fertig, noch nichts gefunden, Problem, abgebrochen, und die Rückfrage, ob die Ausgabe in der anderen Sprache recht ist. Mit Eingriffen über den Agenten zu allen Anfragen: ein angehaltener Import und eine Anfrage, die auf Freigabe wartet, jeweils mit den Möglichkeiten. Immer: ein Dienst ist ausgefallen oder wieder da.',
 	'settings.hermes.allRequests': 'Alle Anfragen melden',
 	'settings.hermes.allRequestsHelp':
 		'Auch zu Anfragen aus der Oberfläche melden, was aus ihnen wird. Rückfragen gehen weiter nur an die Person, die angefragt hat.',
