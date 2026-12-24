@@ -68,7 +68,9 @@ Platz auf Ultrawide-Monitoren. Darunter sieht alles aus wie bisher.
 - Der Inhalt steht mittig und ist höchstens 2048 px breit, ab 2800 px Fensterbreite 2560 px
   (`--frame`, angewandt mit `uw:frame-x` auf `main` und die Kopfleiste).
 - Listen stehen in mehreren Spalten (`uw-rows`). Die Karten der Einstellungen, der Systemseite und
-  der Statistik fließen in Spalten (`uw-cards`).
+  der Statistik fließen in Spalten (`uw-cards`). Jede Karte ist dafür ein direktes Kind der Liste,
+  ein Rahmen um mehrere zählt als eine. Brauchen die Karten mehr Platz als 576 px, setzt die Seite
+  `--uw-card` (Statistik: 768 px).
 - Seiten, die sich gestreckt schlecht lesen, bleiben schmal: `data-page="narrow"` (928 px) oder
   `data-page="detail"` (1280 px) auf einem direkten Kind von `main`.
 
