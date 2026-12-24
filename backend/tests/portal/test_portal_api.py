@@ -146,6 +146,8 @@ async def test_only_the_portal_routes_are_open_to_users(app: FastAPI, login: Log
         # E-book requests: everyone who may request sees and withdraws their own.
         ("GET", "/api/v1/ebooks/config"),
         ("GET", "/api/v1/ebooks/mine"),
+        # Upright covers for the e-books on the search page and the shelf.
+        ("POST", "/api/v1/ebooks/covers"),
         ("POST", "/api/v1/ebooks"),
         ("DELETE", "/api/v1/ebooks/{request_id}"),
         # The badge of the own requests counts what arrived since the person last looked.
