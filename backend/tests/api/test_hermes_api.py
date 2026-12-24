@@ -121,6 +121,7 @@ async def test_status_lists_the_tools_and_whether_a_token_exists(
         "import_folder",
         "decide_request",
         "search_again",
+        "put_off_decision",
         "pause_downloads",
         "resume_downloads",
         "delete_audiobook",
@@ -129,7 +130,7 @@ async def test_status_lists_the_tools_and_whether_a_token_exists(
     assert status["tools"][1]["read_only"] is False
     # Listed on the settings page all the same, marked: the agent gets them only when switched on.
     switches = [tool["switch"] for tool in status["tools"]]
-    assert switches == [None] * 12 + ["ebooks"] * 2 + ["decisions"] * 11 + ["deletions"]
+    assert switches == [None] * 12 + ["ebooks"] * 2 + ["decisions"] * 12 + ["deletions"]
     assert [tool["name"] for tool in status["tools"] if tool["destructive"]] == ["delete_audiobook"]
 
 

@@ -6,24 +6,30 @@ Anfrage wie jeden Wunsch ab und meldet dem Agenten zurück, was daraus wird: fer
 gefunden, Problem, oder die Rückfrage, ob die Ausgabe in der anderen Sprache recht ist. Die
 Antwort darauf gibst du wieder im Chat. Auf Wunsch beantwortest du über ihn auch, was auf einen
 Admin wartet („Eingriff nötig“): angehaltene Importe, mehrdeutige Treffer oder Ordner,
-Freigaben ([Eingriffe über den Agenten](#eingriffe-über-den-agenten)). Und er sagt, wie es
+Freigaben ([Eingriffe über den Agenten](#eingriffe-über-den-agenten)). Sind E-Books an, fragt
+er auch die an ([E-Books](#e-books)), und wenn du es erlaubst, löscht er ein Hörbuch nach
+Rückfrage ([Löschen](#löschen)). Und er sagt, wie es
 steht: „Wo bleibt Dune?“, „Was lädt gerade?“, „Was ist neu?“, „Was kommt?“, „Läuft alles?“.
 
 Dieselben Fragen beantwortet Filmarr für Filme und Serien, mit denselben Namen der Werkzeuge.
 
-Zwei Richtungen, beide einzeln schaltbar, dazu die Eingriffe und die Personen:
+Zwei Richtungen, beide einzeln schaltbar, dazu Eingriffe, Löschen, E-Books und die Personen:
 
 | Richtung | Wie | Schalter |
 | --- | --- | --- |
 | Agent → AudioARR | AudioARR ist ein MCP-Server unter `/mcp` und bietet dem Agenten Werkzeuge | „Werkzeuge für den Agenten bereitstellen“ (`hermes.enabled`) |
 | AudioARR → Agent | AudioARR schickt signierte Rückmeldungen an einen Webhook des Agenten, der sie in den Chat stellt | „Rückmeldungen senden“ (`hermes.webhook_enabled`) |
 | Eingriffe | Weitere Werkzeuge an derselben Adresse, dazu Rückmeldungen zu allen Anfragen, die auf einen Admin warten | „Eingriffe über den Agenten erlauben“ (`hermes.admin_tools`), aus, bis du ihn einschaltest |
+| Löschen | Ein weiteres Werkzeug, mit Rückfrage ([Löschen](#löschen)) | „Löschen erlauben“ (`hermes.deletions`), aus, bis du ihn einschaltest |
+| E-Books | Zwei weitere Werkzeuge ([E-Books](#e-books)) | E-Books an (`ebooks.enabled`, Einstellungen → Wunsch-Portal) |
 | Personen | Jedes Werkzeug fragt, wer geschrieben hat, und AudioARR handelt für diese Person ([Wer schreibt](#wer-schreibt)) | „Personen unterscheiden“ (`hermes.people`), aus, bis du ihn einschaltest |
 
 Code: `backend/src/audioarr/core/hermes/` (Werkzeuge in `tools.py`, die zum Stand in
-`status.py`, wer schreibt in `caller.py`, Eingriffe in `decisions.py`, Rückmeldungen in
+`status.py`, wer schreibt in `caller.py`, Eingriffe in `decisions.py`, E-Books in `ebooks.py`,
+Löschen in `deletion.py`, Rückmeldungen in
 `reports.py`, welche Anfragen der Agent verfolgt in `follow.py`, Sätze in `texts.py`, Token in
 `access.py`), `core/pausing.py` (Downloads anhalten und fortsetzen),
+`core/library/deletion.py` (in den Papierkorb legen),
 `api/mcp.py` (MCP-Adresse), `api/v1/hermes.py` (Token und Stand für die Oberfläche),
 `integrations/notify/hermes.py` (signierter Webhook), `jobs/notify.py` (Versand). Oberfläche:
 Einstellungen → Hermes (`frontend/src/routes/settings/hermes`, `frontend/src/lib/hermes/`).
@@ -77,15 +83,18 @@ Hermes zeigt die Werkzeuge danach als `mcp_audioarr_<name>`:
 | `answer_question` | Eine andere Frage zu einer Anfrage unter dem Login des Agenten beantworten (`answer`: `yes` oder `no`, bei einer Frage in eigenen Worten `text` zu „yes“). „no“ kann die Anfrage beenden | ja |
 | `cancel_request` | Eine offene Anfrage abbrechen, die über den Agenten kam (nach einer schon bestehenden Anfrage nur zu fragen, reicht nicht). Mit Eingriffen über den Agenten jede offene Anfrage, auch einen einzelnen Band einer Serie | ja |
 
-Mit „Eingriffe über den Agenten erlauben“ kommen elf Werkzeuge dazu
-([Eingriffe über den Agenten](#eingriffe-über-den-agenten)). Mehr kann das Token nicht: kein
-Löschen, keine Einstellungen. Der API-Key der Admins gilt an `/mcp` nicht, und das Token gilt
+Dazu kommen je nach Schalter weitere: mit „Eingriffe über den Agenten erlauben“ zwölf
+([Eingriffe über den Agenten](#eingriffe-über-den-agenten)), mit E-Books zwei
+([E-Books](#e-books)), mit „Löschen erlauben“ eines ([Löschen](#löschen)). Mehr kann das Token
+nicht: keine Einstellungen. Der API-Key der Admins gilt an `/mcp` nicht, und das Token gilt
 nicht an `/api`.
 
 Die Antworten auf Fragen nach dem Stand tragen einen fertigen Satz (`text`) in der Sprache der
 Rückmeldungen und daneben die Felder. Sie lesen nur, was AudioARR schon weiß; nur
-`service_status` fragt die Dienste. E-Books zeigt der Agent an, anfragen lassen sie sich über
-ihn nicht.
+`service_status` fragt die Dienste.
+
+Unter Einstellungen → Hermes steht die Liste der Werkzeuge in einer eigenen Karte, mit dem
+Namen, den Hermes ihnen gibt, ob sie etwas ändern und welchen Schalter sie brauchen.
 
 ### 3. Rückmeldungen: Route in Hermes, Adresse in AudioARR
 
@@ -142,8 +151,8 @@ Docker, in den eingebundenen Datenordner, in dem auch `config.yaml` liegt) und i
 Hermes `/reset` schicken: Hermes lädt Skills nur für neue Gespräche. Seit Version 1.2.0 kennt
 er die Eingriffe, seit 1.3.0 überlässt er die Wahl zwischen Film und Hörbuch dem Skill
 `medien`, seit 1.4.0 kennt er die Fragen nach dem Stand („Was ist neu?“, „Was kommt?“, „Läuft
-alles?“) und das Argument `person`; eine ältere Kopie in Hermes ersetzen, nach jedem Update des
-Skills wieder mit `/reset`. **„Personen unterscheiden“ braucht 1.4.0**, für den Skill `medien`
+alles?“) und das Argument `person`, seit 1.5.0 E-Books, das Zurückstellen und das Löschen; eine
+ältere Kopie in Hermes ersetzen, nach jedem Update des Skills wieder mit `/reset`. **„Personen unterscheiden“ braucht 1.4.0**, für den Skill `medien`
 1.1.0.
 
 Hängt auch Filmarr an Hermes (Filme und Serien), gehört der gemeinsame Skill `medien` dazu. Er
@@ -228,8 +237,15 @@ Werkzeuge dafür:
 | `import_folder` | Einen Ordner oder eine Datei daraus importieren, als Buch einer Anfrage (`request_id`) oder als Audible-Ausgabe (`asin`) | ja |
 | `decide_request` | Eine Anfrage freigeben (`approve` true, AudioARR sucht dann, bei einer Serie jeden Band) oder ablehnen, mit `reason` für die Person | ja |
 | `search_again` | Eine fehlgeschlagene oder abgebrochene Anfrage wieder öffnen und suchen, oder eine wartende sofort suchen | ja |
+| `put_off_decision` | Einen Eingriff (`request_id` oder `import_id`) für ein paar Stunden zurückstellen (`hours`, Standard 24, bis 720): „erinnere mich später“ | ja |
 | `pause_downloads` | Die eigenen Downloads von AudioARR anhalten, die noch nicht fertig sind. Was seedet, seedet weiter, und Downloads anderer Programme bleiben, wie sie sind | ja |
 | `resume_downloads` | Sie wieder fortsetzen | ja |
+
+Zurückgestelltes lässt `list_decisions` bis dahin weg und nennt es unter `put_off` mit dem
+Zeitpunkt. Ist die Zeit um und wartet die Anfrage noch auf dasselbe, meldet AudioARR sie einmal
+neu („Zur Erinnerung: …“, sofern die Rückmeldungen an sind). Wartet sie auf etwas anderes, etwa
+ein neuer Import hielt an, gilt das Zurückstellen nicht mehr. Nur der Agent lässt sie so lange in
+Ruhe: Auf der Seite der Anfrage bleibt der Eingriff stehen.
 
 Mehrdeutige Ordner: Kommen beim Einsortieren mehrere Autoren- oder Serienordner infrage
 (`author_folder_ambiguous`, `series_folder_ambiguous`), nennt das Problem sie jetzt
@@ -240,6 +256,46 @@ Import, der vor dieser Version anhielt, bietet noch keine Ordner an: einmal `run
 `get_request` und `list_requests` nennen bei einer Anfrage, die wartet,
 `decide_with: get_decision`, die Rückmeldungen `details_with: get_decision`. Der Skill sagt dem
 Agenten, dass er dir Satz und Möglichkeiten zeigt und erst auf deine Antwort handelt.
+
+## E-Books
+
+Sind E-Books an ([ebooks.md](ebooks.md)), kommen zwei Werkzeuge dazu:
+
+| Werkzeug | Zweck | Ändert etwas |
+| --- | --- | --- |
+| `request_ebook` | Ein E-Book anfragen: mit der `asin` eines Treffers von `search_audiobooks`, oder für ein Buch ohne Hörbuch mit `title`, `author` und `language`. Hat jemand es schon angefragt oder ist es da, wird es nicht zweimal geholt und zählt auch für die Person | ja |
+| `cancel_ebook` | Eine E-Book-Anfrage zurückziehen (`ebook_request_id`). Wollen andere dasselbe, läuft sie für sie weiter. Ein Admin ohne Anteil beendet sie für alle, nur mit Eingriffen über den Agenten | ja |
+
+Eine E-Book-Anfrage hat eine eigene Nummer (`ebook_request_id`), damit der Agent sie nicht mit
+einer Hörbuch-Anfrage verwechselt. Treffer der Suche nennen unter `ebook`, ob das E-Book da ist
+(`available`) oder schon angefragt (`requested`); `list_requests` führt sie unter `ebooks`,
+`get_status`, `queue` und `whats_new` mit `kind` `ebook`. Für Personen, die nur anfragen dürfen,
+gelten dieselben Grenzen und dieselbe Freigabe wie in der Request-App. Freigeben oder ablehnen
+kann der Agent E-Book-Anfragen nicht; das geht auf der Seite „E-Books“.
+
+Zu E-Books, die der Agent verfolgt (mit „Alle Anfragen melden“ zu allen), kommen Rückmeldungen
+wie bei Hörbüchern: `available`, `not_found` (einmal), `downloading` (nach `not_found`),
+`problem`, `cancelled`, `rejected`. Statt `request_id` steht `ebook_request_id` darin.
+
+## Löschen
+
+Einstellungen → Hermes → „Löschen erlauben“ (`hermes.deletions`), aus, bis du ihn einschaltest.
+Dann gibt es `delete_audiobook`. Es nimmt ein Hörbuch aus der Bibliothek, indem es seine Ordner
+in den Papierkorb der Bibliothek legt ([bibliothek.md](bibliothek.md#papierkorb)). AudioARR
+entfernt nichts von der Platte: Auf der Seite „Ordner ohne Buch“ holst du den Ordner mit
+„Zurückholen“ wieder, Platz frei wird erst, wenn du den Papierkorb auf dem Server leerst.
+
+Es braucht zwei Aufrufe. Der erste (`book_id`, aus `get_status`) löscht nichts, nennt die Ordner,
+Dateien und Größe und gibt einen Code. Der Agent zeigt dir den Satz, und erst nach deinem
+ausdrücklichen Ja ruft er noch einmal mit `confirm` auf. Der Code gilt 10 Minuten, einmal, für
+dieses Buch und diese Person; haben sich die Ordner inzwischen geändert, fragt AudioARR neu.
+Höchstens fünf Bücher in der Stunde. Solange AudioARR die Bibliothek einliest oder ein Ordner
+gerade importiert oder umgewandelt wird, geht es nicht. Im Verlauf steht „Gelöscht, im
+Papierkorb“ mit dem Login der Person. Ein gelöschtes Buch holt die Überwachung einer Serie oder
+eines Autors nicht von selbst zurück; angefragt werden kann es wieder.
+
+Die Rückfrage hält nur die Anleitung des Agenten ein. Schalte „Löschen erlauben“ deshalb nur ein,
+wenn du es brauchst.
 
 ## Was der Agent zurückgemeldet bekommt
 
@@ -267,6 +323,9 @@ Anfrage; eine Rückfrage beantwortet nur, wer angefragt hat.
 | `approval` | Nur mit Eingriffen über den Agenten: Jemand wünscht sich etwas, das auf Freigabe wartet | `wish.created` |
 | `service` | Ein Dienst ist ausgefallen, lehnt den Zugang ab oder ist wieder da, wie in Filmarr. Kommt immer, welchen Anfragen der Agent auch folgt: Ist Prowlarr weg, bewegt sich keine. Bestätigt erst eine zweite Prüfung den Ausfall ([benachrichtigungen.md](benachrichtigungen.md#ausfall-der-dienste)) | `service.down`, `service.up` |
 | `test` | „Verbindung testen“ | – |
+
+Zu E-Books siehe [E-Books](#e-books). Ein zurückgestellter Eingriff, der noch offen ist, kommt
+noch einmal als `decision` oder `approval` (`decision.reminder`).
 
 `wish.not_found` schreibt AudioARR selbst, sobald eine Anfrage ohne Release dasteht
 (`record_not_found`, alle zehn Sekunden mit den Benachrichtigungen): für jede Anfrage einer
@@ -382,17 +441,18 @@ bei `decision` und `approval`. `link` gibt es, wenn AudioARR seine eigene Adress
   über den Agenten“ nur einschalten, wenn du sie brauchst.
 - **Daten**: Was der Agent verfolgt, steht als Ereignis im Verlauf, die Einstellungen im
   Abschnitt `hermes`. Name im Chat und Stufe stehen an der Person (`users.chat_name`,
-  `users.hermes_access`, Migration 0043).
+  `users.hermes_access`, Migration 0043). Zurückgestelltes steht in `decision_snoozes`
+  (Migration 0046).
 
 ## API
 
 | Aufruf | Zweck |
 | --- | --- |
 | `POST /mcp` | MCP für den Agenten, mit dem Token |
-| `GET/PATCH /api/v1/settings/hermes` | Schalter (auch `admin_tools`, `people`, `all_requests`), Login, Webhook, Sprache ([einstellungen.md](einstellungen.md)) |
+| `GET/PATCH /api/v1/settings/hermes` | Schalter (auch `admin_tools`, `deletions`, `people`, `all_requests`), Login, Webhook, Sprache ([einstellungen.md](einstellungen.md)) |
 | `PATCH /api/v1/users/{id}` | `chat_name` (409, wenn er schon einer anderen Person gehört) und `hermes_access` (`none`, `request`, `admin`; 403, wenn jemand ohne Admin-Rolle `admin` vergibt oder ändert) |
 | `POST /api/v1/settings/hermes/test` | Signierte Testnachricht mit den Werten im Körper, gespeichert wird nichts |
-| `GET /api/v1/hermes` | Ob ein Token besteht, Login der Anfragen, Liste aller Werkzeuge (`admin`: nur mit Eingriffen über den Agenten) |
+| `GET /api/v1/hermes` | Ob ein Token besteht, Login der Anfragen, Liste aller Werkzeuge (`destructive`: entfernt etwas; `switch`: `decisions`, `deletions`, `ebooks` oder `null`) |
 | `POST /api/v1/hermes/token` | Neues Token, nur in dieser Antwort lesbar |
 | `DELETE /api/v1/hermes/token` | Token löschen |
 
@@ -406,5 +466,6 @@ Alles unter `/api` nur für Admins, Personen auch mit dem Recht `manage_users`.
   zuverlässig für die Antwort verwendet, zeigt erst der Versuch.
 - Die Eingriffe liefen nur in Tests, gegen nachgebaute Indexer und Download-Clients; ob der
   Agent mit Satz, Möglichkeiten und `with` gut zurechtkommt, zeigt der Versuch.
+- E-Books anfragen, Zurückstellen und Löschen liefen nur in Tests.
 - „Personen unterscheiden“ lief ohne echten Hermes: ob der Agent in jedem Aufruf den Absender
   aus seiner Sitzung nennt, auch in einem Raum mit mehreren Personen, zeigt der Versuch.

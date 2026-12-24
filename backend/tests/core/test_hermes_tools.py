@@ -175,12 +175,13 @@ def test_every_tool_has_a_schema_an_agent_can_read() -> None:
         "import_folder",
         "decide_request",
         "search_again",
+        "put_off_decision",
         "pause_downloads",
         "resume_downloads",
         "delete_audiobook",
     ]
     switches = [spec.switch for spec in TOOLS]
-    assert switches == [None] * 12 + ["ebooks"] * 2 + ["decisions"] * 11 + ["deletions"]
+    assert switches == [None] * 12 + ["ebooks"] * 2 + ["decisions"] * 12 + ["deletions"]
     assert [spec.name for spec in TOOLS if spec.destructive] == ["delete_audiobook"]
     for spec in TOOLS:
         schema = spec.input_schema

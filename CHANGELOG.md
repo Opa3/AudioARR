@@ -5,6 +5,23 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+Der Chat-Agent kann jetzt, was er bei Filmarr schon konnte, und fragt E-Books an. Migration 0046;
+AudioARR legt vorher selbst eine Kopie der Datenbank an. Danach den Skill für Hermes neu kopieren
+(1.5.0) und im Chat `/reset` schicken.
+
+### Neu
+
+- **E-Books im Chat.** Sind E-Books an, fragt der Agent sie an und zieht sie zurück, sucht und
+  Listen zeigen sie, und er meldet, was aus ihnen wird
+  ([docs/hermes.md](docs/hermes.md#e-books)).
+- **Löschen über den Agenten**, ab Werk aus („Löschen erlauben“): nach Rückfrage kommen die Ordner
+  eines Hörbuchs in den Papierkorb der Bibliothek, aus dem du sie zurückholen kannst
+  ([docs/hermes.md](docs/hermes.md#löschen)).
+- **Eingriffe zurückstellen.** „Erinnere mich morgen“: Der Agent lässt den Eingriff bis dahin in
+  Ruhe und meldet ihn dann noch einmal. Migration 0046.
+- **Hermes-Seite.** Die Werkzeuge stehen in einer eigenen Karte wie in Filmarr, mit dem Namen in
+  Hermes, ob sie etwas ändern oder entfernen und welchen Schalter sie brauchen.
+
 ## 0.17.0 – 2026-12-24
 
 Ausfall-Alarm mit Push für Admins, fertige E-Books zum Lesen in Audiobookshelf, ein Chat-Agent, der

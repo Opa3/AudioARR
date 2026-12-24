@@ -218,6 +218,7 @@ async def test_the_tools_for_decisions_are_there_only_while_the_agent_may_decide
         "import_folder",
         "decide_request",
         "search_again",
+        "put_off_decision",
         "pause_downloads",
         "resume_downloads",
     ]

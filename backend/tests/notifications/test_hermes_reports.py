@@ -22,6 +22,7 @@ from audioarr.core.wishes import cancel_wish, reject_wish, wish_book, wish_serie
 from audioarr.db.base import utcnow
 from audioarr.db.models import (
     Book,
+    DecisionSnooze,
     HermesAccess,
     HistoryEvent,
     ImportJob,
@@ -1194,6 +1195,56 @@ async def test_a_request_waiting_for_approval_is_told_while_the_agent_decides(
 
     await store.update("hermes", {"admin_tools": False})
     assert await _report(runner, adapters, events[waiting.id]) is None
+
+
+async def test_a_put_off_intervention_comes_again_when_it_still_waits(
+    runner: NotificationRunner,
+    session_factory: Sessions,
+    store: SettingsStore,
+    adapters: FakeAgentAdapters,
+) -> None:
+    await store.update("hermes", {"enabled": True, "admin_tools": True})
+    still = await _request(session_factory, followed=False)
+    job_id, _ = await _stopped_import(session_factory, still)
+    decided = await _request(session_factory, DUNE_DE, followed=False)
+    await _stopped_import(session_factory, decided)
+    clock = cast(Clock, runner._clock)
+    async with session_factory() as session:
+        for wish_id, job in ((still, job_id), (decided, None)):
+            session.add(
+                DecisionSnooze(
+                    case_key=f"request:{wish_id}",
+                    wish_id=wish_id,
+                    import_job_id=job,
+                    reason="import",
+                    until=clock.now + timedelta(hours=2),
+                    created_by="hermes",
+                )
+            )
+        await session.commit()
+    await _set(session_factory, decided, status=WishStatus.FULFILLED)
+
+    async def reminders() -> list[HistoryEvent]:
+        await runner.collect()
+        async with session_factory() as session:
+            return list(
+                await session.scalars(
+                    select(HistoryEvent).where(HistoryEvent.event_type == "decision.reminder")
+                )
+            )
+
+    assert await reminders() == []
+    clock.now += timedelta(hours=3)
+    [event] = await reminders()
+
+    assert event.wish_id == still
+    report = await _report(runner, adapters, event.id)
+    assert report is not None
+    assert report["kind"] == "decision"
+    assert report["text"].startswith("Zur Erinnerung: Der Import von „Die Jagd beginnt“")
+    async with session_factory() as session:
+        assert list(await session.scalars(select(DecisionSnooze))) == []
+    assert len(await reminders()) == 1  # once
 
 
 async def test_with_every_request_reported_only_questions_wait_for_a_followed_one(

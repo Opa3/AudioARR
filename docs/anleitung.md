@@ -263,7 +263,9 @@ Einzelheiten stehen in [hermes.md](hermes.md#einrichten), in Kürze:
 1. **In AudioARR**, Einstellungen → Hermes: „Werkzeuge für den Agenten bereitstellen“
    einschalten, speichern, „Token erzeugen“ (es steht nur dieses eine Mal da). „Anfragen laufen
    unter“: der Login, unter dem die Anfragen des Agenten stehen; leer heißt `hermes`. Soll der
-   Agent auch Eingriffe und Freigaben beantworten: „Eingriffe über den Agenten erlauben“.
+   Agent auch Eingriffe und Freigaben beantworten: „Eingriffe über den Agenten erlauben“. Soll
+   er ein Hörbuch nach Rückfrage in den Papierkorb legen dürfen: „Löschen erlauben“. Sind E-Books
+   an, fragt er die ohne weiteren Schalter an.
    Schreiben mehrere Personen demselben Hermes: erst auf der Seite „Nutzer“ bei jeder
    Person „Name im Chat“ und „Über den Agenten“ setzen (dich selbst auf „Alles, wie ein Admin“),
    dann „Personen unterscheiden“ einschalten ([hermes.md](hermes.md#wer-schreibt)).
@@ -284,6 +286,7 @@ Einzelheiten stehen in [hermes.md](hermes.md#einrichten), in Kürze:
    melden“ schickt auch Rückmeldungen zu Anfragen aus der Oberfläche und der Request-App.
 5. **Ausprobieren**: Hermes im Chat um ein Hörbuch bitten, etwa „Hol mir Die Jagd beginnt als
    Hörbuch“, oder fragen: „Welche Hörbücher sind neu?“, „Was lädt gerade?“, „Läuft alles?“.
+   Mit E-Books an auch „Hol mir Die Jagd beginnt als E-Book“.
 
 ### 11. Zum Schluss prüfen
 
@@ -362,7 +365,8 @@ und stellt Katalog und Download nebeneinander. Dann:
 | Anderen Ordner importieren | Das richtige Buch liegt schon an anderer Stelle im Download-Ordner |
 
 Ein fehlgeschlagener Wunsch hat **Erneut versuchen**. Mit „Eingriffe über den Agenten erlauben“
-beantwortest du dasselbe im Chat über Hermes ([hermes.md](hermes.md#eingriffe-über-den-agenten)).
+beantwortest du dasselbe im Chat über Hermes und kannst es auf später zurückstellen
+([hermes.md](hermes.md#eingriffe-über-den-agenten)).
 
 **Mehrere auf einmal:** Im Reiter „Eingriff nötig“ grenzt du oben nach dem Grund ein („Import
 angehalten“, „Download-Problem“, „Fehlgeschlagen“), kreuzt Wünsche an (das Kästchen im Kopf wählt
