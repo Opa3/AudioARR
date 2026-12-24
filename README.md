@@ -6,7 +6,7 @@ SABnzbd) und sortiert das
 Ergebnis so ein, dass es in Audiobookshelf beim richtigen Autor, in der richtigen Serie und mit
 der richtigen Bandnummer steht.
 
-**Stand:** Release 0.16.0 (23.12.2026). Wünsche landen sortiert in Audiobookshelf, weitere Nutzer
+**Stand:** Release 0.17.0 (24.12.2026). Wünsche landen sortiert in Audiobookshelf, weitere Nutzer
 können über die Request-App wünschen und Hermes aus dem Chat. Was welche Version kann, steht im
 [Änderungsprotokoll](CHANGELOG.md).
 
