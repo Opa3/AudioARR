@@ -24,8 +24,10 @@
 	onMount(load);
 </script>
 
-<SectionForm def={hermes} />
-{#if status}
-	<HermesTools tools={status.tools} />
-{/if}
-<HermesSetup bind:status {problem} />
+<div class="uw-side-by-side grid grid-cols-1 gap-6">
+	<SectionForm def={hermes} />
+	{#if status}
+		<HermesTools tools={status.tools} />
+	{/if}
+	<HermesSetup bind:status {problem} />
+</div>
