@@ -12,6 +12,7 @@ const folder: UnmatchedItem = {
 	language: 'de',
 	asin: null,
 	lookup_failed: null,
+	open_reason: null,
 	other_language: false,
 	abs_item_id: null
 };

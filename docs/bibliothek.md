@@ -380,21 +380,44 @@ Einstellung `library.auto_match` („Ordner automatisch einem Buch zuordnen“, 
   (Band 1.1 und 1.2), ohne den Titel des Buchs zu nennen. Hat der Ordner eine Serie mit
   Bandnummer, sucht AudioARR deshalb auch nach Serie und Autor und nimmt den Teil, zu dessen
   Länge der Ordner passt. Die Länge muss dafür bekannt sein: Sie kommt aus Audiobookshelf, sonst
-  aus den Dateien des Ordners. Ein Ordner mit dem ganzen Buch ist
-  viel länger als jeder Teil und wird keinem zugeordnet. Passen zwei Teile, entscheidet ein
-  „Teil 2“ im Ordnernamen, sonst niemand. Ein einzelnes „1.5“ gilt nicht als Teil.
+  aus den Dateien des Ordners. Passen zwei Teile, entscheidet ein „Teil 2“ im Ordnernamen, sonst
+  niemand. Ein einzelnes „1.5“ gilt nicht als Teil. Ist der Ordner so lang wie alle Teile
+  zusammen, enthält er das ganze Buch: Dann wird es angelegt, siehe unten.
 - **KI.** Was die Suche offen lässt, prüft Job `ai.library_match` mit der
   [KI-Prüfung](ki.md#bestand-prüfen-up-26), falls ein Anbieter eingerichtet ist, ein paar Ordner
   zur Zeit und im Rahmen der Grenzen der KI. Übernommen wird nur eine Antwort mit hoher
   Sicherheit, bei der außerdem Sprache, ein Autor, Länge, Bandnummer und Serie oder Titel
   passen. Ein anderes Buch desselben Autors wird so nie zugeordnet.
+- **Bücher, die Audible nicht hat, legt AudioARR an** (`core/library/unsold.py`). Die Angaben
+  kommen von der Deutschen Nationalbibliothek, sonst von Hardcover (falls eingeschaltet), wenn
+  dort Titel und Autor des Ordners passen. Kennt keine der beiden das Buch, sieht es sich erst
+  die KI an, falls eine eingerichtet ist, danach genügen die Angaben des Ordners. Serie und Band
+  kommen immer aus dem Ordner. Antwortet eine Quelle nicht, versucht es der nächste Lauf wieder.
 
-Zugeordnete Ordner stehen im Verlauf („Automatisch zugeordnet: …“). Die Prüfung der Bibliothek
-wertet eine solche Zuordnung nicht als sicher, es wird also nichts deswegen verschoben; von Hand
-lässt sie sich jederzeit ändern. Ein Ordner wird einmal gesucht und einmal geprüft. „Alle
-automatisch zuordnen“ auf der Seite „Ordner ohne Buch“ sucht die offenen Ordner noch einmal.
+Offen bleibt ein Ordner nur, wenn etwas nicht zusammenpasst. Die Seite „Ordner ohne Buch“ nennt
+dann den Grund (`open_reason`, in `detected.auto_match.why`):
+
+| Grund | Beispiel |
+| --- | --- |
+| Die Länge passt weder zu einem Teil noch zum ganzen Buch, oder sie ist nicht lesbar | Teile von 10:24 und 14:34 Stunden, der Ordner ist 8 Stunden lang |
+| Audible führt die Bandnummer unter einem anderen Titel | Ordner „12 - Der Lotse“, Band 12 heißt dort „Die Hafenmeisterin“ |
+| Audible führt ein ähnliches Buch desselben Autors | „Der alte Lotse“ statt „Der Lotse“ |
+| Der Titel passt, die Länge nicht, oder es gibt mehrere passende Fassungen | Lesung und Hörspiel mit gleichem Titel |
+| Die Sprache ist weder am Ordner noch über eine Quelle erkennbar | Ordner ohne „(DE)“, keine Quelle kennt das Buch |
+| Die KI vermutet eine Ausgabe bei Audible, die die Prüfungen nicht besteht | |
+| Im Katalog steht an dieser Stelle der Serie schon ein anderes Buch | |
+
+Zugeordnete Ordner stehen im Verlauf („Automatisch zugeordnet: …“, „Automatisch angelegt: …“).
+Die Prüfung der Bibliothek wertet eine solche Zuordnung nicht als sicher, es wird also nichts
+deswegen verschoben; von Hand lässt sie sich jederzeit ändern. Ein Ordner wird einmal gesucht und
+einmal geprüft. „Alle automatisch zuordnen“ auf der Seite „Ordner ohne Buch“ sucht die offenen
+Ordner noch einmal.
 
 ## Bücher, die Audible nicht hat
+
+AudioARR legt solche Bücher nach dem Einlesen selbst an, siehe
+[oben](#ordner-ohne-buch-automatisch-zuordnen). Von Hand geht es auch, etwa für einen Ordner, der
+offen geblieben ist.
 
 Zeigt die Suche bei Audible auf „Ordner ohne Buch“ das Buch nicht (kein Treffer trägt den Titel
 des Ordners oder gehört zur Suche, auch wenn andere Bücher des Autors erscheinen), fragt AudioARR

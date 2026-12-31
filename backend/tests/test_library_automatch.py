@@ -12,7 +12,7 @@ from audioarr.core.importer.ffprobe import ProbeResult
 from audioarr.core.types import EditionKind, Language
 from audioarr.db.models import Edition, HistoryEvent, LibraryCheck, LibraryItem
 from audioarr.integrations.base import IntegrationUnavailableError
-from audioarr.integrations.metadata.base import EditionMetadata
+from audioarr.integrations.metadata.base import EditionMetadata, SeriesRef
 
 from .fakes import edition
 from .test_library_sync import AUDIO, Setup, setup  # noqa: F401  (pytest fixture)
@@ -167,13 +167,15 @@ async def test_a_length_that_does_not_fit_is_not_linked(setup: Setup) -> None:  
 
 
 async def test_a_folder_is_searched_once_until_asked_again(setup: Setup) -> None:  # noqa: F811
+    _offer(setup, SEA)
     setup.add(SEA_DIR, {"a.mp3": AUDIO, "metadata.json": _sea_metadata()})
+    _minutes(setup, 300)
     await setup.run()
     first = _searches(setup)
     await setup.run()
     assert _searches(setup) == first
 
-    _offer(setup, SEA)
+    _minutes(setup, 74)
     await setup.sync.enqueue_lookup(retry_failed=True)
     result = await setup.look_up()
 
@@ -266,15 +268,9 @@ async def test_a_part_of_a_book_is_found_by_series_and_length(setup: Setup) -> N
     ]
 
 
-@pytest.mark.parametrize("minutes", [1498, None])
-async def test_the_whole_book_is_never_linked_to_a_part(
-    setup: Setup,  # noqa: F811
-    minutes: int | None,
-) -> None:
+async def test_without_a_length_no_part_is_linked(setup: Setup) -> None:  # noqa: F811
     _offer(setup, PART_1, PART_2)
     setup.add(SALT_DIR)
-    if minutes:
-        _minutes(setup, minutes)
 
     await setup.run()
 
@@ -341,7 +337,7 @@ def _episode(
         series=((series, number, None),),
         kind=kind,
         runtime_minutes=70,
-    )
+    ).model_copy(update={"subtitle": f"{series} {number}"})
 
 
 def _episode_folder(number: str, title: str, author: str) -> tuple[str, dict[str, bytes | str]]:
@@ -407,9 +403,8 @@ async def test_an_episode_needs_series_number_and_title(
 async def test_an_episode_titled_without_its_series_is_found(
     setup: Setup,  # noqa: F811
 ) -> None:
-    episode = _episode("14", "Der Ruf der Möwen", prefixed=False)
     # Audible names the series of such an episode in the subtitle only.
-    _offer(setup, episode.model_copy(update={"subtitle": "Die Turm ??? 14"}))
+    _offer(setup, _episode("14", "Der Ruf der Möwen", prefixed=False))
     folder, files = _episode_folder("14", "Der Ruf der Möwen", "Jo Wandel")
     setup.add(folder, files)
     _minutes(setup, 71)
@@ -418,6 +413,20 @@ async def test_an_episode_titled_without_its_series_is_found(
 
     # "Der Ruf der Möwen Jo Wandel" finds nothing, series and title do.
     assert await _linked_asin(setup, folder) == "B0TURM0014"
+
+
+async def test_a_special_without_a_number_is_found(setup: Setup) -> None:  # noqa: F811
+    special = _episode("0", "Die Nacht der Möwen", prefixed=False).model_copy(
+        update={"series": [SeriesRef(name="Die Turm ??? Specials", position=None)]}
+    )
+    _offer(setup, special)
+    folder, files = _episode_folder("93", "Die Nacht der Möwen", "Jo Wandel")
+    setup.add(folder, files)
+    _minutes(setup, 71)
+
+    await setup.run()
+
+    assert await _linked_asin(setup, folder) == special.asin
 
 
 async def test_the_length_of_a_folder_with_many_files_is_read(

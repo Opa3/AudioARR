@@ -191,6 +191,7 @@ export const en: Messages = {
 	'unmatched.empty': 'All folders are linked to a book.',
 	'unmatched.emptyOther': 'No folders in another language.',
 	'unmatched.lookupFailed': 'Looking up at Audible failed: {reason}',
+	'unmatched.openReason': 'Stays open: {reason}.',
 	'unmatched.search': 'Search Audible',
 	'unmatched.query': 'Title, author or ASIN',
 	'unmatched.link': 'Link',
@@ -200,11 +201,11 @@ export const en: Messages = {
 	'unmatched.lookup.startAll': 'Link all automatically',
 	'unmatched.lookup.running': 'Linking …',
 	'unmatched.lookup.runningAllHelp':
-		'AudioARR searches Audible for every folder and links what is certain. This keeps running in the background when you leave the page.',
+		'AudioARR searches Audible for every folder and links what is certain. Books Audible does not have are created. This keeps running in the background when you leave the page.',
 	'unmatched.lookup.aiRunning':
 		'The AI is checking the other folders. What it is sure about gets linked.',
 	'unmatched.lookup.autoIdle':
-		'Certain hits are linked on their own after every reading. The button searches the open folders once more.',
+		'Folders are linked on their own after every reading, and books Audible does not have are created. What stays open says why. The button searches the open folders once more.',
 	'unmatched.lookup.runningHelp':
 		'AudioARR asks Audible for every ASIN and links the folders. This keeps running in the background when you leave the page.',
 	'unmatched.lookup.waiting':
@@ -852,7 +853,7 @@ export const en: Messages = {
 		'Octal, for example 664. Linked files keep the permissions of the download.',
 	'settings.library.autoMatch': 'Link folders to a book automatically',
 	'settings.library.autoMatchHelp':
-		'After every reading of the library, AudioARR searches Audible for folders without a book and links certain hits on its own, also books Audible sells in parts. The AI checks what stays open, if one is set up; that counts towards its daily and monthly limits. No folder is moved because of it.',
+		'After every reading of the library, AudioARR searches Audible for folders without a book and links certain hits on its own, also books Audible sells in parts. Books Audible does not have are created with data from the German National Library, Hardcover (if switched on) or the folder; title and author are sent to these services for that. The AI checks what stays open, if one is set up; that counts towards its daily and monthly limits. No folder is moved because of it.',
 	'settings.library.autoSortNew': 'Sort new folders automatically',
 	'settings.library.autoSortNewHelp':
 		'After every reading of the library, newly found book folders (not created by AudioARR, at most 7 days old) are moved to where the naming scheme puts them. Only if the book is identified for certain and nothing speaks against it, and only by renaming: hardlinks stay. Everything else waits on "Check library".',

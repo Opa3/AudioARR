@@ -93,6 +93,12 @@ def named_part(*texts: str | None) -> int | None:
     return None
 
 
+def in_series_family(name: str, detected: dict[str, Any]) -> bool:
+    """Whether a series is one of the folder's or filed next to it: "<series> Specials"."""
+    key = series_key(name)
+    return any(f"{key} ".startswith(f"{mine} ") for mine, _sort in folder_series(detected))
+
+
 def series_name(detected: dict[str, Any]) -> str | None:
     """The folder's first numbered series, without a language suffix."""
     entries = _folder_entries(detected)
@@ -150,6 +156,7 @@ __all__ = [
     "edition_part",
     "folder_parts",
     "folder_series",
+    "in_series_family",
     "is_folder_volume",
     "named_part",
     "names_of",

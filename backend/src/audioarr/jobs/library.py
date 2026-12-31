@@ -10,7 +10,8 @@ library.lookup: the ASINs and searches the sync did not get to, all of them, in 
                after each batch. Queued by the sync when more remain, or from the page "Ordner
                ohne Buch".
 
-What neither finds is handed to the language model (``ai.library_match``, ``jobs/ai.py``).
+What neither finds is handed to the language model (``ai.library_match``, ``jobs/ai.py``). The
+book of a folder Audible does not sell is created (``core/library/unsold``).
 
 Runs at start, every six hours and when asked through the API. Reads the library only: the
 scan lists folders and reads ``metadata.json``, Audiobookshelf is only asked, never told. With
@@ -32,18 +33,20 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from audioarr.connections import Adapters, NotConfiguredError
 from audioarr.core.ai.library_check import Prober, read_folder
-from audioarr.core.catalog import CatalogError, add_edition, add_series
+from audioarr.core.catalog import CatalogError, OwnBook, add_edition, add_series
 from audioarr.core.hardcover import check_series
 from audioarr.core.history import record
 from audioarr.core.importer.ffprobe import run_ffprobe
-from audioarr.core.library import automatch, inventory, sorting, split_books, wrong_asin
+from audioarr.core.library import automatch, inventory, sorting, split_books, unsold, wrong_asin
+from audioarr.core.library.other_sources import find_book
 from audioarr.core.library.review import check_library
 from audioarr.core.library.scanner import LibraryScanError, ScanResult, scan_library
 from audioarr.core.settings import AiProvider, SettingsStore
 from audioarr.core.settings.schema import AudiobookshelfSettings, LibrarySettings
+from audioarr.core.types import Language
 from audioarr.db.base import utcnow
 from audioarr.db.models import Job, LibraryItem, Series, SeriesBook
-from audioarr.integrations.base import IntegrationError
+from audioarr.integrations.base import IntegrationError, IntegrationUnavailableError
 from audioarr.integrations.library.base import LibraryItem as ServerItem
 from audioarr.integrations.metadata.base import EditionMetadata, MetadataProvider
 from audioarr.jobs.kinds import (
@@ -80,6 +83,18 @@ class Searched:
     settled: list[int] = field(default_factory=list)
     more: bool = False
     error: str | None = None
+
+
+@dataclass(frozen=True)
+class Found:
+    """What the search says about one folder: the edition it holds, the book to create for it,
+    or why it stays open."""
+
+    edition: EditionMetadata | None = None
+    own: OwnBook | None = None
+    why: str | None = None
+    waits: bool = False
+    again: bool = False
 
 
 async def _rows_with_asin(session: AsyncSession, asin: str) -> list[LibraryItem]:
@@ -202,7 +217,11 @@ class LibrarySync:
         if not settings.auto_match:
             return result
         async with self._sessions() as session:
-            pending = [row for row in await automatch.unsearched(session) if row.id not in tried]
+            pending = [
+                row
+                for row in await automatch.unsearched(session, ai=self._has_model())
+                if row.id not in tried
+            ]
         result.more = len(pending) > LOOKUPS_PER_RUN
         for pending_row in pending[:LOOKUPS_PER_RUN]:
             tried.add(pending_row.id)
@@ -212,11 +231,16 @@ class LibrarySync:
                     continue
                 try:
                     found = await self._search_folder(Path(settings.root), row)
-                    if found is None:
-                        automatch.note_search(row)
-                    else:
-                        result.settled += await automatch.link(session, row, found, by="search")
+                    if found.edition is not None:
+                        result.settled += await automatch.link(
+                            session, row, found.edition, by="search"
+                        )
                         result.linked += 1
+                    elif found.own is not None:
+                        result.settled += await unsold.create(session, row, found.own)
+                        result.linked += 1
+                    else:
+                        automatch.note_search(row, found.why, waits=found.waits, again=found.again)
                 except IntegrationError as exc:
                     await session.rollback()
                     logger.warning("Folders not searched, trying again next run: %s", exc)
@@ -228,19 +252,21 @@ class LibrarySync:
                     logger.info("A folder was not linked: %s", exc)
                     row = await session.get(LibraryItem, pending_row.id)
                     if row is not None:
-                        automatch.note_search(row)
+                        automatch.note_search(row, str(exc))
                 result.done += 1
                 await session.commit()
         return result
 
-    async def _search_folder(self, root: Path, row: LibraryItem) -> EditionMetadata | None:
+    async def _search_folder(self, root: Path, row: LibraryItem) -> Found:
         detected = row.detected or {}
         language = wrong_asin.folder_language(detected)
+        seen: list[EditionMetadata] = []
         hits: list[EditionMetadata] = []
         for query in wrong_asin.search_queries(detected):
             results = await self._metadata.search(
                 query, language=language, limit=wrong_asin.SEARCH_LIMIT
             )
+            seen += results
             hits = automatch.fitting(results, detected)
             if hits:
                 break
@@ -249,20 +275,76 @@ class LibrarySync:
         if hits:
             minutes = await self._folder_minutes(root, row)
             if any(automatch.same_length(minutes, hit.runtime_minutes) for hit in hits):
-                return automatch.sure_edition(hits, minutes)
-        parts_query = split_books.parts_query(detected)
-        if parts_query is None:
-            return None
+                sure = automatch.sure_edition(hits, minutes)
+                return Found(sure, why=None if sure else unsold.unclear_edition(hits, minutes))
         # A book sold in parts has another title there.
-        results = await self._metadata.search(
-            parts_query, language=language, limit=split_books.SEARCH_LIMIT
-        )
-        parts = split_books.folder_parts(results, detected, language, row.path.split("/")[-1])
-        if not parts:
-            return None
-        if not hits:
-            minutes = await self._folder_minutes(root, row)
-        return automatch.sure_part(parts, minutes)
+        parts: list[EditionMetadata] = []
+        folder = row.path.split("/")[-1]
+        if parts_query := split_books.parts_query(detected):
+            results = await self._metadata.search(
+                parts_query, language=language, limit=split_books.SEARCH_LIMIT
+            )
+            parts = split_books.folder_parts(results, detected, language, folder)
+        if parts:
+            if not hits:
+                minutes = await self._folder_minutes(root, row)
+            if (part := automatch.sure_part(parts, minutes)) is not None:
+                return Found(part)
+            if not unsold.holds_whole_book(parts, minutes):
+                return Found(why=unsold.unclear_part(parts, minutes))
+            return await self._own_book(row, language or parts[0].language, whole=True)
+        if hits:
+            return Found(why=unsold.unclear_edition(hits, minutes))
+        return await self._own_book(row, language, seen=seen)
+
+    async def _own_book(
+        self,
+        row: LibraryItem,
+        language: Language | None,
+        *,
+        seen: list[EditionMetadata] | None = None,
+        whole: bool = False,
+    ) -> Found:
+        """The book of a folder Audible does not sell. ``whole``: Audible sells it in parts,
+        that is settled; otherwise ``seen``, the hits so far, may still speak against it."""
+        detected = row.detected or {}
+        settings = self._store.current
+        authors = unsold.named_authors(detected, row.path)
+        query = wrong_asin.search_query({**detected, "authors": authors}) or ""
+        try:
+            hit = await find_book(
+                query,
+                language,
+                lambda found: unsold.is_book(found, detected, row.path),
+                settings=settings.hardcover,
+                adapters=self._adapters,
+            )
+        except IntegrationUnavailableError as exc:
+            logger.warning("Other sources not reachable, trying again next run: %s", exc)
+            return Found(why=unsold.SOURCES_DOWN, again=True)
+        ask_model = self._has_model() and not automatch.judged(row)
+        language = language or (hit.language if hit else None)
+        if language is None and detected.get("ai_language"):
+            language = Language(detected["ai_language"])
+        if language is None:
+            if ask_model:
+                return Found(why=unsold.WAITS_FOR_AI, waits=True)
+            return Found(why=unsold.LANGUAGE_UNKNOWN)
+        if not whole:
+            results = seen or []
+            if volume_query := unsold.volume_query(detected):
+                results = results + await self._metadata.search(
+                    volume_query, language=language, limit=split_books.SEARCH_LIMIT
+                )
+            if why := unsold.listed(results, detected, language, row.path):
+                return Found(why=why)
+        if hit is None and not whole and ask_model:
+            return Found(why=unsold.WAITS_FOR_AI, waits=True)
+        own = unsold.own_book(detected, row.path, language, hit)
+        return Found(own=own, why=None if own else unsold.DATA_MISSING)
+
+    def _has_model(self) -> bool:
+        return self._store.current.ai.provider is not AiProvider.NONE
 
     async def _folder_minutes(self, root: Path, row: LibraryItem) -> int | None:
         """The length of a folder: as Audiobookshelf shows it, else from its files."""
@@ -276,8 +358,7 @@ class LibrarySync:
 
     async def _ask_model(self) -> None:
         """Hand the folders still without a book to the language model, if one is set up."""
-        settings = self._store.current
-        if not settings.library.auto_match or settings.ai.provider is AiProvider.NONE:
+        if not self._store.current.library.auto_match or not self._has_model():
             return
         async with self._sessions() as session:
             left = bool(await automatch.unasked(session))

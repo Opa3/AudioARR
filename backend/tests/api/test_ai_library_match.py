@@ -22,6 +22,7 @@ from audioarr.integrations.metadata.base import EditionMetadata
 from audioarr.jobs import JobQueue, JobRegistry, JobWorker
 from audioarr.jobs import ai as ai_jobs
 from audioarr.jobs.kinds import (
+    LIBRARY_LOOKUP,
     LIBRARY_MATCH_AI,
     LIBRARY_SYNC,
     LIBRARY_TAG_REQUESTERS,
@@ -139,6 +140,7 @@ async def library(app: FastAPI, tmp_path: Path, folder: str) -> Library:
         return None
 
     registry.register(LIBRARY_TAG_REQUESTERS, tags)
+    registry.register(LIBRARY_LOOKUP, tags)
     # Recurring jobs of the AI features are not what these tests are about.
     registry._recurring.clear()
     return result
@@ -258,6 +260,25 @@ async def test_the_model_is_asked_once_per_folder(library: Library, ai: AiServic
     await library.match()
 
     assert len(fake.asked) == 2
+
+
+async def test_a_book_the_model_does_not_know_either_is_created_next(
+    library: Library, ai: AiService
+) -> None:
+    async with library.app.state.session_factory() as session:
+        item = await session.get(LibraryItem, library.item_id)
+        automatch.note_search(item, "waits", waits=True)
+        await session.commit()
+    use(ai, answers()[0], {"asin": None, "confidence": "high", "reason": "Nichts passt."})
+
+    await library.match()
+    # The job comes back when the check is done.
+    await library.match()
+
+    assert (await library.item()).detected["ai_language"] == "de"
+    async with library.app.state.session_factory() as session:
+        lookups = await session.scalars(select(Job).where(Job.kind == LIBRARY_LOOKUP))
+        assert len(list(lookups)) == 1
 
 
 async def test_asking_for_another_try_asks_the_model_again(library: Library, ai: AiService) -> None:

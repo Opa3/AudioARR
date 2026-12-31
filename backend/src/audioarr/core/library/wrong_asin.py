@@ -26,9 +26,9 @@ from typing import Any
 from audioarr.core.catalog import position_sort, same_title
 from audioarr.core.importer.naming import (
     is_placeholder_person,
-    name_key,
     same_person,
     series_key,
+    title_core,
 )
 from audioarr.core.library import split_books
 from audioarr.core.types import EditionKind, Language
@@ -93,18 +93,14 @@ def search_queries(detected: dict[str, Any]) -> list[str]:
 
 
 def _episode_title(title: str, series: str) -> str:
-    """A title without the series name in front of it and without the "und" that follows:
-    "Die Turm ??? und der stumme Wächter" -> "der stumme waechter"."""
-    words = [
-        "and" if word == "und" else word for word in name_key(_PARENTHESES.sub(" ", title)).split()
-    ]
-    name = series_key(series).split()
-    start = 1 if words and words[0] in _ARTICLES else 0
-    for offset in (0, start):
-        if words[offset : offset + len(name)] == name:
-            words = words[offset + len(name) :]
-            break
-    return " ".join(words[1:] if words[:1] == ["and"] else words)
+    """A title without the series name in front of it and the "und" and article that follow:
+    "Die Turm ??? und der stumme Wächter" -> "stumme waechter"."""
+    words = title_core(title, series).split()
+    if words[:1] in (["und"], ["and"]):
+        words = words[1:]
+        if words and words[0] in _ARTICLES:
+            words = words[1:]
+    return " ".join(words)
 
 
 def _same_episode(edition: EditionMetadata, title: str, series: str) -> bool:
@@ -131,7 +127,8 @@ def fits(
 
     In a series the folder is in too, the title may carry the series name in front. An audio
     drama whose series, volume number and title all agree may have another author: its episodes
-    are written by various people, and folders name the inventor of the series or nobody.
+    are written by various people, and folders name the inventor of the series or nobody. So
+    may a special without a number, filed under "<series> Specials" for example.
     """
     if edition.language is None or (language is not None and edition.language is not language):
         return False
@@ -148,7 +145,9 @@ def fits(
     ):
         return False
     episode = edition.kind is EditionKind.AUDIO_DRAMA and any(
-        (series_key(ref.name), position_sort(ref.position)) in volumes for ref in shared
+        (series_key(ref.name), position_sort(ref.position)) in volumes
+        or (not ref.position and split_books.in_series_family(ref.name, detected))
+        for ref in edition.series
     )
     if (
         not episode
