@@ -262,21 +262,24 @@ class LibrarySync:
         language = wrong_asin.folder_language(detected)
         seen: list[EditionMetadata] = []
         hits: list[EditionMetadata] = []
-        for query in wrong_asin.search_queries(detected):
-            results = await self._metadata.search(
-                query, language=language, limit=wrong_asin.SEARCH_LIMIT
-            )
-            seen += results
-            hits = automatch.fitting(results, detected)
-            if hits:
-                break
         # The length of the folder is only read when there is something to compare it with.
         minutes: int | None = None
-        if hits:
-            minutes = await self._folder_minutes(root, row)
+        measured = False
+        for query in wrong_asin.search_queries(detected):
+            seen += await self._metadata.search(
+                query, language=language, limit=wrong_asin.SEARCH_LIMIT
+            )
+            hits = automatch.fitting(seen, detected)
+            if not hits and not any(wrong_asin.resembles(hit, detected) for hit in seen):
+                continue
+            if not measured:
+                minutes, measured = await self._folder_minutes(root, row), True
             if any(automatch.same_length(minutes, hit.runtime_minutes) for hit in hits):
                 sure = automatch.sure_edition(hits, minutes)
                 return Found(sure, why=None if sure else unsold.unclear_edition(hits, minutes))
+            # Another version of it, under a longer title for example.
+            if (other := automatch.by_length(seen, detected, minutes)) is not None:
+                return Found(other)
         # A book sold in parts has another title there.
         parts: list[EditionMetadata] = []
         folder = row.path.split("/")[-1]
@@ -286,19 +289,20 @@ class LibrarySync:
             )
             parts = split_books.folder_parts(results, detected, language, folder)
         if parts:
-            if not hits:
+            if not measured:
                 minutes = await self._folder_minutes(root, row)
             if (part := automatch.sure_part(parts, minutes)) is not None:
                 return Found(part)
             if not unsold.holds_whole_book(parts, minutes):
                 return Found(why=unsold.unclear_part(parts, minutes))
-            return await self._own_book(row, language or parts[0].language, whole=True)
+            return await self._own_book(root, row, language or parts[0].language, whole=True)
         if hits:
             return Found(why=unsold.unclear_edition(hits, minutes))
-        return await self._own_book(row, language, seen=seen)
+        return await self._own_book(root, row, language, seen=seen)
 
     async def _own_book(
         self,
+        root: Path,
         row: LibraryItem,
         language: Language | None,
         *,
@@ -330,17 +334,22 @@ class LibrarySync:
             if ask_model:
                 return Found(why=unsold.WAITS_FOR_AI, waits=True)
             return Found(why=unsold.LANGUAGE_UNKNOWN)
+        misnumbered = False
         if not whole:
             results = seen or []
             if volume_query := unsold.volume_query(detected):
                 results = results + await self._metadata.search(
                     volume_query, language=language, limit=split_books.SEARCH_LIMIT
                 )
-            if why := unsold.listed(results, detected, language, row.path):
+            minutes = None
+            if unsold.lists_volume(results, detected):
+                minutes = await self._folder_minutes(root, row)
+            why, misnumbered = unsold.listed(results, detected, language, row.path, minutes)
+            if why:
                 return Found(why=why)
         if hit is None and not whole and ask_model:
             return Found(why=unsold.WAITS_FOR_AI, waits=True)
-        own = unsold.own_book(detected, row.path, language, hit)
+        own = unsold.own_book(detected, row.path, language, hit, numbered=not misnumbered)
         return Found(own=own, why=None if own else unsold.DATA_MISSING)
 
     def _has_model(self) -> bool:

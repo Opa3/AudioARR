@@ -13,7 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from audioarr.core.ai.guard import Data
-from audioarr.core.ai.service import AiRequest, AiService
+from audioarr.core.ai.service import AiAnswer, AiRequest, AiService
 from audioarr.core.types import Language
 from audioarr.integrations.base import IntegrationError
 from audioarr.integrations.metadata.base import EditionMetadata, MetadataProvider
@@ -42,7 +42,7 @@ it out.
 check it."""
 
 
-class WishIntentAnswer(BaseModel):
+class WishIntentAnswer(AiAnswer):
     """What the model has to answer."""
 
     kind: Literal["book", "series", "author", "unclear"]

@@ -10,10 +10,8 @@ wish before anything is searched or downloaded for it.
 from dataclasses import dataclass
 from typing import Literal
 
-from pydantic import BaseModel
-
 from audioarr.core.ai.guard import Data
-from audioarr.core.ai.service import AiRequest, AiService
+from audioarr.core.ai.service import AiAnswer, AiRequest, AiService
 from audioarr.core.types import Language
 
 FEATURE = "other_language"
@@ -39,7 +37,7 @@ likely, "low" when you are guessing.
 - reason: one short sentence in German saying how the two belong together."""
 
 
-class OtherLanguageAnswer(BaseModel):
+class OtherLanguageAnswer(AiAnswer):
     """What the model has to answer."""
 
     found: bool

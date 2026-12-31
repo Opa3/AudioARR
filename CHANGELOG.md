@@ -17,6 +17,19 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
   `docker compose pull` das höchste veröffentlichte Release. Eine feste Version bleibt möglich
   und ist weiter die Vorgabe.
 
+### Behoben
+
+- **„Ordner ohne Buch“: weniger Ordner bleiben offen.**
+  - Ordner, die in der Prüfung der Bibliothek auf „So lassen“ stehen, wurden nie gesucht. „So
+    lassen“ betrifft jetzt nur noch, wo ein Ordner liegt.
+  - Antworten der KI wurden verworfen, wenn sie eine Bandnummer als Zahl statt als Text enthielten.
+    Das betrifft alle Funktionen mit KI. Schlägt die KI mehrmals fehl, wartet der Ordner nicht mehr
+    auf sie.
+  - Folgen einer Serie ohne Bandnummer im Ordner, Lesungen neben dem Hörspiel mit demselben Titel
+    und leicht andere Titel werden erkannt, wenn die Länge genau passt.
+  - Gehört die Bandnummer bei Audible einem ganz anderen Buch, wird das Buch ohne Nummer angelegt,
+    statt offen zu bleiben.
+
 ## 0.20.0 – 2026-12-31
 
 AudioARR legt Bücher, die Audible nicht hat, jetzt selbst an und ordnet Folgen langer Serien und

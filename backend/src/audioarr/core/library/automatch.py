@@ -4,7 +4,8 @@ Two steps. The rules first: the folder's title and first author are searched at 
 folder's language, and an edition is taken only when title, an author, language, volume number
 and, where both are known, length agree and only one kind of release is left
 (``sure_edition``). Books Audible sells in parts are found by series, volume number and length
-instead of the title (``split_books``, ``sure_part``). Then the language model, for the folders
+instead of the title (``split_books``, ``sure_part``), books under a slightly different title
+by a length that is exactly the same (``by_length``). Then the language model, for the folders
 the rules leave open (``jobs/ai.py``, ``ai.library_match``): its answer counts only when it is
 sure and the edition passes hard checks of its own (``trusted``), so that another book of the
 same author is never linked. A book Audible does not sell is created from other sources
@@ -17,6 +18,7 @@ What happened stays in ``library_items.detected``:
   ``waits``: Audible does not sell the book; it is created once the model has looked as well.
 - ``ai_checked``: the model looked at the folder and nothing was linked. It is not asked again
   until somebody asks for it, also when the stored answer is gone (jobs are purged).
+- ``ai_failed``: ``{"job": <the last failed check>, "count": <failures in a row>}``.
 - ``auto_linked``: ``{"by": "search" or "ai", "asin": ...}``, for a created book ``{"by": "own",
   "source": ...}``. The review does not count such a link as certain, so nothing is moved
   without a person. A person can link the folder anew.
@@ -43,12 +45,20 @@ from audioarr.core.importer.naming import (
 )
 from audioarr.core.library import inventory, split_books, wrong_asin
 from audioarr.core.types import EditionKind
-from audioarr.db.models import LibraryCheck, LibraryItem
+from audioarr.db.models import LibraryItem
 from audioarr.integrations.base import IntegrationError
 from audioarr.integrations.metadata.base import EditionMetadata, MetadataProvider
 
-REVISION = 3
+REVISION = 4
 """Of the rules. Raise it when they learn something that makes old searches worth another try."""
+
+EXACT_MINUTES = 2
+EXACT_SHARE = 0.02
+"""How far folder and edition may be apart to count as exactly as long (``by_length``)."""
+
+MAX_FAILURES = 3
+"""After this many failed checks in a row the folder no longer waits for the model. They are
+hours apart (``jobs/ai.py``), so a short outage does not count."""
 
 MAX_PROBED = 2000
 """Audio files read for a folder's length: it decides between the parts of a book, and books
@@ -85,16 +95,11 @@ def awaits_lookup(row: LibraryItem) -> bool:
 
 
 async def open_folders(session: AsyncSession) -> list[LibraryItem]:
-    """Folders without a book that are there, leaving out other languages and those a person
-    marked to be left as they are."""
-    ignored = select(LibraryCheck.library_item_id).where(LibraryCheck.ignored.is_(True))
+    """Folders without a book that are there, leaving out other languages. "So lassen" in the
+    review is about where a folder lies, not about which book it holds, so such folders count."""
     rows = await session.scalars(
         select(LibraryItem)
-        .where(
-            LibraryItem.book_id.is_(None),
-            LibraryItem.is_missing.is_(False),
-            LibraryItem.id.not_in(ignored),
-        )
+        .where(LibraryItem.book_id.is_(None), LibraryItem.is_missing.is_(False))
         .order_by(LibraryItem.id)
     )
     return [row for row in rows if not (row.detected or {}).get("other_language")]
@@ -113,9 +118,6 @@ async def unsearched(session: AsyncSession, *, ai: bool) -> list[LibraryItem]:
         detected = row.detected or {}
         note = search_note(detected)
         if note is None or awaits_lookup(row):
-            continue
-        # An ASIN found instead of a wrong one is looked up like any other.
-        if (detected.get("asin_replaced") or {}).get("by"):
             continue
         # A book in a language the catalog does not have: its title may be that of another book.
         if detected.get("other_language"):
@@ -155,6 +157,24 @@ def sure_edition(hits: list[EditionMetadata], folder_minutes: int | None) -> Edi
     return left[0] if len(kinds) == 1 else None
 
 
+def by_length(
+    results: list[EditionMetadata], detected: dict[str, Any], folder_minutes: int | None
+) -> EditionMetadata | None:
+    """The one hit under a longer or shorter title (``wrong_asin.resembles``) that is exactly as
+    long as the folder, or None."""
+    if not folder_minutes:
+        return None
+    close = [
+        hit
+        for hit in results
+        if hit.runtime_minutes
+        and abs(folder_minutes - hit.runtime_minutes)
+        <= max(EXACT_MINUTES, hit.runtime_minutes * EXACT_SHARE)
+        and wrong_asin.resembles(hit, detected)
+    ]
+    return sure_edition(close, folder_minutes)
+
+
 def sure_part(parts: list[EditionMetadata], folder_minutes: int | None) -> EditionMetadata | None:
     """The one of ``split_books.folder_parts`` the folder holds, or None.
 
@@ -185,11 +205,28 @@ def note_checked(row: LibraryItem, language: str | None, guess: str | None) -> N
     reads the folder. ``guess``: the edition it named without passing the checks. Then no book
     is created, a person has to look."""
     detected = {**(row.detected or {}), "ai_checked": REVISION, "ai_language": language}
+    detected.pop("ai_failed", None)
     last = detected.get("auto_match") or {}
     if guess and last.get("waits"):
         why = f"Die KI hält es für „{guess}“ bei Audible, das ist aber nicht sicher"
         detected["auto_match"] = {**last, "waits": False, "why": why}
     row.detected = detected
+
+
+def note_failure(row: LibraryItem, job_id: int) -> bool:
+    """Count a check of the model that failed, once per job. After ``MAX_FAILURES`` the folder
+    counts as judged, so that it does not wait for ever. True when somebody asked for another
+    try since: then it is repeated now."""
+    detected = dict(row.detected or {})
+    noted = detected.get("ai_failed") or {}
+    if noted.get("again"):
+        noted = {"job": job_id, "count": 0}
+    elif noted.get("job") != job_id:
+        noted = {"job": job_id, "count": int(noted.get("count") or 0) + 1}
+    row.detected = {**detected, "ai_failed": noted}
+    if noted["count"] >= MAX_FAILURES:
+        note_checked(row, None, None)
+    return bool(noted["count"] == 0)
 
 
 def note_search(
@@ -199,6 +236,9 @@ def note_search(
     model; ``again``: the next run searches once more."""
     detected = dict(row.detected or {})
     note = search_note(detected) or {}
+    if (detected.get("auto_match") or {}).get("revision") not in (None, REVISION):
+        # New rules: what kept the model from answering before may be mended as well.
+        detected["ai_failed"] = {"again": True}
     if why:
         note["why"] = why
     if waits:
@@ -214,10 +254,10 @@ async def forget_searches(session: AsyncSession) -> None:
     because somebody pressed the button."""
     for row in await open_folders(session):
         detected = dict(row.detected or {})
-        if detected.keys() & {"auto_match", "ai_checked"}:
+        if detected.keys() & {"auto_match", "ai_checked", "ai_failed"}:
             detected.pop("auto_match", None)
             detected.pop("ai_checked", None)
-            row.detected = detected
+            row.detected = {**detected, "ai_failed": {"again": True}}
     await session.flush()
 
 
@@ -295,8 +335,9 @@ def trusted(advice: LibraryCheckAdvice, item: LibraryItem) -> Candidate | None:
     if candidate is None or candidate.language is None:
         return None
     detected = item.detected or {}
-    language = detected.get("language") or advice.reading.language
-    if language != candidate.language.value:
+    read = advice.reading.language
+    language = wrong_asin.spoken_language(detected, read) or read
+    if language != candidate.language:
         return None
     authors = _folder_authors(item.path, detected)
     if not any(same_person(mine, theirs) for mine in authors for theirs in candidate.authors):
@@ -329,6 +370,21 @@ def trusted(advice: LibraryCheckAdvice, item: LibraryItem) -> Candidate | None:
     return candidate if _titles_agree(folder_titles, titles, authors) else None
 
 
+def _guess(advice: LibraryCheckAdvice, item: LibraryItem) -> str | None:
+    """The title of the edition the model named although it may not be linked. None as well when
+    neither title nor length are the folder's: then it is another book for certain."""
+    best = next((c for c in advice.candidates if c.asin == advice.best_asin), None)
+    if best is None:
+        return None
+    detected = item.detected or {}
+    folder = [str(detected.get("title") or ""), item.path.split("/")[-1]]
+    if same_length(advice.folder.duration_minutes, best.runtime_minutes) or _titles_agree(
+        folder, [best.title], _folder_authors(item.path, detected)
+    ):
+        return best.title
+    return None
+
+
 # --- linking ------------------------------------------------------------------------------
 
 
@@ -343,8 +399,8 @@ async def link(
     row.book_id = edition.book_id
     row.edition_id = edition.id
     detected = dict(row.detected or {})
-    detected.pop("lookup_failed", None)
-    detected.pop("auto_match", None)
+    for note in ("lookup_failed", "auto_match", "ai_failed"):
+        detected.pop(note, None)
     row.detected = {**detected, "auto_linked": {"by": by, "asin": edition.asin}}
     record(
         session,
@@ -371,8 +427,7 @@ async def apply_advice(
         return False
     candidate = trusted(advice, row)
     if candidate is None:
-        best = next((c for c in advice.candidates if c.asin == advice.best_asin), None)
-        note_checked(row, advice.reading.language, best.title if best else None)
+        note_checked(row, advice.reading.language, _guess(advice, row))
         await session.commit()
         return False
     try:
@@ -391,11 +446,13 @@ __all__ = [
     "REVISION",
     "apply_advice",
     "awaits_lookup",
+    "by_length",
     "fitting",
     "forget_searches",
     "judged",
     "link",
     "note_checked",
+    "note_failure",
     "note_search",
     "open_folders",
     "same_length",

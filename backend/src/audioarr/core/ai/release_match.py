@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from audioarr.core.ai.guard import Data
-from audioarr.core.ai.service import AiRequest, AiService
+from audioarr.core.ai.service import AiAnswer, AiRequest, AiService
 from audioarr.core.releases.scoring import WantedBook
 from audioarr.core.search import (
     SearchError,
@@ -54,14 +54,14 @@ Then recommend at most one release to download, the one that is the same book an
 wish best, or none when no release clearly is the book. Give a short summary in German."""
 
 
-class ReleaseJudgement(BaseModel):
+class ReleaseJudgement(AiAnswer):
     release_id: int
     match: Literal["same_book", "other_book", "unclear"]
     fits_wish: bool
     reason: str
 
 
-class ReleaseAdviceAnswer(BaseModel):
+class ReleaseAdviceAnswer(AiAnswer):
     """What the model has to answer."""
 
     recommended_release_id: int | None = None

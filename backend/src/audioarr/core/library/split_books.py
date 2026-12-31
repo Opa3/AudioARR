@@ -59,19 +59,25 @@ def edition_names(edition: EditionMetadata) -> set[str]:
     return names_of(edition.title, edition.subtitle, [ref.name for ref in edition.series])
 
 
-def _folder_entries(detected: dict[str, Any]) -> list[tuple[str, float]]:
+def _folder_entries(detected: dict[str, Any]) -> list[tuple[str, float | None]]:
     server = detected.get("server") or {}
-    found = []
-    for entry in [*(detected.get("series") or []), *(server.get("series") or [])]:
-        sort = position_sort(entry.get("sequence"))
-        if entry.get("name") and sort is not None:
-            found.append((str(entry["name"]), sort))
-    return found
+    return [
+        (str(entry["name"]), position_sort(entry.get("sequence")))
+        for entry in [*(detected.get("series") or []), *(server.get("series") or [])]
+        if entry.get("name")
+    ]
 
 
 def folder_series(detected: dict[str, Any]) -> list[tuple[str, float]]:
     """Series and volume numbers the folder's sources name, the series as ``series_key``."""
-    return [(series_key(name), sort) for name, sort in _folder_entries(detected)]
+    return [
+        (series_key(name), sort) for name, sort in _folder_entries(detected) if sort is not None
+    ]
+
+
+def series_names(detected: dict[str, Any]) -> set[str]:
+    """The series of the folder as ``series_key``, also those without a volume number."""
+    return {series_key(name) for name, _sort in _folder_entries(detected)}
 
 
 def is_folder_volume(part: Part, names: set[str], detected: dict[str, Any]) -> bool:
@@ -96,12 +102,13 @@ def named_part(*texts: str | None) -> int | None:
 def in_series_family(name: str, detected: dict[str, Any]) -> bool:
     """Whether a series is one of the folder's or filed next to it: "<series> Specials"."""
     key = series_key(name)
-    return any(f"{key} ".startswith(f"{mine} ") for mine, _sort in folder_series(detected))
+    return any(f"{key} ".startswith(f"{mine} ") for mine in series_names(detected))
 
 
 def series_name(detected: dict[str, Any]) -> str | None:
-    """The folder's first numbered series, without a language suffix."""
-    entries = _folder_entries(detected)
+    """The folder's first series, one with a volume number before others, without a language
+    suffix."""
+    entries = sorted(_folder_entries(detected), key=lambda entry: entry[1] is None)
     return without_language_suffix(entries[0][0]) if entries else None
 
 
@@ -110,7 +117,7 @@ def parts_query(detected: dict[str, Any]) -> str | None:
     folder without a numbered series."""
     series = series_name(detected)
     authors = [str(author) for author in detected.get("authors") or [] if author]
-    if series is None or not authors:
+    if series is None or not authors or not folder_series(detected):
         return None
     return f"{series} {authors[0]}"
 
@@ -163,4 +170,5 @@ __all__ = [
     "part_of",
     "parts_query",
     "series_name",
+    "series_names",
 ]

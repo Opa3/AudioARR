@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -67,6 +67,32 @@ class AiCallError(AiError):
 
 class AiAnswerError(AiError):
     """The model answered, but not usably (wrong shape, cut off, declined)."""
+
+
+class AiAnswer(BaseModel):
+    """Base of what a model is asked to answer.
+
+    Many providers do not hold the model to the schema. What it means is clear when it sends a
+    number for a text ("position": 4), null for an empty list or one name instead of a list, so
+    such an answer is taken instead of refused.
+    """
+
+    model_config = ConfigDict(coerce_numbers_to_str=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _lists(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        answer = dict(data)
+        for name, info in cls.model_fields.items():
+            if info.default_factory is not list or name not in answer:
+                continue
+            if answer[name] is None or answer[name] == "":
+                answer[name] = []
+            elif isinstance(answer[name], str):
+                answer[name] = [answer[name]]
+        return answer
 
 
 type ClientFactory = Callable[[AiSettings], AiClient]

@@ -581,6 +581,14 @@ def _library_match(
         linked = 0
         for item in items:
             check = last.get(item.id)
+            if check is not None and check.state is CheckState.FAILED:
+                async with session_factory() as session:
+                    row = await session.get(LibraryItem, item.id)
+                    if row is not None and automatch.note_failure(row, check.job_id):
+                        # Somebody asked for another try: not only hours after the failure.
+                        del last[item.id]
+                    await session.commit()
+                continue
             if check is None or check.state is not CheckState.READY:
                 continue
             async with session_factory() as session:

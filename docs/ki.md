@@ -139,6 +139,8 @@ Jede Funktion fragt über `AiService.ask` (`core/ai/service.py`):
    Ollama bekommt das Schema als `format`, die Claude API als `output_config.format`, Gemini
    als `responseJsonSchema`, OpenAI-kompatible Anbieter als `response_format`. Eine
    Antwort in anderer Form wird verworfen („Falsches Format“), es gibt keinen zweiten Versuch.
+   Eindeutiges wird angenommen (`AiAnswer`): eine Zahl statt Text, `null` statt einer leeren
+   Liste, ein einzelner Name statt einer Liste.
 4. **Protokoll.** Jeder Aufruf landet in der Tabelle `ai_calls`, auch fehlgeschlagene, mit
    Anfrage, Antwort, Tokens, geschätzten Kosten und Dauer. Bekannte Zugangsdaten werden vor dem
    Speichern maskiert. Einträge bleiben 90 Tage (`ai.purge_calls`, täglich).
