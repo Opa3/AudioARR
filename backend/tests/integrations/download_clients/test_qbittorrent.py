@@ -789,8 +789,28 @@ async def test_share_limits_are_set_for_own_downloads_only(
             "ratioLimit": "-1",
             "seedingTimeLimit": str(72 * 60),
             "inactiveSeedingTimeLimit": "-1",
+            "shareLimitAction": "Default",
+            "shareLimitsMode": "Default",
         }
     ]
+
+
+async def test_share_limits_keep_what_qbittorrent_does_at_a_limit(
+    fake: FakeQBittorrent, client: QBittorrentClient
+) -> None:
+    """The action and the mode have to be sent along: the ones the torrent already has."""
+    torrent = fake.torrent(SEEDING)
+    assert torrent is not None
+    torrent["share_limit_action"] = "Remove"
+    torrent["share_limits_mode"] = "MatchAll"
+
+    await client.set_share_limits(
+        SEEDING, category=CATEGORY, ratio_limit=2.0, seed_time_limit_minutes=None
+    )
+
+    (call,) = fake.calls_to("/api/v2/torrents/setShareLimits")
+    assert call.form["shareLimitAction"] == "Remove"
+    assert call.form["shareLimitsMode"] == "MatchAll"
 
 
 @pytest.mark.parametrize("legacy", [False, True])

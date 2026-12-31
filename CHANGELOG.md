@@ -19,6 +19,9 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ### Behoben
 
+- **Seed-Limits mit qBittorrent ab 5.2.** qBittorrent lehnte das Setzen der Limits ab, sobald
+  eine Seed-Ratio eingestellt war. Danach aktualisierte AudioARR keinen Download aus
+  qBittorrent mehr und importierte keinen.
 - **Folgen langer Hörspielserien werden jetzt zugeordnet.** Audible nennt sie „<Serie> und …“,
   während dem Titel im Ordner der Serienname fehlt und dort oft ein anderer Autor steht. Die
   automatische Zuordnung fand solche Folgen deshalb nicht.

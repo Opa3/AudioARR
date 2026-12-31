@@ -242,7 +242,10 @@ class FakeQBittorrent:
 
     def _share_limits(self, call: Call) -> httpx.Response:
         form = call.form
-        if not {"ratioLimit", "seedingTimeLimit", "inactiveSeedingTimeLimit"} <= set(form):
+        # All of these are required: shareLimitAction since qBittorrent 5.2, shareLimitsMode
+        # since 5.3. Older versions ignore what they do not know.
+        required = {"ratioLimit", "seedingTimeLimit", "inactiveSeedingTimeLimit"}
+        if not required | {"shareLimitAction", "shareLimitsMode"} <= set(form):
             return httpx.Response(400)
         for item in self.torrents:
             if item["hash"] in form["hashes"].split("|"):
