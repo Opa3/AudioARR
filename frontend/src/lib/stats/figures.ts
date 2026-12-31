@@ -81,3 +81,64 @@ export function diskTone(used: number, total: number): DiskTone {
 	if (share > 0.85) return 'warn';
 	return 'ok';
 }
+
+/** The top of a scale of bytes: a round number in the unit the value is shown in. */
+export function byteCeiling(max: number): number {
+	if (!(max > 0)) return 0;
+	const unit = 1024 ** Math.max(0, Math.floor(Math.log(max) / Math.log(1024)));
+	const value = max / unit;
+	const power = 10 ** Math.floor(Math.log10(value));
+	// Finer than for counts, so that the columns use most of the height; half
+	// of every step is still a round number for the line in the middle.
+	const step = [1, 2, 3, 4, 5, 6, 8].find((candidate) => candidate * power >= value) ?? 10;
+	return step * power * unit;
+}
+
+/** `2026-12-07` → "7.12." for the axis. */
+export function dayShort(day: string, locale: string): string {
+	return new Intl.DateTimeFormat(locale, {
+		day: 'numeric',
+		month: 'numeric',
+		timeZone: 'UTC'
+	}).format(new Date(day));
+}
+
+/** `2026-12-07` → "7. Dezember 2026" for tooltips and tables. */
+export function dayLong(day: string, locale: string): string {
+	return new Intl.DateTimeFormat(locale, {
+		day: 'numeric',
+		month: 'long',
+		year: 'numeric',
+		timeZone: 'UTC'
+	}).format(new Date(day));
+}
+
+/** Sent for each byte received; `null` when nothing was received. */
+export function ratioOf(moved: {
+	downloaded_bytes: number;
+	uploaded_bytes: number;
+}): number | null {
+	return moved.downloaded_bytes > 0 ? moved.uploaded_bytes / moved.downloaded_bytes : null;
+}
+
+/** A disk that changes by less in a week is as good as unchanged. */
+export const STEADY_BYTES = 100 * 1024 * 1024;
+
+export type Forecast =
+	| { kind: 'measuring' }
+	| { kind: 'steady' }
+	| { kind: 'shrinking'; perWeek: number }
+	| { kind: 'growing'; perWeek: number; days: number | null };
+
+/** What to say about a disk's past weeks. `days` is `null` when it is more than a year. */
+export function forecast(trend: {
+	growth_bytes_per_week: number | null;
+	days_until_full: number | null;
+}): Forecast {
+	const growth = trend.growth_bytes_per_week;
+	if (growth === null) return { kind: 'measuring' };
+	if (Math.abs(growth) < STEADY_BYTES) return { kind: 'steady' };
+	if (growth < 0) return { kind: 'shrinking', perWeek: -growth };
+	const days = trend.days_until_full;
+	return { kind: 'growing', perWeek: growth, days: days !== null && days <= 365 ? days : null };
+}

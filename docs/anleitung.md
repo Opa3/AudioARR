@@ -317,7 +317,7 @@ nur die Request-App.
 | Kalender | Gesuchte Wünsche und wann sie wieder gesucht werden, Bücher, die demnächst erscheinen |
 | Aktivität | Downloads, Importe und der Verlauf, live |
 | Meldungen | Probleme, die Nutzer zu einem Buch gemeldet haben ([meldungen.md](meldungen.md)) |
-| Statistik | Speicher, Anfragen, Downloads, Hörzeit aus Audiobookshelf ([statistik.md](statistik.md)) |
+| Statistik | Speicher, Anfragen, Downloads, Hörzeit aus Audiobookshelf; Platz pro Person; Upload und Download, Indexer-Qualität und Speicher-Verlauf ([statistik.md](statistik.md)) |
 | System | Status, Updates ([updates.md](updates.md)), Dienste mit Version, was Prowlarr, SABnzbd und qBittorrent melden, Prüfungen, Protokoll, Sicherungen, Neustart ([betrieb.md](betrieb.md#systemseite)) |
 | Nutzer | Personen mit Rolle, Rechten, Grenzen, verknüpftem Audiobookshelf-Konto und Namen im Chat |
 | Einstellungen | Alles aus Teil 1. Das Suchfeld über den Reitern findet jede Einstellung („Kategorie“, „KI“) und springt hin; auf Wunsch sucht es auch in den Einstellungen von Filmarr ([einstellungen.md](einstellungen.md#suche-in-den-einstellungen)) |

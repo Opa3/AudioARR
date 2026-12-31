@@ -98,6 +98,11 @@ class Download(TimestampMixin, Base):
     content_path: Mapped[str | None] = mapped_column(String(4096))
     """File or folder of the download as the client sees it."""
     ratio: Mapped[float | None] = mapped_column(Float)
+    counted_downloaded_bytes: Mapped[int | None] = mapped_column(BigInteger, default=0)
+    """How much of what the client says it received is already in ``transfer_days``."""
+    counted_uploaded_bytes: Mapped[int | None] = mapped_column(BigInteger, default=0)
+    """The same for what it sent. ``None`` (both): a download from before the counting, whose
+    first reading is only the starting point."""
     seeding_seconds: Mapped[int | None] = mapped_column()
     error: Mapped[str | None] = mapped_column(Text)
     completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)

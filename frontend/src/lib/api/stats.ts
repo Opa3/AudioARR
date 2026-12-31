@@ -80,6 +80,12 @@ export interface IndexerShare {
 	name: string | null;
 	downloads: number;
 	size_bytes: number;
+	succeeded: number;
+	failed: number;
+	/** 0 to 1; `null` while none has ended. */
+	success_rate: number | null;
+	/** From the start to complete: half were faster. */
+	median_seconds: number | null;
 }
 
 export interface MonthDownloads {
@@ -112,6 +118,52 @@ export interface ImportFigures {
 	months: MonthCount[];
 }
 
+export interface Moved {
+	downloaded_bytes: number;
+	uploaded_bytes: number;
+}
+
+export interface TransferPoint extends Moved {
+	/** The day, the Monday of the week or the first of the month (`YYYY-MM-DD`). */
+	start: string;
+}
+
+export interface TransferCategory extends Moved {
+	/** `qbittorrent` or `sabnzbd`. */
+	client: string;
+	category: string;
+}
+
+export interface TransferIndexer extends Moved {
+	name: string | null;
+}
+
+export interface TransferSpan extends Moved {
+	points: TransferPoint[];
+	categories: TransferCategory[];
+	indexers: TransferIndexer[];
+}
+
+export interface TransferFigures {
+	/** First day anything was counted; `null` while nothing was. */
+	since: string | null;
+	days: TransferSpan;
+	weeks: TransferSpan;
+	months: TransferSpan;
+}
+
+export interface DiskTrend {
+	/** As in `DiskFigures.paths[0]`. */
+	path: string;
+	total_bytes: number;
+	points: { day: string; used_bytes: number }[];
+	/** `null` while there are too few days; negative when it gets emptier. */
+	growth_bytes_per_week: number | null;
+	days_until_full: number | null;
+	/** From when there is a forecast, while there is none. */
+	forecast_from: string | null;
+}
+
 export interface Stats {
 	generated_at: string;
 	library: LibraryFigures;
@@ -119,6 +171,8 @@ export interface Stats {
 	requests: RequestFigures;
 	downloads: DownloadFigures;
 	imports: ImportFigures;
+	transfers: TransferFigures;
+	storage: DiskTrend[];
 }
 
 export function getStats(): Promise<Stats> {
@@ -174,4 +228,26 @@ export interface ListeningFigures {
 /** Kept ten minutes by the backend; `refresh` asks Audiobookshelf now. */
 export function getListening(refresh = false): Promise<ListeningFigures> {
 	return apiRequest<ListeningFigures>(`/stats/listening${refresh ? '?refresh=true' : ''}`);
+}
+
+export interface PersonSpace {
+	login: string;
+	name: string | null;
+	books: number;
+	size_bytes: number;
+	/** `null` when Audiobookshelf could not be asked. */
+	unheard_books: number | null;
+	unheard_bytes: number | null;
+}
+
+export interface SpaceFigures {
+	status: 'ok' | 'not_configured' | 'unavailable';
+	/** German text from the backend. */
+	message: string | null;
+	failed_accounts: number;
+	people: PersonSpace[];
+}
+
+export function getSpace(refresh = false): Promise<SpaceFigures> {
+	return apiRequest<SpaceFigures>(`/stats/space${refresh ? '?refresh=true' : ''}`);
 }

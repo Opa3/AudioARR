@@ -7,11 +7,12 @@ current one.
 
 import asyncio
 import os
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath
+from statistics import median
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -27,6 +28,7 @@ from audioarr.db.models import (
     ImportStatus,
     LibraryItem,
     Release,
+    ReleaseBlock,
     User,
     Wish,
     WishStatus,
@@ -387,6 +389,15 @@ class IndexerShare(BaseModel):
     """``None``: the release is not known any more (or the download was added by hand)."""
     downloads: int
     size_bytes: int
+    succeeded: int = 0
+    """Arrived completely and was not blocked afterwards."""
+    failed: int = 0
+    """Broke off, vanished or turned out to be unusable. Running and cancelled downloads are
+    neither."""
+    success_rate: float | None = None
+    """``succeeded`` of both, from 0 to 1. ``None``: none has ended yet."""
+    median_seconds: float | None = None
+    """From the start to complete, of those that succeeded: half were faster."""
 
 
 class MonthDownloads(BaseModel):
@@ -417,6 +428,7 @@ class DownloadFigures(BaseModel):
 
 
 _FAILURE_EVENTS = ("download.failed", "download.missing", "download.healed")
+_BROKEN = frozenset({DownloadStage.ERROR, DownloadStage.MISSING})
 
 
 async def download_figures(session: AsyncSession, now: datetime) -> DownloadFigures:
@@ -432,6 +444,7 @@ async def download_figures(session: AsyncSession, now: datetime) -> DownloadFigu
                 Release.indexer_name,
                 Download.id,
                 Download.error,
+                Download.created_at,
             ).outerjoin(Release, Release.id == Download.release_id)
         )
     ).all()
@@ -446,15 +459,34 @@ async def download_figures(session: AsyncSession, now: datetime) -> DownloadFigu
     failed = sum(
         1 for row in rows if row.stage is DownloadStage.ERROR or row.error or row.id in reported
     )
+    blocked = set(
+        await session.scalars(
+            select(ReleaseBlock.download_id).where(ReleaseBlock.download_id.is_not(None))
+        )
+    )
     done = [row for row in rows if row.completed_at is not None]
     ratios = [row.ratio for row in done if row.ratio is not None]
     indexers: dict[str | None, IndexerShare] = {}
+    durations: defaultdict[str | None, list[float]] = defaultdict(list)
     for row in rows:
         share = indexers.setdefault(
             row.indexer_name, IndexerShare(name=row.indexer_name, downloads=0, size_bytes=0)
         )
         share.downloads += 1
         share.size_bytes += row.size_bytes or 0
+        if row.id in blocked:
+            share.failed += 1
+        elif row.completed_at is not None:
+            share.succeeded += 1
+            durations[row.indexer_name].append(
+                max((row.completed_at - row.created_at).total_seconds(), 0.0)
+            )
+        elif row.stage in _BROKEN or row.error or row.id in reported:
+            share.failed += 1
+    for name, share in indexers.items():
+        ended = share.succeeded + share.failed
+        share.success_rate = share.succeeded / ended if ended else None
+        share.median_seconds = median(durations[name]) if durations[name] else None
     months = {month: MonthDownloads(month=month) for month in last_months(now)}
     for row in done:
         if (bucket := months.get(month_of(row.completed_at))) is not None:

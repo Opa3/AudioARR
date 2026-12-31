@@ -79,6 +79,7 @@ from audioarr.jobs.pipeline import WishPipeline
 from audioarr.jobs.questions import QuestionRunner
 from audioarr.jobs.request_tags import RequesterTags
 from audioarr.jobs.services import ServiceWatch
+from audioarr.jobs.stats import register_stats_jobs
 from audioarr.jobs.summary import SummaryRunner
 from audioarr.jobs.upgrades import UpgradeScanner
 from audioarr.jobs.watchlist import WatchlistRunner
@@ -179,6 +180,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         jobs = JobQueue(session_factory, job_registry)
         register_maintenance_jobs(job_registry, jobs)
         register_backup_job(job_registry, settings)
+        register_stats_jobs(job_registry, session_factory, settings_store)
         import_runner = ImportRunner(
             session_factory=session_factory,
             settings_store=settings_store,

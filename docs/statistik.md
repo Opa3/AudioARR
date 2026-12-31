@@ -1,13 +1,15 @@
 # Statistik (UP-22)
 
-Die Seite **Statistik** (`/stats`, nur Admins) zeigt auf einen Blick, was in der Bibliothek
-steckt, wie voll die Platten sind, wer was angefragt hat, was geladen wurde und was in
-Audiobookshelf am meisten gehört wird. Sie liest nur, es gibt keine eigene Tabelle.
+Die Seite **Statistik** (nur Admins) zeigt, was in der Bibliothek steckt, wie voll die Platten
+sind, wer was angefragt hat, was geladen wurde und was in Audiobookshelf am meisten gehört wird.
+Sie hat drei Reiter: **Übersicht** (`/stats`), **Personen** (`/stats/people`) und **Technik**
+(`/stats/tech`). Fast alles wird beim Aufruf gelesen. Nur für den Verlauf von Upload, Download
+und Speicher hält AudioARR eigene Tageswerte fest (Migration 0047).
 
 Code: `backend/src/audioarr/core/stats/`, API `backend/src/audioarr/api/v1/stats.py`,
 Oberfläche `frontend/src/routes/stats/` und `frontend/src/lib/stats/`.
 
-## Was die Seite zeigt
+## Übersicht
 
 | Abschnitt | Inhalt | Quelle |
 | --- | --- | --- |
@@ -37,7 +39,60 @@ Regeln beim Zählen:
   dort nichts.
 - **Downloads:** „Geladen“ ist die Größe der fertigen Downloads. „Hochgeladen“ ist geschätzt:
   Ratio mal Größe, so wie qBittorrent die Ratio zuletzt gemeldet hat. Downloads ohne bekanntes
-  Release stehen unter „Unbekannt oder von Hand“.
+  Release stehen unter „Unbekannt oder von Hand“. Gemessene Werte pro Tag stehen unter
+  [Technik](#upload-und-download).
+
+## Personen
+
+**Platz pro Person:** wie viele Hörbücher jemand angefragt hat, wie viel Platz sie belegen und
+wie viele davon nie gehört wurden.
+
+- Zu einer Person zählt, was sie angefragt hat (Einzelwunsch oder Serie) und jeder Einzelwunsch,
+  den sie mitverfolgt. Das sind dieselben Personen wie bei den Tags in Audiobookshelf. Haben zwei
+  dasselbe Buch angefragt, zählt es bei beiden, die Summe kann also größer sein als die
+  Bibliothek.
+- **Nie gehört** heißt: Kein Konto in Audiobookshelf hat je reingehört, auch nicht das einer
+  anderen Person. Bücher, die Audiobookshelf noch nicht kennt, zählen nicht mit.
+- Ohne Audiobookshelf oder wenn es nicht antwortet, stehen nur Anzahl und Größe da. War ein
+  einzelnes Konto nicht lesbar, sagt die Seite das.
+
+## Technik
+
+### Upload und Download
+
+Geladene und hochgeladene Datenmenge und die Ratio daraus, für 30 Tage, 12 Wochen (ab Montag)
+oder 12 Monate, dazu nach Client und Kategorie und nach Indexer. Tage zählen in UTC.
+
+- Der Download-Abruf (jede Minute) liest, was qBittorrent und SABnzbd pro Download als Summe
+  melden, und schreibt den Zuwachs auf den laufenden Tag (`transfer_days`).
+- Gezählt wird **nur, was AudioARR selbst gestartet hat**. Was sonst im Client liegt, auch von
+  anderen Anwendungen, zählt nicht, und nichts wird doppelt gezählt.
+- Gezählt wird **ab dem Update**. Bei Downloads von vorher ist der erste Stand nur der
+  Ausgangspunkt.
+- Meldet ein Client weniger als vorher (SABnzbd zwischen Warteschlange und Verlauf), geht die
+  Zählung erst oberhalb des höchsten Stands weiter.
+- Entfernt jemand einen Torrent, fehlt nur, was er seit dem letzten Abruf noch bewegt hat.
+
+### Indexer-Qualität
+
+Pro Indexer: Downloads, Anteil erfolgreich, gescheitert, typische Dauer und Größe.
+
+- **Erfolgreich** heißt vollständig geladen und danach nicht gesperrt. **Gescheitert** ist, was
+  gesperrt wurde (kaputt, falsch) oder mit Fehler liegen blieb oder verschwand.
+- Laufende und von Hand abgebrochene Downloads zählen nicht zum Anteil.
+- **Typische Dauer** ist der Median vom Start bis fertig geladen.
+
+### Speicher-Verlauf
+
+Belegter Platz der letzten 30 Tage je Dateisystem, das Wachstum pro Woche und wann es voll ist.
+
+- Der Job `stats.disks` misst beim Start und alle sechs Stunden. Pro Tag bleibt der letzte Wert
+  (`disk_days`).
+- Das Wachstum ist die Steigung einer Ausgleichsgeraden durch die Tageswerte, damit ein
+  einzelner großer Download nicht allein entscheidet. Voll in: freier Platz durch Wachstum pro
+  Tag, ab mehr als einem Jahr nur noch „in über einem Jahr“.
+- Eine Vorhersage gibt es ab drei Tagen Abstand zwischen erstem und letztem Wert. Ändert sich
+  die Größe des Datenträgers (um mehr als ein Prozent), beginnt der Verlauf neu.
 
 ## Hören in Audiobookshelf
 
@@ -67,15 +122,16 @@ nicht.
 
 ## API
 
-Beide Routen nur für Admins, sie zeigen Logins.
+Alle Routen nur für Admins, sie zeigen Logins.
 
 | Aufruf | Antwort |
 | --- | --- |
-| `GET /api/v1/stats` | `library`, `disks`, `requests`, `downloads`, `imports`, `generated_at` |
+| `GET /api/v1/stats` | `library`, `disks`, `requests`, `downloads` (je Indexer auch `succeeded`, `failed`, `success_rate`, `median_seconds`), `imports`, `transfers`, `storage`, `generated_at` |
+| `GET /api/v1/stats/space?refresh=` | `status` wie bei `/listening`, `message`, `failed_accounts`, `people` (`login`, `name`, `books`, `size_bytes`, `unheard_books`, `unheard_bytes`) |
 | `GET /api/v1/stats/listening?refresh=` | `status` (`ok`, `not_configured`, `unavailable`) mit `message`, `listeners`, `authors`, `narrators`, `books`, `months`, `total_seconds`, `failed_accounts`, `loaded_at` |
 
-`/stats/listening` antwortet auch dann mit 200, wenn Audiobookshelf fehlt oder nicht antwortet:
-`status` sagt, warum es keine Zahlen gibt.
+`/stats/listening` und `/stats/space` antworten auch dann mit 200, wenn Audiobookshelf fehlt
+oder nicht antwortet: `status` sagt, warum es keine Zahlen gibt.
 
 ## Diagramme
 
@@ -85,8 +141,10 @@ Ohne Diagramm-Bibliothek, mit Tailwind gebaut (`lib/stats/`):
   Legende). Skala oben auf 1, 2 oder 5 mal einer Zehnerpotenz gerundet, die höchste Säule trägt
   ihren Wert, Zeigen oder Fokus mit der Tastatur zeigt jeden Monat, „Als Tabelle zeigen“ alle
   Werte.
+- `Columns.svelte`: eine oder zwei Reihen nebeneinander über die Zeit (Upload und Download,
+  Speicher-Verlauf), mit Legende bei zweien, Werten beim Zeigen und Tabelle.
 - `BarList.svelte`: Rangliste mit dünnem Balken, Wert als Text am Ende der Zeile.
 - `DiskMeter.svelte`: Füllstand mit Farbe nach Zustand und Text („Fast voll“), nie Farbe allein.
 
-Farben nur über die semantischen Klassen (`bg-accent`, `bg-warn`, ...), so stimmen helles und
-dunkles Design.
+Farben nur über die semantischen Klassen (`bg-accent`, `bg-warn`, ..., für zwei Reihen
+`bg-chart-1` Geladen und `bg-chart-2` Hochgeladen), so stimmen helles und dunkles Design.
