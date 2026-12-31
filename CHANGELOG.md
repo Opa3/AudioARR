@@ -7,6 +7,12 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ### Behoben
 
+- **Folgen langer Hörspielserien werden jetzt zugeordnet.** Audible nennt sie „<Serie> und …“,
+  während dem Titel im Ordner der Serienname fehlt und dort oft ein anderer Autor steht. Die
+  automatische Zuordnung fand solche Folgen deshalb nicht.
+- **Geteilte Bücher aus vielen Dateien.** Die Länge eines Ordners kommt jetzt aus
+  Audiobookshelf, sonst aus allen Dateien, auch wenn es mehr als 150 sind. Ohne Länge wurde kein
+  Teil eines Buchs zugeordnet.
 - **System → Aufgaben:** In schmalen Spalten (breiter Bildschirm, Handy) war die Tabelle rechts
   abgeschnitten, „Jetzt ausführen“ war nicht ganz zu sehen. Jetzt stehen Abstand und Läufe dort
   unter dem Namen.

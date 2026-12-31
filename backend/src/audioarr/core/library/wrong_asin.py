@@ -20,16 +20,26 @@ A link through a replaced ASIN rests on a search, not on the folder's own data, 
 does not count it as certain.
 """
 
+import re
 from typing import Any
 
 from audioarr.core.catalog import position_sort, same_title
-from audioarr.core.importer.naming import same_person
+from audioarr.core.importer.naming import (
+    is_placeholder_person,
+    name_key,
+    same_person,
+    series_key,
+)
+from audioarr.core.library import split_books
 from audioarr.core.types import EditionKind, Language
 from audioarr.integrations.metadata.base import EditionMetadata
 
 SEARCH_LIMIT = 20
 
 LANGUAGE_NAMES = {Language.DE: "Deutsch", Language.EN: "Englisch"}
+
+_PARENTHESES = re.compile(r"\([^)]*\)")
+_ARTICLES = frozenset({"der", "die", "das", "the"})
 
 
 def contradicts(found: EditionMetadata | None, detected: dict[str, Any]) -> bool:
@@ -48,13 +58,58 @@ def folder_language(detected: dict[str, Any]) -> Language | None:
         return None
 
 
+def _named_authors(detected: dict[str, Any]) -> list[str]:
+    """The folder's authors, without entries such as "N.N." that name nobody."""
+    return [
+        str(author)
+        for author in detected.get("authors") or []
+        if author and not is_placeholder_person(str(author))
+    ]
+
+
+def _search_title(detected: dict[str, Any]) -> str:
+    """The folder's title without remarks such as "(Neuauflage)"."""
+    return " ".join(_PARENTHESES.sub(" ", str(detected.get("title") or "")).split())
+
+
 def search_query(detected: dict[str, Any]) -> str | None:
     """Title and first author of the folder, or None without a title."""
-    title = str(detected.get("title") or "").strip()
+    title = _search_title(detected)
     if not title:
         return None
-    authors = [str(author) for author in detected.get("authors") or [] if author]
+    authors = _named_authors(detected)
     return f"{title} {authors[0]}" if authors else title
+
+
+def search_queries(detected: dict[str, Any]) -> list[str]:
+    """What to search for, in this order, until a hit fits: title and author, then series and
+    title. The episodes of a long series are listed as "<series> und ...", and the author a
+    folder names for them is often not the one Audible names."""
+    query = search_query(detected)
+    if query is None:
+        return []
+    series = split_books.series_name(detected)
+    return [query] if series is None else [query, f"{series} {_search_title(detected)}"]
+
+
+def _episode_title(title: str, series: str) -> str:
+    """A title without the series name in front of it and without the "und" that follows:
+    "Die Turm ??? und der stumme Wächter" -> "der stumme waechter"."""
+    words = [
+        "and" if word == "und" else word for word in name_key(_PARENTHESES.sub(" ", title)).split()
+    ]
+    name = series_key(series).split()
+    start = 1 if words and words[0] in _ARTICLES else 0
+    for offset in (0, start):
+        if words[offset : offset + len(name)] == name:
+            words = words[offset + len(name) :]
+            break
+    return " ".join(words[1:] if words[:1] == ["and"] else words)
+
+
+def _same_episode(edition: EditionMetadata, title: str, series: str) -> bool:
+    mine = _episode_title(title, series)
+    return bool(mine) and mine == _episode_title(edition.title, series)
 
 
 def _volume(detected: dict[str, Any]) -> float | None:
@@ -72,19 +127,37 @@ def fits(
     wrong: str = "",
 ) -> bool:
     """Whether a search hit has the folder's title, an author of it, its language and its volume
-    number. ``wrong``: an ASIN that must not be taken."""
+    number. ``wrong``: an ASIN that must not be taken.
+
+    In a series the folder is in too, the title may carry the series name in front. An audio
+    drama whose series, volume number and title all agree may have another author: its episodes
+    are written by various people, and folders name the inventor of the series or nobody.
+    """
     if edition.language is None or (language is not None and edition.language is not language):
         return False
     if (edition.asin or edition.provider_id) == wrong:
         return False
     title = str(detected.get("title") or "")
-    if not same_title(edition.title, title) and not (
-        edition.subtitle and same_title(f"{edition.title}: {edition.subtitle}", title)
+    volumes = split_books.folder_series(detected)
+    names = {name for name, _sort in volumes}
+    shared = [ref for ref in edition.series if series_key(ref.name) in names]
+    if not (
+        same_title(edition.title, title)
+        or (edition.subtitle and same_title(f"{edition.title}: {edition.subtitle}", title))
+        or any(_same_episode(edition, title, ref.name) for ref in shared)
     ):
         return False
-    authors = [str(author) for author in detected.get("authors") or [] if author]
-    if authors and not any(
-        same_person(mine, theirs) for mine in authors for theirs in edition.authors
+    episode = edition.kind is EditionKind.AUDIO_DRAMA and any(
+        (series_key(ref.name), position_sort(ref.position)) in volumes for ref in shared
+    )
+    if (
+        not episode
+        and any(detected.get("authors") or [])
+        and not any(
+            same_person(mine, theirs)
+            for mine in _named_authors(detected)
+            for theirs in edition.authors
+        )
     ):
         return False
     volume = _volume(detected)
@@ -164,5 +237,6 @@ __all__ = [
     "folder_language",
     "note",
     "pick_replacement",
+    "search_queries",
     "search_query",
 ]

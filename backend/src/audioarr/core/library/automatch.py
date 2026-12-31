@@ -44,8 +44,12 @@ from audioarr.db.models import LibraryCheck, LibraryItem
 from audioarr.integrations.base import IntegrationError
 from audioarr.integrations.metadata.base import EditionMetadata, MetadataProvider
 
-REVISION = 1
+REVISION = 2
 """Of the rules. Raise it when they learn something that makes old searches worth another try."""
+
+MAX_PROBED = 2000
+"""Audio files read for a folder's length: it decides between the parts of a book, and books
+ripped from discs come in many short files."""
 
 type LinkedBy = Literal["search", "ai"]
 
