@@ -128,10 +128,18 @@ class _Torrent(BaseModel):
     seeding_time: int | None = None
     ratio_limit: float | None = None
     eta: int | None = None
+    # What qBittorrent does at a share limit, from 5.2 / 5.3. Only ever sent back as it came.
+    share_limit_action: Any = None
+    share_limits_mode: Any = None
 
 
 type _Torrents = list[_Torrent]
 _TORRENTS: TypeAdapter[_Torrents] = TypeAdapter(list[_Torrent])
+
+
+def _share_setting(value: object) -> str:
+    """A torrent's own share limit action or mode; "Default" follows qBittorrent's settings."""
+    return value if isinstance(value, str) and value else "Default"
 
 
 def _counter(value: int | None) -> int | None:
@@ -389,7 +397,9 @@ class QBittorrentClient:
         ratio_limit: float | None,
         seed_time_limit_minutes: int | None,
     ) -> None:
-        if await self.get(client_id, category=category) is None:
+        torrents = await self._torrents(category, client_id=client_id)
+        torrent = next((t for t in torrents if t.hash.lower() == client_id.lower()), None)
+        if torrent is None:
             logger.info("Not changing a download that is not in category %r", category)
             return
         await self._api(
@@ -400,6 +410,9 @@ class QBittorrentClient:
                 "ratioLimit": _limit(ratio_limit),
                 "seedingTimeLimit": _limit(seed_time_limit_minutes),
                 "inactiveSeedingTimeLimit": _UNLIMITED,
+                # Required since qBittorrent 5.2 and 5.3. Older versions ignore them.
+                "shareLimitAction": _share_setting(torrent.share_limit_action),
+                "shareLimitsMode": _share_setting(torrent.share_limits_mode),
             },
         )
 
