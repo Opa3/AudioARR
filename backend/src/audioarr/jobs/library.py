@@ -235,33 +235,44 @@ class LibrarySync:
 
     async def _search_folder(self, root: Path, row: LibraryItem) -> EditionMetadata | None:
         detected = row.detected or {}
-        query = wrong_asin.search_query(detected) or ""
-        results = await self._metadata.search(
-            query,
-            language=wrong_asin.folder_language(detected),
-            limit=wrong_asin.SEARCH_LIMIT,
-        )
-        hits = automatch.fitting(results, detected)
-        parts_query = split_books.parts_query(detected)
-        if not hits and parts_query is None:
-            return None
+        language = wrong_asin.folder_language(detected)
+        hits: list[EditionMetadata] = []
+        for query in wrong_asin.search_queries(detected):
+            results = await self._metadata.search(
+                query, language=language, limit=wrong_asin.SEARCH_LIMIT
+            )
+            hits = automatch.fitting(results, detected)
+            if hits:
+                break
         # The length of the folder is only read when there is something to compare it with.
-        look = await asyncio.to_thread(read_folder, root, row.path, probe=self.probe)
-        minutes = look.duration_minutes
-        if any(automatch.same_length(minutes, hit.runtime_minutes) for hit in hits):
-            return automatch.sure_edition(hits, minutes)
+        minutes: int | None = None
+        if hits:
+            minutes = await self._folder_minutes(root, row)
+            if any(automatch.same_length(minutes, hit.runtime_minutes) for hit in hits):
+                return automatch.sure_edition(hits, minutes)
+        parts_query = split_books.parts_query(detected)
         if parts_query is None:
             return None
         # A book sold in parts has another title there.
         results = await self._metadata.search(
-            parts_query,
-            language=wrong_asin.folder_language(detected),
-            limit=split_books.SEARCH_LIMIT,
+            parts_query, language=language, limit=split_books.SEARCH_LIMIT
         )
-        parts = split_books.folder_parts(
-            results, detected, wrong_asin.folder_language(detected), row.path.split("/")[-1]
-        )
+        parts = split_books.folder_parts(results, detected, language, row.path.split("/")[-1])
+        if not parts:
+            return None
+        if not hits:
+            minutes = await self._folder_minutes(root, row)
         return automatch.sure_part(parts, minutes)
+
+    async def _folder_minutes(self, root: Path, row: LibraryItem) -> int | None:
+        """The length of a folder: as Audiobookshelf shows it, else from its files."""
+        minutes = inventory.server_minutes(row.detected)
+        if minutes is not None:
+            return minutes
+        look = await asyncio.to_thread(
+            read_folder, root, row.path, probe=self.probe, max_probed=automatch.MAX_PROBED
+        )
+        return look.duration_minutes
 
     async def _ask_model(self) -> None:
         """Hand the folders still without a book to the language model, if one is set up."""
@@ -422,15 +433,16 @@ class LibrarySync:
         found: EditionMetadata | None,
     ) -> None:
         detected = row.detected or {}
-        query = wrong_asin.search_query(detected)
         replacement = None
-        if query is not None:
+        for query in wrong_asin.search_queries(detected):
             results = await self._metadata.search(
                 query,
                 language=wrong_asin.folder_language(detected),
                 limit=wrong_asin.SEARCH_LIMIT,
             )
             replacement = wrong_asin.pick_replacement(results, detected, asin)
+            if replacement is not None:
+                break
         if replacement is not None:
             await add_edition(session, replacement)
             record(

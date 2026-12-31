@@ -155,10 +155,16 @@ class FakeMetadata:
     ) -> list[EditionMetadata]:
         self.calls.append(f"search:{query}")
         words = query.casefold().split()
+
+        def listed(e: EditionMetadata) -> str:
+            text = f"{e.title} {e.subtitle or ''} {' '.join(e.authors)}".casefold()
+            # Audible answers "Fragezeichen" with the titles spelled "???".
+            return text.replace("???", "??? fragezeichen")
+
         hits = [
             e
             for e in self.editions.values()
-            if all(word in f"{e.title} {' '.join(e.authors)}".casefold() for word in words)
+            if all(word in listed(e) for word in words)
             and (language is None or e.language is language)
         ]
         return [hit.model_copy(deep=True) for hit in hits[:limit]]
@@ -585,6 +591,7 @@ class FakeLibraryTarget:
         asin: str | None = None,
         tags: Sequence[str] = (),
         ebook: bool = False,
+        duration_seconds: float | None = None,
     ) -> LibraryItem:
         key = normalize_rel_path(rel_path)
         item = LibraryItem(
@@ -596,6 +603,7 @@ class FakeLibraryTarget:
             series=[LibrarySeriesRef(name=series[0], sequence=series[1])] if series else [],
             asin=asin,
             tags=list(tags),
+            duration_seconds=duration_seconds,
         )
         self.items[key] = item
         if ebook:

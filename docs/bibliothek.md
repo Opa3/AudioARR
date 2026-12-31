@@ -366,15 +366,21 @@ bricht der Lauf ab, ohne etwas zu ändern.
 Einstellung `library.auto_match` („Ordner automatisch einem Buch zuordnen“, ab Werk an). Code:
 `core/library/automatch.py` und `split_books.py`. Zugeordnet wird nur, was sicher ist.
 
-- **Suche bei Audible.** Titel und erster Autor des Ordners, in seiner Sprache. Ein Treffer
-  zählt, wenn Titel, ein Autor, Sprache und Bandnummer passen und, wo beide bekannt sind, die
-  Länge (Abstand höchstens 10 %, mindestens 10 Minuten). Wie die Serie bei Audible heißt, ist
-  egal. Passen Lesung und Hörspiel, gekürzt und ungekürzt oder zwei Sprachen gleich gut, bleibt
-  der Ordner offen.
+- **Suche bei Audible.** Titel und erster Autor des Ordners, in seiner Sprache; passt nichts und
+  hat der Ordner eine Serie mit Bandnummer, noch Serie und Titel. Ein Treffer zählt, wenn Titel,
+  ein Autor, Sprache und Bandnummer passen und, wo beide bekannt sind, die Länge (Abstand
+  höchstens 10 %, mindestens 10 Minuten). Wie die Serie bei Audible heißt, ist dafür egal. Passen
+  Lesung und Hörspiel, gekürzt und ungekürzt oder zwei Sprachen gleich gut, bleibt der Ordner
+  offen.
+- **Folgen langer Serien.** Heißt die Serie bei Audible wie die des Ordners („???“ gilt als
+  „Fragezeichen“), darf ihr Name vor dem Titel stehen: „<Serie> und der …“ passt zu „und der …“.
+  Bei einem Hörspiel, das in Serie, Bandnummer und Titel übereinstimmt, darf außerdem der Autor
+  abweichen, denn die Folgen schreiben verschiedene Leute. Die Bandnummer allein genügt nie.
 - **Bücher in Teilen.** Audible verkauft manches lange Buch als „<Serie> 1“ und „<Serie> 2“
   (Band 1.1 und 1.2), ohne den Titel des Buchs zu nennen. Hat der Ordner eine Serie mit
   Bandnummer, sucht AudioARR deshalb auch nach Serie und Autor und nimmt den Teil, zu dessen
-  Länge der Ordner passt. Die Länge muss dafür bekannt sein. Ein Ordner mit dem ganzen Buch ist
+  Länge der Ordner passt. Die Länge muss dafür bekannt sein: Sie kommt aus Audiobookshelf, sonst
+  aus den Dateien des Ordners. Ein Ordner mit dem ganzen Buch ist
   viel länger als jeder Teil und wird keinem zugeordnet. Passen zwei Teile, entscheidet ein
   „Teil 2“ im Ordnernamen, sonst niemand. Ein einzelnes „1.5“ gilt nicht als Teil.
 - **KI.** Was die Suche offen lässt, prüft Job `ai.library_match` mit der
