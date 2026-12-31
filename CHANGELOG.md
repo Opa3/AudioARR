@@ -5,6 +5,11 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+## 0.21.0 – 2026-12-31
+
+Die ganze Bibliothek lässt sich auf Knopfdruck prüfen, die Papierkörbe leeren sich nach 30 Tagen,
+und weniger Ordner bleiben ohne Buch. Keine Migration, die Skills für Hermes bleiben, wie sie sind.
+
 ### Neu
 
 - **Gesamtprüfung.** Ein Knopf unter Bibliothek → Gesamtprüfung lässt die KI jedes Buch noch

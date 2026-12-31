@@ -66,7 +66,7 @@ Keycloak gehören nicht hierher: Sie werden in der Oberfläche eingetragen und v
 
 ```yaml
   audioarr:
-    image: ghcr.io/opa3/audioarr:0.20.0  # feste Version, nie main
+    image: ghcr.io/opa3/audioarr:0.21.0  # feste Version, nie main
     container_name: audioarr
     environment:
       - PUID=${PUID}
