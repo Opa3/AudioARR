@@ -159,6 +159,7 @@ def queue_status(slot: _QueueSlot) -> DownloadStatus:
         state=QUEUE_STATES.get(slot.status, DownloadState.QUEUED),
         progress=min(max(progress, 0.0), 1.0),
         size_bytes=round(slot.mb * _MEBI) or None,
+        downloaded_bytes=round(max(slot.mb - slot.mbleft, 0.0) * _MEBI),
         category=slot.cat,
         eta_seconds=_seconds(slot.timeleft),
     )
@@ -176,6 +177,8 @@ def history_status(slot: _HistorySlot) -> DownloadStatus:
         state=state,
         progress=0.0 if state is DownloadState.ERROR else 1.0,
         size_bytes=slot.bytes or None,
+        # "bytes" in SABnzbd's history is what it downloaded, for a failed job too.
+        downloaded_bytes=slot.bytes or None,
         category=slot.category,
         save_path=posixpath.dirname(storage) if storage else None,
         content_path=storage,

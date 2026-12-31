@@ -106,5 +106,60 @@ export const statsDe = {
 	'stats.chart.empty': 'Noch keine Zahlen.',
 	'stats.chart.table': 'Als Tabelle zeigen',
 	'stats.chart.month': 'Monat',
-	'stats.chart.value': 'Wert'
+	'stats.chart.value': 'Wert',
+	'stats.chart.when': 'Zeitraum',
+
+	'stats.col.indexer': 'Indexer',
+
+	'stats.tab.label': 'Ansichten der Statistik',
+	'stats.tab.overview': 'Übersicht',
+	'stats.tab.people': 'Personen',
+	'stats.tab.tech': 'Technik',
+
+	'stats.space.title': 'Platz pro Person',
+	'stats.space.help':
+		'Hörbücher, die jemand angefragt oder deren Anfrage jemand mitverfolgt hat. Haben zwei dasselbe Buch angefragt, zählt es bei beiden. „Nie gehört“ heißt: kein Konto in Audiobookshelf hat je reingehört.',
+	'stats.space.books': 'Hörbücher',
+	'stats.space.unheard': 'Nie gehört',
+	'stats.space.unheardSize': 'Davon Platz',
+	'stats.space.none': 'Noch kein angefragtes Buch in der Bibliothek.',
+	'stats.space.failed':
+		'Bei manchen Konten war die Hörzeit nicht lesbar: {count}. Ihre Bücher können als nie gehört zählen.',
+
+	'stats.transfer.title': 'Upload und Download',
+	'stats.transfer.none':
+		'Noch nichts gezählt. Die Zahlen beginnen mit den nächsten Downloads und Uploads.',
+	'stats.transfer.since': 'Gezählt seit {day}, nur was AudioARR selbst geladen hat.',
+	'stats.transfer.span': 'Zeitraum',
+	'stats.transfer.days': '30 Tage',
+	'stats.transfer.weeks': '12 Wochen',
+	'stats.transfer.months': '12 Monate',
+	'stats.transfer.week': 'Woche ab {day}',
+	'stats.transfer.downloaded': 'Geladen',
+	'stats.transfer.uploaded': 'Hochgeladen',
+	'stats.transfer.ratio': 'Ratio',
+	'stats.transfer.chart': 'Verlauf',
+	'stats.transfer.categories': 'Nach Kategorie',
+	'stats.transfer.category': 'Client und Kategorie',
+	'stats.transfer.indexers': 'Nach Indexer',
+
+	'stats.quality.title': 'Indexer-Qualität',
+	'stats.quality.help':
+		'Erfolgreich heißt vollständig geladen und brauchbar. Laufende und abgebrochene Downloads zählen nicht. Typische Dauer: die Hälfte war schneller.',
+	'stats.quality.downloads': 'Downloads',
+	'stats.quality.success': 'Erfolgreich',
+	'stats.quality.failed': 'Gescheitert',
+	'stats.quality.duration': 'Typische Dauer',
+
+	'stats.trend.title': 'Speicher-Verlauf',
+	'stats.trend.help': 'Belegter Platz der letzten 30 Tage, ein Wert pro Tag.',
+	'stats.trend.chart': 'Belegt, von {total}',
+	'stats.trend.used': 'Belegt',
+	'stats.trend.measuring': 'AudioARR misst noch. Eine Prognose gibt es ab {day}.',
+	'stats.trend.steady': 'Ändert sich kaum.',
+	'stats.trend.shrinking': 'Wird um {size} pro Woche leerer.',
+	'stats.trend.farOff': 'Wächst um {size} pro Woche, voll erst in über einem Jahr.',
+	'stats.trend.now': 'Wächst um {size} pro Woche und ist so gut wie voll.',
+	'stats.trend.tomorrow': 'Wächst um {size} pro Woche, voll in etwa einem Tag.',
+	'stats.trend.days': 'Wächst um {size} pro Woche, voll in etwa {count} Tagen.'
 };

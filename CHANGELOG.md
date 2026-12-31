@@ -5,8 +5,14 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+Migration 0047; AudioARR legt vorher selbst eine Kopie der Datenbank an.
+
 ### Neu
 
+- **Statistik mit drei Reitern** ([docs/statistik.md](docs/statistik.md)): **Personen** zeigt
+  Platz pro Person und wie viel davon nie gehört wurde. **Technik** zeigt Upload und Download
+  pro Tag, Kategorie und Indexer (gezählt ab diesem Update, nur eigene Downloads), wie
+  zuverlässig und schnell die Indexer sind und wie schnell die Platten voll werden.
 - **Bücher, die Audible nicht hat.** Auf „Ordner ohne Buch“ lässt sich ein Buch mit den Angaben
   aus dem Ordner anlegen („Ohne Audible anlegen“). Findet die Suche bei Audible es nicht, fragt
   AudioARR dazu die Deutsche Nationalbibliothek und, falls eingeschaltet, Hardcover; die

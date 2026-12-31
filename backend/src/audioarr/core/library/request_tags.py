@@ -94,20 +94,28 @@ _CREATED_AS_UPGRADE = select(HistoryEvent.wish_id).where(
 
 async def _requesters(
     session: AsyncSession, book_ids: Collection[int] | None, *, lock: MayRequest | None
-) -> list[tuple[str | None, int, set[str]]]:
-    """Each present item linked to a book (its identifier in Audiobookshelf, its book), with
-    the logins of the people who requested it. ``lock``: as while each person sees only their
+) -> list[tuple[int, str | None, int, set[str]]]:
+    """Each present item linked to a book (its id, its identifier in Audiobookshelf, its book),
+    with the logins of the people who requested it. ``lock``: as while each person sees only their
     own books (``MayRequest``)."""
     item_query = (
-        select(LibraryItem.abs_item_id, LibraryItem.book_id, ImportJob.wish_id, ImportJob.book_id)
+        select(
+            LibraryItem.id,
+            LibraryItem.abs_item_id,
+            LibraryItem.book_id,
+            ImportJob.wish_id,
+            ImportJob.book_id,
+        )
         .outerjoin(ImportJob, ImportJob.id == LibraryItem.import_job_id)
         .where(LibraryItem.book_id.is_not(None), LibraryItem.is_missing.is_(False))
     )
     if book_ids is not None:
         item_query = item_query.where(LibraryItem.book_id.in_(book_ids))
-    items: list[tuple[str | None, int, int | None]] = [
-        (abs_item_id, book_id, import_wish if import_book == book_id else None)
-        for abs_item_id, book_id, import_wish, import_book in await session.execute(item_query)
+    items: list[tuple[int, str | None, int, int | None]] = [
+        (item_id, abs_item_id, book_id, import_wish if import_book == book_id else None)
+        for item_id, abs_item_id, book_id, import_wish, import_book in await session.execute(
+            item_query
+        )
         if book_id is not None
     ]
     if not items:
@@ -120,7 +128,7 @@ async def _requesters(
         Wish.id.not_in(_CREATED_AS_UPGRADE),
     )
     if book_ids is not None:
-        import_wishes = {wish_id for _, _, wish_id in items if wish_id is not None}
+        import_wishes = {wish_id for _, _, _, wish_id in items if wish_id is not None}
         wish_query = wish_query.where(or_(Wish.book_id.in_(book_ids), Wish.id.in_(import_wishes)))
     people: dict[int, set[str]] = {}
     """Logins of each wish that counts."""
@@ -171,8 +179,8 @@ async def _requesters(
         for book_id, login in await session.execute(unlock_query):
             unlocked[book_id].add(login)
 
-    found: list[tuple[str | None, int, set[str]]] = []
-    for abs_item_id, book_id, import_wish in items:
+    found: list[tuple[int, str | None, int, set[str]]] = []
+    for item_id, abs_item_id, book_id, import_wish in items:
         wishes = set(by_book.get(book_id, ()))
         if import_wish is not None and import_wish in people:
             wishes.add(import_wish)
@@ -180,7 +188,7 @@ async def _requesters(
         for wish_id in wishes:
             names |= people[wish_id] & known
         if names:
-            found.append((abs_item_id, book_id, names))
+            found.append((item_id, abs_item_id, book_id, names))
     return found
 
 
@@ -199,7 +207,7 @@ async def requesters_by_item(
     out. ``lock``: as while each person sees only their own books (``MayRequest``).
     """
     by_item: dict[str, set[str]] = defaultdict(set)
-    for abs_item_id, _, names in await _requesters(session, book_ids, lock=lock):
+    for _, abs_item_id, _, names in await _requesters(session, book_ids, lock=lock):
         if abs_item_id:
             by_item[abs_item_id] |= names
     if book_ids is None:
@@ -217,6 +225,12 @@ async def requesters_by_item(
     return dict(by_item)
 
 
+async def requesters_by_library_item(session: AsyncSession) -> dict[int, set[str]]:
+    """Logins of the people who requested each audiobook in the library, by ``library_items.id``,
+    whether Audiobookshelf shows it or not (the statistics page)."""
+    return {item_id: names for item_id, _, _, names in await _requesters(session, None, lock=None)}
+
+
 async def requested_books(
     session: AsyncSession, login: str, book_ids: Collection[int], *, lock: MayRequest
 ) -> set[int]:
@@ -226,7 +240,7 @@ async def requested_books(
         return set()
     return {
         book_id
-        for _, book_id, names in await _requesters(session, book_ids, lock=lock)
+        for _, _, book_id, names in await _requesters(session, book_ids, lock=lock)
         if login in names
     }
 

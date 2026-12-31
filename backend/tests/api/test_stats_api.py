@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
+from sqlalchemy import select
 
 from audioarr.core.stats import last_months
 from audioarr.db.base import utcnow
@@ -14,6 +15,7 @@ from audioarr.db.models import (
     AudioFormat,
     Author,
     Book,
+    DiskDay,
     Download,
     DownloadStage,
     HistoryEvent,
@@ -21,12 +23,16 @@ from audioarr.db.models import (
     ImportStatus,
     LibraryItem,
     Release,
+    ReleaseBlock,
     Series,
+    TransferDay,
     User,
     Wish,
+    WishFollower,
     WishStatus,
 )
 from audioarr.integrations.library.base import AbsUser, ListenedBook, ListeningStats
+from audioarr.jobs.registry import JobContext
 
 from ..fakes import FakeAdapters
 
@@ -278,10 +284,15 @@ async def test_downloads_and_imports_in_numbers(app: FastAPI, client: httpx.Asyn
     assert downloads["uploaded_bytes"] == round(1.5 * 2 * GB + 0.5 * GB)
     assert downloads["seeding_seconds"] == 90_000
     assert downloads["average_ratio"] == pytest.approx(1.0)
-    assert downloads["indexers"] == [
-        {"name": "MyAnonamouse", "downloads": 2, "size_bytes": 3 * GB},
-        {"name": None, "downloads": 2, "size_bytes": GB},
+    assert [
+        (share["name"], share["downloads"], share["size_bytes"]) for share in downloads["indexers"]
+    ] == [("MyAnonamouse", 2, 3 * GB), (None, 2, GB)]
+    # Band 4 broke off, Band 3 is still running: it counts neither way.
+    assert [(share["succeeded"], share["failed"]) for share in downloads["indexers"]] == [
+        (2, 0),
+        (0, 1),
     ]
+    assert [share["success_rate"] for share in downloads["indexers"]] == [1.0, 0.0]
     assert downloads["months"][-1]["downloads"] == 1
     assert downloads["months"][-1]["size_bytes"] == 2 * GB
 
@@ -452,3 +463,160 @@ async def test_failed_downloads_stay_counted_after_they_are_gone(
     downloads = (await client.get("/api/v1/stats")).json()["downloads"]
 
     assert (downloads["total"], downloads["failed"]) == (3, 2)
+
+
+# --- space per person, indexer quality, disks over time --------------------------------------
+
+
+async def _requested_books(app: FastAPI) -> None:
+    """Anna asked for two books, Ben for one of them as well; a third book nobody asked for."""
+    (first, second, third), _ = await _catalog(app)
+    async with app.state.session_factory() as session:
+        ben = User(login="ben")
+        session.add_all([User(login="anna", display_name="Anna A."), ben])
+        await session.flush()
+        wishes = [
+            Wish(book_id=book, language="de", requested_by="anna", status=WishStatus.FULFILLED)
+            for book in (first, second)
+        ]
+        session.add_all(wishes)
+        await session.flush()
+        session.add(WishFollower(wish_id=wishes[1].id, user_id=ben.id))
+        session.add_all(
+            [
+                LibraryItem(book_id=first, path="RJ/1", abs_item_id="li-1", size_bytes=3 * GB),
+                LibraryItem(book_id=second, path="RJ/2", abs_item_id="li-2", size_bytes=2 * GB),
+                LibraryItem(book_id=third, path="RJ/3", abs_item_id="li-3", size_bytes=9 * GB),
+            ]
+        )
+        await session.commit()
+
+
+def _space(body: dict[str, Any]) -> list[tuple[Any, ...]]:
+    return [
+        (
+            person["login"],
+            person["name"],
+            person["books"],
+            person["size_bytes"],
+            person["unheard_books"],
+            person["unheard_bytes"],
+        )
+        for person in body["people"]
+    ]
+
+
+async def test_space_per_person_with_what_nobody_heard(
+    app: FastAPI, client: httpx.AsyncClient, abs_server: FakeAdapters
+) -> None:
+    await _requested_books(app)
+    fake = abs_server.fake_library
+    fake.accounts = [AbsUser(id="abs-gast", username="gast")]
+    # Heard by somebody who asked for neither: it is not "never heard".
+    fake.listening = {
+        "abs-gast": ListeningStats(total_seconds=60, books=[_heard("li-1", 60, "Band 1")])
+    }
+
+    body = (await client.get("/api/v1/stats/space")).json()
+
+    assert body["status"] == "ok"
+    assert _space(body) == [
+        ("anna", "Anna A.", 2, 5 * GB, 1, 2 * GB),
+        ("ben", None, 1, 2 * GB, 1, 2 * GB),
+    ]
+
+
+async def test_space_per_person_without_audiobookshelf(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    await _requested_books(app)
+
+    body = (await client.get("/api/v1/stats/space")).json()
+
+    assert body["status"] == "not_configured"
+    assert _space(body) == [
+        ("anna", "Anna A.", 2, 5 * GB, None, None),
+        ("ben", None, 1, 2 * GB, None, None),
+    ]
+
+
+async def test_indexer_quality(app: FastAPI, client: httpx.AsyncClient) -> None:
+    now = utcnow()
+    async with app.state.session_factory() as session:
+        release = Release(indexer_id="1", indexer_name="Indexer A", guid="g1", title="Band 1")
+        session.add(release)
+        await session.flush()
+        downloads = [
+            Download(
+                release_id=release.id,
+                name=f"Download {number}",
+                stage=DownloadStage.REMOVED,
+                created_at=now - timedelta(minutes=minutes),
+                completed_at=now,
+            )
+            for number, minutes in enumerate((4, 10, 600))
+        ]
+        # Arrived, but blocked afterwards: the import could not use it.
+        unusable = Download(
+            release_id=release.id, name="Kaputt", stage=DownloadStage.SEEDING, completed_at=now
+        )
+        gone = Download(release_id=release.id, name="Weg", stage=DownloadStage.MISSING)
+        cancelled = Download(release_id=release.id, name="Abbruch", stage=DownloadStage.REMOVED)
+        session.add_all([*downloads, unusable, gone, cancelled])
+        await session.flush()
+        session.add(
+            ReleaseBlock(
+                indexer_id="1",
+                indexer_name="Indexer A",
+                guid="g1",
+                title="Band 1",
+                reason="Download unbrauchbar",
+                download_id=unusable.id,
+            )
+        )
+        await session.commit()
+
+    (share,) = (await client.get("/api/v1/stats")).json()["downloads"]["indexers"]
+
+    assert (share["downloads"], share["succeeded"], share["failed"]) == (6, 3, 2)
+    assert share["success_rate"] == pytest.approx(0.6)
+    assert share["median_seconds"] == pytest.approx(600)
+
+
+async def test_traffic_and_disks_over_time(app: FastAPI, client: httpx.AsyncClient) -> None:
+    today = utcnow().date()
+    async with app.state.session_factory() as session:
+        session.add(
+            TransferDay(
+                day=today,
+                client="qbittorrent",
+                category="audioarr",
+                indexer="Indexer A",
+                downloaded_bytes=GB,
+                uploaded_bytes=2 * GB,
+            )
+        )
+        await session.commit()
+
+    body = (await client.get("/api/v1/stats")).json()
+
+    assert body["transfers"]["since"] == today.isoformat()
+    assert body["transfers"]["months"]["uploaded_bytes"] == 2 * GB
+    assert [trend["path"] for trend in body["storage"]] == [
+        disk["paths"][0] for disk in body["disks"] if disk["error"] is None
+    ]
+
+
+async def test_the_disks_are_measured_by_a_job(app: FastAPI, tmp_path: Path) -> None:
+    await app.state.settings_store.update("library", {"root": str(tmp_path)})
+    registry = app.state.job_registry
+    assert "stats.disks" in [job.kind for job in registry.recurring]
+
+    context = JobContext(job_id=1, kind="stats.disks", payload={}, attempt=1, max_attempts=1)
+    result = await registry.require("stats.disks").handler(context)
+
+    assert result is not None and result["disks"] >= 1
+    async with app.state.session_factory() as session:
+        rows = (await session.scalars(select(DiskDay).where(DiskDay.path == str(tmp_path)))).all()
+    assert len(rows) == 1
+    assert rows[0].used_bytes + rows[0].free_bytes <= rows[0].total_bytes
