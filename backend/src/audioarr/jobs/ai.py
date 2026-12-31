@@ -15,7 +15,12 @@ ai.library_check_ahead:       started by the swipe page ──> the next cards o
                               a volume number whose series the model decides
 ai.library_check:             one folder ──> ``LibraryCheckAdvice``; its ``series_decision``
                               goes to the row and the library is checked again
-                              (``keep_series_decision``)
+                              (``keep_series_decision``). A folder without a book is linked
+                              when the answer is sure (``core/library/automatch``)
+ai.library_match:             queued after the library was read ──> a check of every folder
+                              without a book that the rules of ``automatch`` left open, a few
+                              at a time; answers from earlier checks are applied without
+                              asking again
 """
 
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
@@ -35,6 +40,7 @@ from audioarr.core.ai.library_check import (
     REVISION,
     LibraryCheckAdvice,
     LibraryCheckError,
+    Prober,
     check_item,
 )
 from audioarr.core.ai.metadata import MetadataAdviceError, advise_metadata
@@ -49,7 +55,8 @@ from audioarr.core.ai.release_match import ReleaseAdviceError, advise_release
 from audioarr.core.ai.research import WebResearch
 from audioarr.core.ai.wish_intent import WishIntentError, understand_wish
 from audioarr.core.companion.taste import Films
-from audioarr.core.library import swipe
+from audioarr.core.importer.ffprobe import run_ffprobe
+from audioarr.core.library import automatch, swipe
 from audioarr.core.library.review import (
     check_library,
     clear_ai_series,
@@ -63,6 +70,7 @@ from audioarr.db.base import utcnow
 from audioarr.db.models import Job, JobStatus, LibraryItem
 from audioarr.integrations.ai.base import AiClient
 from audioarr.integrations.metadata.base import MetadataProvider
+from audioarr.jobs.kinds import LIBRARY_MATCH_AI, queue_request_tags
 from audioarr.jobs.queue import ACTIVE_STATUSES, JobQueue
 from audioarr.jobs.registry import JobContext, JobRegistry, JobResult, RetryLater
 
@@ -289,6 +297,7 @@ def register(
     catalog: Callable[[], MetadataProvider] | None = None,
     queue: JobQueue | None = None,
     default_language: Callable[[], Language] = lambda: Language.DE,
+    probe: Prober = run_ffprobe,
 ) -> None:
     """For the suggestions of UP-27: ``listening`` reads the progress of an Audiobookshelf
     account (without it they follow the requests alone), ``films`` the films and series a person
@@ -354,8 +363,12 @@ def register(
             settings,
             int(payload["library_item_id"]),
             actor=str(payload.get("actor", "system")),
+            probe=probe,
         )
         await keep_series_decision(session, advice, settings)
+        if settings.auto_match and await automatch.apply_advice(session, advice, metadata):
+            advice.linked_automatically = True
+            await _after_links(session, settings, queue)
         return advice
 
     async def recommendations(session: AsyncSession, payload: Mapping[str, Any]) -> BaseModel:
@@ -398,6 +411,19 @@ def register(
         registry.register(
             LIBRARY_CHECK_AHEAD,
             _check_ahead(service, queue, session_factory=session_factory),
+            max_attempts=1,
+            concurrency=1,
+        )
+        # Folders without a book that the rules of the automatic matching left open.
+        registry.register(
+            LIBRARY_MATCH_AI,
+            _library_match(
+                service,
+                queue,
+                session_factory=session_factory,
+                library_settings=library_settings,
+                metadata=metadata,
+            ),
             max_attempts=1,
             concurrency=1,
         )
@@ -495,17 +521,93 @@ def _check_ahead(
             )
         if _failing(last.values(), now):
             return {"skipped": "the last checks all failed"}
-        running = sum(check.state is CheckState.RUNNING for check in last.values())
-        due = [item.id for item in items if item.id not in last or last[item.id].due(now)]
-        queued = due[: max(AHEAD_CHUNK - running, 0)] if running < AHEAD_LOW else []
         actor = str(context.payload.get("actor", "system"))
-        for item_id in queued:
-            await queue_library_check(queue, item_id, actor=actor)
-        if len(due) > len(queued):
-            raise RetryLater(AHEAD_EVERY, f"{len(due) - len(queued)} folders left to check")
-        return {"cards": len(cards), "others": len(others), "queued": len(queued)}
+        queued, _running, left = await _queue_some(queue, items, last, now=now, actor=actor)
+        if left:
+            raise RetryLater(AHEAD_EVERY, f"{left} folders left to check")
+        return {"cards": len(cards), "others": len(others), "queued": queued}
 
     return ahead
+
+
+async def _queue_some(
+    queue: JobQueue,
+    items: Sequence[LibraryItem],
+    last: Mapping[int, LastCheck],
+    *,
+    now: datetime,
+    actor: str,
+) -> tuple[int, int, int]:
+    """Queue a few of the checks that are due, so that a check somebody asks for does not wait
+    behind hundreds. Returns how many were queued, how many ran already and how many are left."""
+    running = sum(check.state is CheckState.RUNNING for check in last.values())
+    due = [item.id for item in items if item.id not in last or last[item.id].due(now)]
+    queued = due[: max(AHEAD_CHUNK - running, 0)] if running < AHEAD_LOW else []
+    for item_id in queued:
+        await queue_library_check(queue, item_id, actor=actor)
+    return len(queued), running, len(due) - len(queued)
+
+
+async def _after_links(
+    session: AsyncSession, settings: LibrarySettings, queue: JobQueue | None
+) -> None:
+    """Folders were linked: where they belong, and the tags of the people who asked for them."""
+    await check_library(session, settings, now=utcnow())
+    await session.commit()
+    if queue is not None:
+        await queue_request_tags(queue)
+
+
+def _library_match(
+    service: AiService,
+    queue: JobQueue,
+    *,
+    session_factory: async_sessionmaker[AsyncSession],
+    library_settings: Callable[[], LibrarySettings],
+    metadata: MetadataProvider,
+) -> Callable[[JobContext], Awaitable[JobResult]]:
+    """``ai.library_match``: let the model look at the folders without a book, a few at a time,
+    and link those it is sure about (``library_check``). It stays until the last check is done,
+    so the page knows that something is going on. Stops like ``_check_ahead``."""
+
+    async def match(context: JobContext) -> JobResult:
+        settings = library_settings()
+        if not settings.auto_match:
+            return {"skipped": "switched off"}
+        async with session_factory() as session:
+            items = await automatch.unasked(session)
+            last = await last_library_checks(session, items)
+        # Checked before, for example from the swipe page: nothing to ask again.
+        linked = 0
+        for item in items:
+            check = last.get(item.id)
+            if check is None or check.state is not CheckState.READY:
+                continue
+            async with session_factory() as session:
+                job = await session.get(Job, check.job_id)
+                if job is None or job.result is None:
+                    continue
+                advice = LibraryCheckAdvice.model_validate(job.result["value"])
+                if await automatch.apply_advice(session, advice, metadata):
+                    linked += 1
+        if linked:
+            async with session_factory() as session:
+                await _after_links(session, settings, queue)
+        if not service.configured:
+            return {"skipped": "no AI provider"}
+        limit = await service.limit_reason()
+        if limit is not None:
+            return {"skipped": limit}
+        now = utcnow()
+        if _failing(last.values(), now):
+            return {"skipped": "the last checks all failed"}
+        actor = str(context.payload.get("actor", "system"))
+        queued, running, left = await _queue_some(queue, items, last, now=now, actor=actor)
+        if queued or running or left:
+            raise RetryLater(AHEAD_EVERY, f"{queued + running + left} folders being checked")
+        return {"folders": len(items), "linked": linked}
+
+    return match
 
 
 def _failing(checks: Iterable[LastCheck], now: datetime) -> bool:

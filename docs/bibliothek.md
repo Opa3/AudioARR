@@ -355,10 +355,38 @@ alle sechs Stunden und auf Knopfdruck (`POST /api/v1/inventory/scan`). Code:
 6. **Alle Bände der Serien holen**, von denen ein Band in der Bibliothek ist. Höchstens zehn
    Serien pro Lauf, jede Serie höchstens einmal pro Woche (`series.volumes_checked_at`). Danach
    wird noch einmal zugeordnet, weil Ordner ohne ASIN jetzt über Serie und Band passen können.
+7. **Offene Ordner selbst zuordnen**, siehe [unten](#ordner-ohne-buch-automatisch-zuordnen).
 
 Audiobookshelf darf fehlen oder nicht erreichbar sein: Die Ordner werden trotzdem gelesen, schon
 bekannte Kennungen aus Audiobookshelf bleiben erhalten. Ist der Bibliotheksordner nicht lesbar,
 bricht der Lauf ab, ohne etwas zu ändern.
+
+### Ordner ohne Buch automatisch zuordnen
+
+Einstellung `library.auto_match` („Ordner automatisch einem Buch zuordnen“, ab Werk an). Code:
+`core/library/automatch.py` und `split_books.py`. Zugeordnet wird nur, was sicher ist.
+
+- **Suche bei Audible.** Titel und erster Autor des Ordners, in seiner Sprache. Ein Treffer
+  zählt, wenn Titel, ein Autor, Sprache und Bandnummer passen und, wo beide bekannt sind, die
+  Länge (Abstand höchstens 10 %, mindestens 10 Minuten). Wie die Serie bei Audible heißt, ist
+  egal. Passen Lesung und Hörspiel, gekürzt und ungekürzt oder zwei Sprachen gleich gut, bleibt
+  der Ordner offen.
+- **Bücher in Teilen.** Audible verkauft manches lange Buch als „<Serie> 1“ und „<Serie> 2“
+  (Band 1.1 und 1.2), ohne den Titel des Buchs zu nennen. Hat der Ordner eine Serie mit
+  Bandnummer, sucht AudioARR deshalb auch nach Serie und Autor und nimmt den Teil, zu dessen
+  Länge der Ordner passt. Die Länge muss dafür bekannt sein. Ein Ordner mit dem ganzen Buch ist
+  viel länger als jeder Teil und wird keinem zugeordnet. Passen zwei Teile, entscheidet ein
+  „Teil 2“ im Ordnernamen, sonst niemand. Ein einzelnes „1.5“ gilt nicht als Teil.
+- **KI.** Was die Suche offen lässt, prüft Job `ai.library_match` mit der
+  [KI-Prüfung](ki.md#bestand-prüfen-up-26), falls ein Anbieter eingerichtet ist, ein paar Ordner
+  zur Zeit und im Rahmen der Grenzen der KI. Übernommen wird nur eine Antwort mit hoher
+  Sicherheit, bei der außerdem Sprache, ein Autor, Länge, Bandnummer und Serie oder Titel
+  passen. Ein anderes Buch desselben Autors wird so nie zugeordnet.
+
+Zugeordnete Ordner stehen im Verlauf („Automatisch zugeordnet: …“). Die Prüfung der Bibliothek
+wertet eine solche Zuordnung nicht als sicher, es wird also nichts deswegen verschoben; von Hand
+lässt sie sich jederzeit ändern. Ein Ordner wird einmal gesucht und einmal geprüft. „Alle
+automatisch zuordnen“ auf der Seite „Ordner ohne Buch“ sucht die offenen Ordner noch einmal.
 
 ## Papierkorb
 
@@ -872,12 +900,12 @@ etwas; danach kann der Ordner wie jeder andere umsortiert werden.
 | `POST /api/v1/inventory/scan` | Bestand jetzt einlesen (202). Steht schon ein Lauf an, kommt dieser zurück |
 | `GET /api/v1/inventory/gaps?language=&complete=` | Serien mit fehlenden Bänden, nach Autor und Name. `complete=true` zeigt auch vollständige |
 | `GET /api/v1/inventory/unmatched` | Ordner, die keinem Buch zugeordnet sind, mit dem, was erkannt wurde, und warum das Nachschlagen scheiterte |
-| `GET /api/v1/inventory/unmatched/lookup` | Wie viele ASINs noch nicht nachgeschlagen sind (`pending`), wie viele scheiterten (`failed`), ob ein Lauf ansteht (`running`) und was der letzte tat (`last`: nachgeschlagen, zugeordnet, übrig, Abbruchgrund) |
+| `GET /api/v1/inventory/unmatched/lookup` | Wie viele ASINs noch nicht nachgeschlagen sind (`pending`), wie viele scheiterten (`failed`), ob ein Lauf ansteht (`running`) und was der letzte tat (`last`: nachgeschlagen, zugeordnet, übrig, Abbruchgrund); dazu `auto_match`, die Zahl der offenen Ordner (`open`) und ob die KI sie gerade prüft (`ai_running`) |
 | `GET /api/v1/inventory/unmatched?other_language=true` | Nur Ordner, deren Buch Audible nur in einer anderen Sprache kennt |
 | `POST /api/v1/inventory/items/{id}/trash` | Ordner ohne Buch in den Papierkorb legen (409, wenn er ein Buch hat oder nicht verschoben werden kann) |
 | `GET /api/v1/inventory/trash` | Ordner im Papierkorb, neueste zuerst, mit altem Pfad, wann und von wem; bei doppelten Ordnern `reason: "duplicate"` und der Ordner, der blieb (`kept_path`), bei einem über den Chat-Agenten gelöschten `reason: "deleted"` |
 | `POST /api/v1/inventory/trash/{id}/restore` | Ordner an den alten Platz zurück (409, wenn dort schon etwas liegt); danach wird die Bibliothek neu geprüft |
-| `POST /api/v1/inventory/unmatched/lookup` | Alle ASINs jetzt nachschlagen und zuordnen (202). `{"retry_failed": false}` lässt gescheiterte ASINs aus (Standard: noch einmal versuchen). Steht schon ein Lauf an, kommt dieser zurück |
+| `POST /api/v1/inventory/unmatched/lookup` | Alle ASINs jetzt nachschlagen, offene Ordner noch einmal suchen und zuordnen (202). `{"retry_failed": false}` lässt gescheiterte ASINs aus (Standard: noch einmal versuchen). Steht schon ein Lauf an, kommt dieser zurück |
 | `POST /api/v1/series/{id}/hardcover` | Serie mit Hardcover vergleichen: fehlende Nummern ergänzen, Abweichungen und fehlende Werke zeigen. 409, wenn Hardcover aus ist oder das Token fehlt; 502, wenn Hardcover nicht antwortet oder das Token ablehnt |
 | `POST /api/v1/inventory/items/{id}/link` | Ordner von Hand zuordnen: `{"edition_asin": "B0..."}` (wird bei Audible nachgeschlagen) oder `{"book_id": 5, "edition_id": 7}`. Korrigiert auch eine falsche Zuordnung und schließt offene Wünsche für das Buch |
 

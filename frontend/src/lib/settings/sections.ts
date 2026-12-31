@@ -93,6 +93,12 @@ export const library: SectionDef = {
 			placeholder: '664'
 		},
 		{
+			name: 'auto_match',
+			kind: 'toggle',
+			label: 'settings.library.autoMatch',
+			help: 'settings.library.autoMatchHelp'
+		},
+		{
 			name: 'auto_sort_new',
 			kind: 'toggle',
 			label: 'settings.library.autoSortNew',

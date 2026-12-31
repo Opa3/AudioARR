@@ -200,6 +200,10 @@ class LibrarySettings(SettingsSection):
     """Permissions of folders AudioARR creates in the library."""
     file_mode: OctalMode = "664"
     """Permissions of files AudioARR creates. Hardlinks keep those of the download."""
+    auto_match: bool = True
+    """Link folders without a book on their own: search Audible by title and author and, with an
+    AI provider, let the model judge what the rules leave open. Only certain hits are linked
+    (``core/library/automatch.py``); nothing is moved because of such a link."""
     auto_sort_new: bool = False
     """Move new book folders (found in the last seven days, not created by AudioARR) to where
     the name templates put them, after each reading of the library (UP-25, AP-254). Only books

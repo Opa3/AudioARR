@@ -24,7 +24,7 @@ from audioarr.api.deps import (
 )
 from audioarr.core.catalog import CatalogError, add_edition
 from audioarr.core.history import record
-from audioarr.core.library import trash
+from audioarr.core.library import automatch, trash
 from audioarr.core.library.inventory import (
     SeriesGaps,
     Volume,
@@ -41,7 +41,7 @@ from audioarr.core.types import Language
 from audioarr.db.base import utcnow
 from audioarr.db.models import Book, Edition, Job, JobStatus, LibraryItem
 from audioarr.integrations.base import IntegrationError
-from audioarr.jobs.kinds import LIBRARY_LOOKUP, LIBRARY_SYNC
+from audioarr.jobs.kinds import LIBRARY_LOOKUP, LIBRARY_MATCH_AI, LIBRARY_SYNC
 
 router = APIRouter()
 
@@ -165,6 +165,14 @@ class LookupState(BaseModel):
     """ASINs of folders without a book that were not looked up yet."""
     failed: int
     """Folders whose lookup failed, for example because Audible does not know the ASIN."""
+    auto_match: bool
+    """The setting ``library.auto_match``: folders are also searched by title and author, and
+    the language model looks at what is left."""
+    open: int
+    """Folders the button can do something about: with ``auto_match`` every folder without a
+    book (other languages and ignored ones aside), else those with an ASIN."""
+    ai_running: bool
+    """The language model is looking at folders (``ai.library_match``)."""
     running: bool
     """A lookup is queued or running."""
     last: LookupResult | None
@@ -490,7 +498,7 @@ async def restore_item(
     return _unmatched_out(item)
 
 
-async def _lookup_state(session: SessionDep) -> LookupState:
+async def _lookup_state(session: SessionDep, *, auto_match: bool) -> LookupState:
     rows = await session.scalars(
         select(LibraryItem).where(LibraryItem.book_id.is_(None), LibraryItem.is_missing.is_(False))
     )
@@ -498,6 +506,11 @@ async def _lookup_state(session: SessionDep) -> LookupState:
     running = await session.scalar(
         select(func.count(Job.id)).where(
             Job.kind == LIBRARY_LOOKUP, Job.status.in_([JobStatus.QUEUED, JobStatus.RUNNING])
+        )
+    )
+    ai_running = await session.scalar(
+        select(func.count(Job.id)).where(
+            Job.kind == LIBRARY_MATCH_AI, Job.status.in_([JobStatus.QUEUED, JobStatus.RUNNING])
         )
     )
     last_job = await session.scalar(
@@ -510,31 +523,40 @@ async def _lookup_state(session: SessionDep) -> LookupState:
     if last_job is not None and isinstance(last_job.result, dict):
         result = last_job.result
         last = LookupResult(
-            looked_up=int(result.get("looked_up") or 0),
+            looked_up=int(result.get("looked_up") or 0) + int(result.get("searched") or 0),
             linked=int(result.get("linked") or 0),
             remaining=int(result.get("remaining") or 0),
             stopped=result.get("stopped"),
             finished_at=last_job.finished_at,
         )
+    pending = len(await unmatched_asins(session))
     return LookupState(
-        pending=len(await unmatched_asins(session)),
+        pending=pending,
         failed=failed,
+        auto_match=auto_match,
+        open=len(await automatch.open_folders(session)) if auto_match else pending + failed,
+        ai_running=bool(ai_running),
         running=bool(running),
         last=last,
     )
 
 
 @router.get("/unmatched/lookup")
-async def lookup_state(session: SessionDep) -> LookupState:
-    """How many folders wait for their ASIN to be looked up at Audible."""
-    return await _lookup_state(session)
+async def lookup_state(session: SessionDep, store: SettingsStoreDep) -> LookupState:
+    """How many folders without a book there are, and whether they are being matched."""
+    return await _lookup_state(session, auto_match=store.current.library.auto_match)
 
 
 @router.post("/unmatched/lookup", status_code=status.HTTP_202_ACCEPTED)
 async def lookup_now(
-    session: SessionDep, sync: LibrarySyncDep, body: LookupRequest | None = None
+    session: SessionDep,
+    sync: LibrarySyncDep,
+    store: SettingsStoreDep,
+    body: LookupRequest | None = None,
 ) -> LookupState:
-    """Look up every unknown ASIN now and link the folders; the scan does 25 per run.
+    """Look up every unknown ASIN now and link the folders; the scan does 25 per run. With
+    ``library.auto_match`` the folders still open are searched by title and author, and the
+    language model looks at the rest.
 
     Linking by ASIN is what the scan does too: a folder whose ``metadata.json`` or
     Audiobookshelf names an ASIN that Audible knows counts as certain.
@@ -542,7 +564,7 @@ async def lookup_now(
     request = body or LookupRequest()
     await sync.enqueue_lookup(retry_failed=request.retry_failed)
     session.expire_all()
-    return await _lookup_state(session)
+    return await _lookup_state(session, auto_match=store.current.library.auto_match)
 
 
 @router.get("/gaps")

@@ -34,6 +34,8 @@ export const libraryCheckDe = {
 	'libraryCheck.drama': 'Hörspiel',
 	'libraryCheck.link': 'So zuordnen',
 	'libraryCheck.linked': 'Zugeordnet. Die Prüfung der Bibliothek ist aktualisiert.',
+	'libraryCheck.linkedAutomatically':
+		'Automatisch zugeordnet. Stimmt das nicht, wähle eine andere Ausgabe.',
 	'libraryCheck.position': 'Band in „{series}“: {current} → {suggested}',
 	'libraryCheck.positionNone': 'ohne Nummer',
 	'libraryCheck.adoptPosition': 'Bandnummer übernehmen',

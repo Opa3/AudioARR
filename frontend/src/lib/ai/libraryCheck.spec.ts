@@ -61,6 +61,7 @@ const advice = (overrides: Partial<LibraryCheckAdvice>): LibraryCheckAdvice => (
 	choice_reason: null,
 	position: null,
 	problems: [],
+	linked_automatically: false,
 	model: 'claude-opus-5-5',
 	call_ids: [1],
 	...overrides

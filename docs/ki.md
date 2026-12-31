@@ -268,7 +268,11 @@ Job `ai.library_check`, Code `core/ai/library_check.py`. Auf der Seite „Biblio
 (`/library/review`) prüft „Mit KI prüfen“ einen Ordner, „Nächste 10 mit KI prüfen“ die
 gezeigten Ordner, die noch keine Prüfung haben. Mehr als zehn Ordner nimmt die API nicht auf
 einmal an, sie laufen nacheinander (ein Job zur Zeit), und für jeden gelten die Grenzen unten.
-Nichts wird geändert, bevor jemand bestätigt.
+Nichts wird geändert, bevor jemand bestätigt, mit einer Ausnahme: Ist
+`library.auto_match` an, wird ein Ordner **ohne** Buch bei einer sicheren Antwort selbst
+zugeordnet ([bibliothek.md](bibliothek.md#ordner-ohne-buch-automatisch-zuordnen)). Dafür stellt
+der Job `ai.library_match` die offenen Ordner nach dem Einlesen zur Prüfung an; Ordner mit einem
+schon fertigen Ergebnis fragt er nicht noch einmal.
 
 1. AudioARR liest den Ordner selbst: Pfad, bis zu 40 Dateinamen, Tags der ersten Audiodatei,
    Länge aller Audiodateien per ffprobe (höchstens 150 Dateien), dazu was metadata.json und
@@ -283,7 +287,9 @@ Nichts wird geändert, bevor jemand bestätigt.
    `none` ohne Zuordnung) und mit welchen Suchbegriffen man die Ausgabe findet.
 4. Stimmt die Zuordnung nicht sicher, sucht AudioARR mit bis zu drei Begriffen bei Audible
    (AP-031) und gibt bis zu acht Treffer in einem zweiten Aufruf an das Modell, das eine
-   Ausgabe wählt oder keine. Gewählt werden kann nur ein Treffer dieser Suche.
+   Ausgabe wählt oder keine. Gewählt werden kann nur ein Treffer dieser Suche. Für einen Ordner
+   ohne Zuordnung stehen Teile des Buchs vorn, wenn Audible es in Teilen verkauft (Suche nach
+   Serie und Autor, `core/library/split_books.py`).
 5. Ergebnis: `confirmed` (passt), `doubtful` (Zweifel bleiben), `wrong` (anderes Buch),
    `identified` (Ordner ohne Zuordnung erkannt) oder `unknown`, mit Begründung, Zweifeln,
    Treffern und dem Vorschlag des Modells.

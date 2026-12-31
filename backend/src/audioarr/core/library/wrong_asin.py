@@ -65,12 +65,14 @@ def _volume(detected: dict[str, Any]) -> float | None:
     return None
 
 
-def _fits(
+def fits(
     edition: EditionMetadata,
     detected: dict[str, Any],
     language: Language | None,
-    wrong: str,
+    wrong: str = "",
 ) -> bool:
+    """Whether a search hit has the folder's title, an author of it, its language and its volume
+    number. ``wrong``: an ASIN that must not be taken."""
     if edition.language is None or (language is not None and edition.language is not language):
         return False
     if (edition.asin or edition.provider_id) == wrong:
@@ -100,7 +102,7 @@ def pick_replacement(
     Of several releases the unabridged reading comes first, otherwise Audible's order.
     """
     language = folder_language(detected)
-    hits = [edition for edition in results if _fits(edition, detected, language, wrong)]
+    hits = [edition for edition in results if fits(edition, detected, language, wrong)]
     if not hits:
         return None
     hits.sort(key=lambda e: (e.abridged is True, e.kind is EditionKind.AUDIO_DRAMA))
@@ -158,6 +160,7 @@ __all__ = [
     "SEARCH_LIMIT",
     "contradicts",
     "failure",
+    "fits",
     "folder_language",
     "note",
     "pick_replacement",

@@ -163,7 +163,12 @@ async def test_the_existing_library_is_read_linked_and_its_gaps_found(setup: Set
     assert result["series_refreshed"] == 1
     assert result["linked"] == 2
     assert result["unmatched"] == 1
-    assert setup.metadata.calls == ["edition:B0RAD00001", "series:B0WOTDE000"]
+    # The folder without an ASIN is searched by its title and author.
+    assert setup.metadata.calls == [
+        "edition:B0RAD00001",
+        "series:B0WOTDE000",
+        "search:Ein unbekanntes Buch Niemand",
+    ]
 
     items = await setup.items()
     first, third, unknown = items[RAD_1_DIR], items[RAD_3_DIR], items[UNKNOWN_DIR]

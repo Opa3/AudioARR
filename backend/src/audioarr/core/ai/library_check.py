@@ -17,9 +17,11 @@ For one book folder:
    the ``series_decision``: the check of the library takes it for books no source knows a
    volume number for (``library/review.py``, kept by ``jobs/ai.py``).
 
-Suggestions only (``guard.py``): the person links a candidate through
+Suggestions (``guard.py``): the person links a candidate through
 ``POST /api/v1/inventory/items/{id}/link`` and corrects a volume number through
-``PATCH /api/v1/series/{id}/books/{id}``. Limits (AP-263): at most ``MAX_ITEMS`` folders per
+``PATCH /api/v1/series/{id}/books/{id}``. One exception, with ``library.auto_match``: a folder
+without a book is linked on its own when the answer is sure and passes hard checks
+(``core/library/automatch``). Limits (AP-263): at most ``MAX_ITEMS`` folders per
 request, one folder after the other, and the daily and monthly limits of the AI settings.
 """
 
@@ -41,6 +43,7 @@ from audioarr.core.ai.service import AiRequest, AiService
 from audioarr.core.catalog import clean_position
 from audioarr.core.importer.ffprobe import FfprobeError, ProbeResult, run_ffprobe
 from audioarr.core.importer.naming import same_person, series_key, without_language_suffix
+from audioarr.core.library import split_books
 from audioarr.core.library.scanner import AUDIO_EXTENSIONS, parse_folder_names
 from audioarr.core.settings.schema import LibrarySettings
 from audioarr.core.types import EditionKind, Language
@@ -133,9 +136,15 @@ dramatised), abridged or not, and a runtime close to the length of the folder wh
 known. When none of them fits, answer asin null.
 - asin: the ASIN of the edition, or null.
 - confidence: "high" only when title, author, language and kind of edition clearly fit, \
-"medium" when one of them is uncertain, else "low".
+"medium" when one of them is uncertain, else "low". For a folder without a catalog entry a \
+"high" answer is applied on its own, so never give it for a different work by the same author.
 - position: the volume number of the book in its series, if the material shows it.
-- reason: one or two short sentences in German."""
+- reason: one or two short sentences in German.
+
+A long book is often sold in parts, under the name of its series instead of its own title \
+("... 1" and "... 2", numbered "1.1" and "1.2"). That is the same work. A folder holds such a \
+part when its length matches it, and none of them when it is much longer: then it holds the \
+whole book."""
 
 
 # --- what is checked ----------------------------------------------------------------------
@@ -275,6 +284,8 @@ class LibraryCheckAdvice(BaseModel):
     revision: int = REVISION
     problems: list[str]
     """Searches at Audible that failed; the advice is based on the rest."""
+    linked_automatically: bool = False
+    """The folder was linked to ``best_asin`` without a person (``core/library/automatch``)."""
     model: str
     call_ids: list[int]
 
@@ -487,6 +498,8 @@ async def check_item(
     if reading.linked != "yes":
         language = _language(reading, item, catalog)
         found, problems = await _search(metadata, _queries(reading), language)
+        if catalog is None:
+            found = await _with_parts(metadata, item, found, language, problems)
         current = catalog.asin if catalog else None
         candidates = [candidate(edition, current) for edition in found]
         if candidates:
@@ -647,6 +660,31 @@ async def _search(
         if len(found) >= MAX_CANDIDATES:
             break
     return list(found.values())[:MAX_CANDIDATES], problems
+
+
+async def _with_parts(
+    metadata: MetadataProvider,
+    item: LibraryItem,
+    found: list[EditionMetadata],
+    language: Language | None,
+    problems: list[str],
+) -> list[EditionMetadata]:
+    """``found``, led by the parts of the folder's book where it is sold in parts: those have
+    another title, so the model's search terms miss them (``core/library/split_books``)."""
+    detected = item.detected or {}
+    query = split_books.parts_query(detected)
+    if query is None:
+        return found
+    try:
+        hits = await metadata.search(query, language=language, limit=split_books.SEARCH_LIMIT)
+    except IntegrationError as exc:
+        problems.append(f"Suche „{query}“: {exc}")
+        return found
+    parts = split_books.folder_parts(hits, detected, language, item.path.split("/")[-1])
+    merged: dict[str, EditionMetadata] = {}
+    for hit in [*parts, *found]:
+        merged.setdefault((hit.asin or hit.provider_id).upper(), hit)
+    return list(merged.values())[:MAX_CANDIDATES]
 
 
 # --- material -----------------------------------------------------------------------------

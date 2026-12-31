@@ -530,9 +530,13 @@ def _from_catalog(item: LibraryItem, book: Book, named: Sequence[str] = ()) -> I
         year=str(released.year) if released else None,
         narrator=edition.narrators[0] if edition and edition.narrators else None,
         asin=edition.asin if edition else None,
-        # A link through an ASIN found by search instead of the folder's own (wrong) one is
-        # not certain.
-        sure=(item.edition_id is not None and not detected.get("asin_replaced"))
+        # A link through an ASIN found by search instead of the folder's own (wrong) one, or
+        # made by the automatic matching, is not certain.
+        sure=(
+            item.edition_id is not None
+            and not detected.get("asin_replaced")
+            and not detected.get("auto_linked")
+        )
         or bool(detected.get("linked_by_hand")),
     )
 

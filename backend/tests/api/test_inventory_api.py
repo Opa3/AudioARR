@@ -203,12 +203,13 @@ async def test_looking_up_all_asins_now(
     await sync.run(JobContext(job_id=1, kind=LIBRARY_SYNC, payload={}, attempt=1, max_attempts=2))
 
     state = (await client.get("/api/v1/inventory/unmatched/lookup")).json()
-    assert state == {"pending": 0, "failed": 1, "running": False, "last": None}
+    idle = {"auto_match": True, "open": 1, "ai_running": False}
+    assert state == {"pending": 0, "failed": 1, "running": False, "last": None, **idle}
 
     response = await client.post("/api/v1/inventory/unmatched/lookup", json={})
 
     assert response.status_code == 202, response.text
-    assert response.json() == {"pending": 1, "failed": 0, "running": True, "last": None}
+    assert response.json() == {"pending": 1, "failed": 0, "running": True, "last": None, **idle}
     again = await client.post("/api/v1/inventory/unmatched/lookup", json={"retry_failed": False})
     assert again.json()["running"] is True
     async with app.state.session_factory() as session:

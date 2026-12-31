@@ -1,10 +1,16 @@
 """Read the existing library and find gaps in series as a job (AP-060, AP-061).
 
 library.sync:  folder scan ──> library_items ──> link to catalog ──> look up unknown ASINs
-               + Audiobookshelf                                  └─> fetch all volumes of
-                                                                      owned series (gaps)
-library.lookup: the ASINs the sync did not get to, all of them, in batches; links after each
-               batch. Queued by the sync when more remain, or from the page "Ordner ohne Buch".
+               + Audiobookshelf                                  ├─> fetch all volumes of
+                                                                 │    owned series (gaps)
+                                                                 └─> search Audible for the
+                                                                      folders still open
+                                                                      (``core/library/automatch``)
+library.lookup: the ASINs and searches the sync did not get to, all of them, in batches; links
+               after each batch. Queued by the sync when more remain, or from the page "Ordner
+               ohne Buch".
+
+What neither finds is handed to the language model (``ai.library_match``, ``jobs/ai.py``).
 
 Runs at start, every six hours and when asked through the API. Reads the library only: the
 scan lists folders and reads ``metadata.json``, Audiobookshelf is only asked, never told. With
@@ -16,6 +22,7 @@ import asyncio
 import logging
 from collections.abc import Callable
 from contextlib import aclosing
+from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -24,20 +31,28 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from audioarr.connections import Adapters, NotConfiguredError
+from audioarr.core.ai.library_check import Prober, read_folder
 from audioarr.core.catalog import CatalogError, add_edition, add_series
 from audioarr.core.hardcover import check_series
 from audioarr.core.history import record
-from audioarr.core.library import inventory, sorting, wrong_asin
+from audioarr.core.importer.ffprobe import run_ffprobe
+from audioarr.core.library import automatch, inventory, sorting, split_books, wrong_asin
 from audioarr.core.library.review import check_library
 from audioarr.core.library.scanner import LibraryScanError, ScanResult, scan_library
-from audioarr.core.settings import SettingsStore
+from audioarr.core.settings import AiProvider, SettingsStore
 from audioarr.core.settings.schema import AudiobookshelfSettings, LibrarySettings
 from audioarr.db.base import utcnow
 from audioarr.db.models import Job, LibraryItem, Series, SeriesBook
 from audioarr.integrations.base import IntegrationError
 from audioarr.integrations.library.base import LibraryItem as ServerItem
 from audioarr.integrations.metadata.base import EditionMetadata, MetadataProvider
-from audioarr.jobs.kinds import LIBRARY_LOOKUP, LIBRARY_SYNC, queue_moves, queue_request_tags
+from audioarr.jobs.kinds import (
+    LIBRARY_LOOKUP,
+    LIBRARY_SYNC,
+    queue_library_match,
+    queue_moves,
+    queue_request_tags,
+)
 from audioarr.jobs.queue import JobQueue
 from audioarr.jobs.registry import JobContext, JobRegistry, JobResult, PermanentJobError
 
@@ -54,6 +69,17 @@ SERIES_RECHECK = timedelta(days=7)
 """How long the volume list of a series counts as fresh. New volumes appear rarely."""
 
 type Scanner = Callable[[Path], ScanResult]
+
+
+@dataclass
+class Searched:
+    """What one batch of searches for folders without a book did."""
+
+    done: int = 0
+    linked: int = 0
+    settled: list[int] = field(default_factory=list)
+    more: bool = False
+    error: str | None = None
 
 
 async def _rows_with_asin(session: AsyncSession, asin: str) -> list[LibraryItem]:
@@ -75,6 +101,7 @@ class LibrarySync:
         queue: JobQueue,
         scanner: Scanner = scan_library,
         lock: asyncio.Lock | None = None,
+        probe: Prober = run_ffprobe,
     ) -> None:
         self._sessions = session_factory
         self._store = settings_store
@@ -82,6 +109,7 @@ class LibrarySync:
         self._metadata = metadata
         self._queue = queue
         self._scan = scanner
+        self.probe = probe
         self._lock = lock or asyncio.Lock()
         """Shared with ``library.move``: no scan while folders are being moved."""
 
@@ -95,10 +123,12 @@ class LibrarySync:
         return await self._queue.enqueue(LIBRARY_SYNC, {"manual": True}, dedupe_key=LIBRARY_SYNC)
 
     async def enqueue_lookup(self, *, retry_failed: bool = False) -> Job:
-        """Look up all unknown ASINs soon. ``retry_failed`` also tries those that failed before."""
+        """Look up all unknown ASINs soon. ``retry_failed`` also tries those that failed before,
+        and searches again for the folders without an ASIN."""
         if retry_failed:
             async with self._sessions() as session:
                 await inventory.clear_lookup_failed(session)
+                await automatch.forget_searches(session)
                 await session.commit()
         return await self._queue.enqueue(LIBRARY_LOOKUP, {}, dedupe_key=LIBRARY_LOOKUP)
 
@@ -123,11 +153,16 @@ class LibrarySync:
             linked_now, settled_now = await self._link()
             linked += linked_now
             settled += settled_now
+        searched = await self._search_open(set())
+        linked += searched.linked
+        settled += searched.settled
+        more = more or searched.more
 
         summary: dict[str, Any] = {
             **result.as_dict(),
             "audiobookshelf": server_note,
             "looked_up": looked_up,
+            "searched": searched.done,
             "linked": linked,
             "wishes_fulfilled": settled,
             "series_refreshed": refreshed,
@@ -136,6 +171,8 @@ class LibrarySync:
             # A large library: the other ASINs follow right away, not six hours later.
             await self.enqueue_lookup()
             summary["lookup_queued"] = True
+        else:
+            await self._ask_model()
         # Wishes found in the library, folders linked to a book, new items in Audiobookshelf:
         # tag the books with the people who asked (``jobs/request_tags.py``).
         await queue_request_tags(self._queue)
@@ -156,6 +193,85 @@ class LibrarySync:
             linked,
         )
         return summary
+
+    async def _search_open(self, tried: set[int]) -> "Searched":
+        """Search Audible for one batch of folders without a book, skipping ``tried``, and link
+        those it names for certain (``core/library/automatch``)."""
+        settings = self._store.current.library
+        result = Searched()
+        if not settings.auto_match:
+            return result
+        async with self._sessions() as session:
+            pending = [row for row in await automatch.unsearched(session) if row.id not in tried]
+        result.more = len(pending) > LOOKUPS_PER_RUN
+        for pending_row in pending[:LOOKUPS_PER_RUN]:
+            tried.add(pending_row.id)
+            async with self._sessions() as session:
+                row = await session.get(LibraryItem, pending_row.id)
+                if row is None or row.book_id is not None or row.is_missing:
+                    continue
+                try:
+                    found = await self._search_folder(Path(settings.root), row)
+                    if found is None:
+                        automatch.note_search(row)
+                    else:
+                        result.settled += await automatch.link(session, row, found, by="search")
+                        result.linked += 1
+                except IntegrationError as exc:
+                    await session.rollback()
+                    logger.warning("Folders not searched, trying again next run: %s", exc)
+                    result.error = str(exc)
+                    result.more = True
+                    break
+                except CatalogError as exc:
+                    await session.rollback()
+                    logger.info("A folder was not linked: %s", exc)
+                    row = await session.get(LibraryItem, pending_row.id)
+                    if row is not None:
+                        automatch.note_search(row)
+                result.done += 1
+                await session.commit()
+        return result
+
+    async def _search_folder(self, root: Path, row: LibraryItem) -> EditionMetadata | None:
+        detected = row.detected or {}
+        query = wrong_asin.search_query(detected) or ""
+        results = await self._metadata.search(
+            query,
+            language=wrong_asin.folder_language(detected),
+            limit=wrong_asin.SEARCH_LIMIT,
+        )
+        hits = automatch.fitting(results, detected)
+        parts_query = split_books.parts_query(detected)
+        if not hits and parts_query is None:
+            return None
+        # The length of the folder is only read when there is something to compare it with.
+        look = await asyncio.to_thread(read_folder, root, row.path, probe=self.probe)
+        minutes = look.duration_minutes
+        if any(automatch.same_length(minutes, hit.runtime_minutes) for hit in hits):
+            return automatch.sure_edition(hits, minutes)
+        if parts_query is None:
+            return None
+        # A book sold in parts has another title there.
+        results = await self._metadata.search(
+            parts_query,
+            language=wrong_asin.folder_language(detected),
+            limit=split_books.SEARCH_LIMIT,
+        )
+        parts = split_books.folder_parts(
+            results, detected, wrong_asin.folder_language(detected), row.path.split("/")[-1]
+        )
+        return automatch.sure_part(parts, minutes)
+
+    async def _ask_model(self) -> None:
+        """Hand the folders still without a book to the language model, if one is set up."""
+        settings = self._store.current
+        if not settings.library.auto_match or settings.ai.provider is AiProvider.NONE:
+            return
+        async with self._sessions() as session:
+            left = bool(await automatch.unasked(session))
+        if left:
+            await queue_library_match(self._queue)
 
     async def _link(self) -> tuple[int, list[int]]:
         """Link rows to the catalog. Returns how many, and the wishes fulfilled by that."""
@@ -204,7 +320,8 @@ class LibrarySync:
         return items, "gelesen"
 
     async def look_up(self, context: JobContext) -> JobResult:
-        """Look up every unknown ASIN of the library, batch by batch, and link the folders."""
+        """Look up every unknown ASIN of the library, batch by batch, and link the folders; then
+        search for the folders still open."""
         tried: set[str] = set()
         looked_up = linked = 0
         settled: list[int] = []
@@ -217,6 +334,15 @@ class LibrarySync:
                 count, fulfilled = await self._link()
                 linked += count
                 settled += fulfilled
+        tried_folders: set[int] = set()
+        searched = 0
+        more = True
+        while more and error is None:
+            batch = await self._search_open(tried_folders)
+            searched += batch.done
+            linked += batch.linked
+            settled += batch.settled
+            more, error = batch.more, batch.error
         if linked:
             settings = self._store.current
             async with self._sessions() as session:
@@ -227,9 +353,13 @@ class LibrarySync:
         async with self._sessions() as session:
             remaining = len(await inventory.unmatched_asins(session))
             unmatched = await _count_unmatched(session)
-        logger.info("ASINs looked up: %d, folders linked: %d", looked_up, linked)
+        logger.info(
+            "ASINs looked up: %d, folders searched: %d, linked: %d", looked_up, searched, linked
+        )
+        await self._ask_model()
         return {
             "looked_up": looked_up,
+            "searched": searched,
             "linked": linked,
             "wishes_fulfilled": settled,
             "remaining": remaining,

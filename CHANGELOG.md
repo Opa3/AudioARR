@@ -5,6 +5,15 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+### Neu
+
+- **Ordner ohne Buch ordnet AudioARR selbst zu**, wenn der Treffer sicher ist: erst über die
+  Suche bei Audible, dann, falls eingerichtet, über die KI. Das gilt auch für Bücher, die Audible
+  in Teilen und unter einem anderen Namen verkauft: Hier entscheiden Serie, Bandnummer und Länge.
+  Ab Werk an; ausschalten unter Einstellungen → Bibliothek
+  ([docs/bibliothek.md](docs/bibliothek.md#ordner-ohne-buch-automatisch-zuordnen)). Verschoben
+  wird deswegen nichts.
+
 ## 0.18.1 – 2026-12-31
 
 Eine kleine Fehlerbehebung. Keine Migration, die Skills für Hermes bleiben, wie sie sind.
