@@ -268,7 +268,8 @@ als der Bibliothekseintrag, und der Import legt es an dessen Stelle.
   es nur als MP3 gibt, nicht das Suchkontingent bei MyAnonamouse aufbrauchen.
 - Das Einlesen der Bibliothek erfüllt Upgrade-Wünsche nicht: Das Buch ist ja da.
 - Beim Import zieht der alte Ordner nach `<Bibliothek>/.audioarr-recycle/<Zeit>-<Kennung>/`
-  ([import.md](import.md#3-ausführen-execute_import)). Gelöscht wird nichts. Das neue Buch
+  ([import.md](import.md#3-ausführen-execute_import)) und bleibt dort, bis der
+  [Papierkorb geleert](bibliothek.md#papierkorb-leeren) wird. Das neue Buch
   kommt **in denselben Ordner**: Audiobookshelf erkennt einen Eintrag zuerst am Pfad, also
   bleibt es derselbe Eintrag mit Hörfortschritt, Lesezeichen und Sammlungen. Nur wenn das
   Vorhandene eine einzelne Datei ohne eigenen Ordner ist, legt das Namensschema den Platz

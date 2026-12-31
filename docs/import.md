@@ -194,7 +194,8 @@ kennt den Ordner (oder die Datei) des Buchs, das ersetzt wird. Er zählt nicht a
 (`target_exists`, `duplicate_position`, `already_in_library`). Direkt vor dem `rename` des neuen
 Buchordners zieht der alte Ordner nach `<Bibliothek>/.audioarr-recycle/<Zeit>-<Kennung>/`,
 ebenfalls versteckt und mit `.ignore`. Kann das neue Buch nicht an seinen Platz, kommt der alte
-Ordner zurück. Gelöscht wird nie etwas; den Papierkorb-Ordner leert eine Person von Hand.
+Ordner zurück. Der Import selbst löscht nie etwas; der Papierkorb-Ordner wird nach der Zeit in
+[bibliothek.md](bibliothek.md#papierkorb-leeren) geleert.
 Das neue Buch kommt in **denselben Ordner** wie das alte, nicht dorthin, wo das Namensschema es
 heute hinlegen würde: Audiobookshelf erkennt einen Eintrag zuerst am Pfad, dann am Inode, also
 bleibt es derselbe Eintrag mit Hörfortschritt und Lesezeichen. Die Dateien im Ordner heißen

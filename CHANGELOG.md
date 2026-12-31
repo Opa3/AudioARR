@@ -7,6 +7,12 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ### Neu
 
+- **Der Papierkorb leert sich nach 30 Tagen.** AudioARR löscht endgültig, was länger als
+  30 Tage in `.audioarr-papierkorb` oder `.audioarr-recycle` liegt (weggelegte Ordner, ersetzte
+  Fassungen, Originale von M4B-Umwandlungen). Gezählt wird ab dem Tag, an dem es dort ankam.
+  **Was schon länger dort liegt, geht beim ersten Start nach dem Update.** Andere Zeit oder 0
+  für „nie“ unter Einstellungen → Bibliothek
+  ([docs/bibliothek.md](docs/bibliothek.md#papierkorb-leeren)).
 - **Tag `latest`.** Wer im Compose-Eintrag `ghcr.io/opa3/audioarr:latest` einträgt, bekommt mit
   `docker compose pull` das höchste veröffentlichte Release. Eine feste Version bleibt möglich
   und ist weiter die Vorgabe.

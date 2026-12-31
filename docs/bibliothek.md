@@ -442,7 +442,7 @@ der Ordner `.audioarr-papierkorb` in der Bibliothek, darin eine `.ignore`-Datei:
 und das Einlesen übergehen ihn. Der Buchordner wird nur umbenannt (`.audioarr-papierkorb/<alter
 Pfad>`), wie beim Umsortieren: nichts wird kopiert oder gelöscht, Hardlinks zu seedenden
 Downloads bleiben. Leer gewordene Autorordner verschwinden. „Zurückholen“ benennt ihn an den
-alten Platz zurück. Endgültig löschen geht nur von Hand auf dem Server. In Audiobookshelf
+alten Platz zurück, bis der Papierkorb [geleert](#papierkorb-leeren) wird. In Audiobookshelf
 erscheint das Buch nach dem Verschieben als fehlend, bis es dort entfernt oder zurückgeholt
 wird. Code: `core/library/trash.py`.
 
@@ -455,6 +455,29 @@ erlauben“ ([hermes.md](hermes.md#löschen)): Dann kommen alle Ordner des Buche
 der Eintrag bekommt `is_missing` und `detected["trashed"]` mit `reason: "deleted"`, das Protokoll
 das Ereignis `library.deleted`. Die Überwachung von Serien und Autoren fragt ein so gelöschtes
 Buch nicht von selbst neu an. Code: `core/library/deletion.py`.
+
+### Papierkorb leeren
+
+Die Bibliothek hat zwei Papierkörbe: `.audioarr-papierkorb` für weggelegte Ordner und
+`.audioarr-recycle` für [ersetzte Fassungen](import.md) und die Originale von
+[M4B-Umwandlungen](m4b.md). Einmal am Tag (und beim Start) löscht AudioARR endgültig, was dort
+länger als 30 Tage liegt. Die Zahl steht unter Einstellungen → Bibliothek
+(`library.trash_days`); bei 0 löscht es nichts.
+
+- Gezählt wird ab dem Tag, an dem etwas in den Papierkorb kam, nicht nach dem Alter der Dateien,
+  denn beim Umbenennen behalten sie ihr altes Datum. Bei ersetzten Fassungen steht der Zeitpunkt
+  im Ordnernamen, bei weggelegten Ordnern in der Datenbank, sonst zählt die letzte Änderung des
+  Ordners oder eines Ordners darin.
+- Danach verschwindet der Eintrag von der Seite, „Zurückholen“ gibt es dafür nicht mehr. Dasselbe
+  gilt für Ordner, die jemand von Hand aus dem Papierkorb gelöscht hat. Ein über den
+  Chat-Agenten gelöschtes Buch bleibt trotzdem gelöscht.
+- Was schon länger als diese Zeit im Papierkorb liegt, wenn die Einstellung neu dazukommt, geht
+  beim ersten Lauf.
+- Ein Hardlink zu einem seedenden Download verliert dabei nur seinen Namen im Papierkorb, die
+  Dateien des Downloads bleiben.
+
+Code: `core/library/emptying.py`, `jobs/trash.py`. Das Protokoll bekommt
+`library.trash_emptied` mit den gelöschten Ordnern.
 
 ## Doppelte Hörbücher
 
