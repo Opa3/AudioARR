@@ -31,6 +31,7 @@ export interface LibrarySettings {
 	/** Link folders without a book on their own when Audible names it for certain. */
 	auto_match: boolean;
 	/** Move new folders whose place is certain after each reading (UP-25). */
+	trash_days: number;
 	auto_sort_new: boolean;
 	/** Repair chapters that fit exactly after each check (docs/kapitel.md). */
 	chapters_auto_repair: boolean;

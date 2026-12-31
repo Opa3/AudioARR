@@ -10,7 +10,8 @@ Unlike Audiobookshelf it never writes into an existing file:
 3. ``finalize`` moves the original audio files into the recycle folder
    (``.audioarr-recycle/m4b-<conversion>/<book folder>/``) and the M4B into the book folder.
    A moved file keeps its data and its inode: a hardlink in the download folder stays as it is,
-   and a person can move the originals back.
+   and a person can move the originals back until the recycle folder is emptied
+   (``core.library.emptying``).
 
 Both hidden folders hold an ``.ignore`` file, so neither Audiobookshelf nor the library reading
 looks into them. The file work is blocking: call it with ``asyncio.to_thread``.

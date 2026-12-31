@@ -141,6 +141,7 @@ export const eventLabel: Partial<Record<string, MessageKey>> = {
 	'library.trashed': 'history.event.libraryTrashed',
 	'library.deleted': 'history.event.libraryDeleted',
 	'library.restored': 'history.event.libraryRestored',
+	'library.trash_emptied': 'history.event.libraryTrashEmptied',
 	'library.duplicate_trashed': 'history.event.libraryDuplicateTrashed',
 	'release.grabbed': 'history.event.releaseGrabbed',
 	'release.blocked': 'history.event.releaseBlocked',

@@ -368,6 +368,12 @@ def _unmatched_out(row: LibraryItem) -> UnmatchedItem:
     )
 
 
+def _in_trash(row: LibraryItem) -> bool:
+    """Put away and not emptied since (``jobs/trash.py``)."""
+    trashed = (row.detected or {}).get("trashed")
+    return bool(trashed and not trashed.get("emptied_at"))
+
+
 def _trashed_out(row: LibraryItem, kept_path: str | None = None) -> TrashedItem:
     detected = row.detected or {}
     trashed = detected.get("trashed") or {}
@@ -440,7 +446,7 @@ async def list_trash(session: SessionDep) -> list[TrashedItem]:
         for row in await session.scalars(
             select(LibraryItem).where(LibraryItem.is_missing.is_(True))
         )
-        if (row.detected or {}).get("trashed")
+        if _in_trash(row)
     ]
     # Duplicates name the folder that stayed instead of them.
     kept_ids = {row.detected["trashed"].get("kept_item_id") for row in rows} - {None}
@@ -468,7 +474,12 @@ async def restore_item(
 ) -> UnmatchedItem:
     """Bring a folder back from the trash to where it was."""
     item = await session.get(LibraryItem, item_id)
-    if item is None or not (item.detected or {}).get("trashed"):
+    if item is not None and (item.detected or {}).get("trashed", {}).get("emptied_at"):
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            f"Ordner {item_id} wurde endgültig gelöscht und lässt sich nicht zurückholen",
+        )
+    if item is None or not _in_trash(item):
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, f"Ordner {item_id} liegt nicht im Papierkorb"
         )

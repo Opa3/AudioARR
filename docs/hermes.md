@@ -281,9 +281,10 @@ wie bei Hörbüchern: `available`, `not_found` (einmal), `downloading` (nach `no
 
 Einstellungen → Hermes → „Löschen erlauben“ (`hermes.deletions`), aus, bis du ihn einschaltest.
 Dann gibt es `delete_audiobook`. Es nimmt ein Hörbuch aus der Bibliothek, indem es seine Ordner
-in den Papierkorb der Bibliothek legt ([bibliothek.md](bibliothek.md#papierkorb)). AudioARR
+in den Papierkorb der Bibliothek legt ([bibliothek.md](bibliothek.md#papierkorb)). Der Aufruf
 entfernt nichts von der Platte: Auf der Seite „Ordner ohne Buch“ holst du den Ordner mit
-„Zurückholen“ wieder, Platz frei wird erst, wenn du den Papierkorb auf dem Server leerst.
+„Zurückholen“ wieder, bis der [Papierkorb geleert](bibliothek.md#papierkorb-leeren) wird. Erst
+dann wird der Platz frei.
 
 Es braucht zwei Aufrufe. Der erste (`book_id`, aus `get_status`) löscht nichts, nennt die Ordner,
 Dateien und Größe und gibt einen Code. Der Agent zeigt dir den Satz, und erst nach deinem
