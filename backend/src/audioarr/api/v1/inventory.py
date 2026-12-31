@@ -122,6 +122,8 @@ class UnmatchedItem(BaseModel):
     asin: str | None
     lookup_failed: str | None
     """Why looking up the ASIN failed, if it did."""
+    open_reason: str | None = None
+    """Why the automatic matching left the folder open, if it did."""
     other_language: bool = False
     """Audible knows the book only in another language than German or English."""
     abs_item_id: str | None
@@ -360,6 +362,7 @@ def _unmatched_out(row: LibraryItem) -> UnmatchedItem:
         # A wrong ASIN (it names another book) is not offered for linking.
         asin=item_asin(row),
         lookup_failed=detected.get("lookup_failed"),
+        open_reason=(detected.get("auto_match") or {}).get("why"),
         other_language=bool(detected.get("other_language")),
         abs_item_id=row.abs_item_id,
     )

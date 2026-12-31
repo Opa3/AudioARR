@@ -70,6 +70,8 @@ export interface UnmatchedItem {
 	asin: string | null;
 	/** Why looking up the ASIN failed, if it did. */
 	lookup_failed: string | null;
+	/** Why the automatic matching left the folder open, if it did. */
+	open_reason: string | null;
 	/** Audible knows the book only in another language than German or English. */
 	other_language: boolean;
 	abs_item_id: string | null;

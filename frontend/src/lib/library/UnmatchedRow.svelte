@@ -141,6 +141,11 @@
 	{#if item.lookup_failed}
 		<p class="text-sm text-warn">{t('unmatched.lookupFailed', { reason: item.lookup_failed })}</p>
 	{/if}
+	{#if item.open_reason && !linked}
+		<p class="text-sm text-fg-muted">
+			{t('unmatched.openReason', { reason: item.open_reason })}
+		</p>
+	{/if}
 	{#if item.other_language}
 		<p class="text-sm text-fg-muted">{t('unmatched.otherLanguage')}</p>
 	{/if}

@@ -7,16 +7,19 @@ and, where both are known, length agree and only one kind of release is left
 instead of the title (``split_books``, ``sure_part``). Then the language model, for the folders
 the rules leave open (``jobs/ai.py``, ``ai.library_match``): its answer counts only when it is
 sure and the edition passes hard checks of its own (``trusted``), so that another book of the
-same author is never linked.
+same author is never linked. A book Audible does not sell is created from other sources
+(``unsold``).
 
 What happened stays in ``library_items.detected``:
 
 - ``auto_match``: the rules search ran and found nothing certain; it is not repeated for the
-  same title and author until somebody asks for it.
+  same title and author until somebody asks for it. ``why`` says what is unclear, for the page.
+  ``waits``: Audible does not sell the book; it is created once the model has looked as well.
 - ``ai_checked``: the model looked at the folder and nothing was linked. It is not asked again
   until somebody asks for it, also when the stored answer is gone (jobs are purged).
-- ``auto_linked``: ``{"by": "search" or "ai", "asin": ...}``. The review does not count such a
-  link as certain, so nothing is moved without a person. A person can link the folder anew.
+- ``auto_linked``: ``{"by": "search" or "ai", "asin": ...}``, for a created book ``{"by": "own",
+  "source": ...}``. The review does not count such a link as certain, so nothing is moved
+  without a person. A person can link the folder anew.
 """
 
 from typing import Any, Literal
@@ -44,7 +47,7 @@ from audioarr.db.models import LibraryCheck, LibraryItem
 from audioarr.integrations.base import IntegrationError
 from audioarr.integrations.metadata.base import EditionMetadata, MetadataProvider
 
-REVISION = 2
+REVISION = 3
 """Of the rules. Raise it when they learn something that makes old searches worth another try."""
 
 MAX_PROBED = 2000
@@ -97,19 +100,40 @@ async def open_folders(session: AsyncSession) -> list[LibraryItem]:
     return [row for row in rows if not (row.detected or {}).get("other_language")]
 
 
-async def unsearched(session: AsyncSession) -> list[LibraryItem]:
-    """Open folders the rules have not searched for yet."""
+def judged(row: LibraryItem) -> bool:
+    """The language model looked at the folder under the current rules."""
+    return (row.detected or {}).get("ai_checked") == REVISION
+
+
+async def unsearched(session: AsyncSession, *, ai: bool) -> list[LibraryItem]:
+    """Open folders the rules have not searched for yet, and those that waited for the model
+    (``ai``: one is set up) and need not wait any more."""
     found = []
     for row in await open_folders(session):
         detected = row.detected or {}
         note = search_note(detected)
-        if note is None or detected.get("auto_match") == note:
+        if note is None or awaits_lookup(row):
             continue
-        # A wrong ASIN was searched for by title and author already (``wrong_asin``).
-        if awaits_lookup(row) or detected.get("asin_replaced"):
+        # An ASIN found instead of a wrong one is looked up like any other.
+        if (detected.get("asin_replaced") or {}).get("by"):
+            continue
+        # A book in a language the catalog does not have: its title may be that of another book.
+        if detected.get("other_language"):
+            continue
+        last = detected.get("auto_match") or {}
+        done = all(last.get(key) == value for key, value in note.items())
+        if done and not (last.get("waits") and (judged(row) or not ai)):
             continue
         found.append(row)
     return found
+
+
+async def waiting(session: AsyncSession) -> bool:
+    """Whether a folder the model has judged waits for its book to be created."""
+    return any(
+        judged(row) and ((row.detected or {}).get("auto_match") or {}).get("waits")
+        for row in await open_folders(session)
+    )
 
 
 def fitting(results: list[EditionMetadata], detected: dict[str, Any]) -> list[EditionMetadata]:
@@ -152,21 +176,36 @@ def sure_part(parts: list[EditionMetadata], folder_minutes: int | None) -> Editi
 async def unasked(session: AsyncSession) -> list[LibraryItem]:
     """Open folders the model has not judged yet, leaving out those whose ASIN comes first."""
     return [
-        row
-        for row in await open_folders(session)
-        if not awaits_lookup(row) and (row.detected or {}).get("ai_checked") != REVISION
+        row for row in await open_folders(session) if not awaits_lookup(row) and not judged(row)
     ]
 
 
-def note_checked(row: LibraryItem) -> None:
-    """Remember that the model's answer did not link this folder."""
-    row.detected = {**(row.detected or {}), "ai_checked": REVISION}
+def note_checked(row: LibraryItem, language: str | None, guess: str | None) -> None:
+    """Remember that the model's answer did not link this folder, and in which language it
+    reads the folder. ``guess``: the edition it named without passing the checks. Then no book
+    is created, a person has to look."""
+    detected = {**(row.detected or {}), "ai_checked": REVISION, "ai_language": language}
+    last = detected.get("auto_match") or {}
+    if guess and last.get("waits"):
+        why = f"Die KI hält es für „{guess}“ bei Audible, das ist aber nicht sicher"
+        detected["auto_match"] = {**last, "waits": False, "why": why}
+    row.detected = detected
 
 
-def note_search(row: LibraryItem) -> None:
-    """Remember that the rules found nothing certain for this folder."""
+def note_search(
+    row: LibraryItem, why: str | None = None, *, waits: bool = False, again: bool = False
+) -> None:
+    """Remember that the rules found nothing certain for this folder, and why. ``waits`` for the
+    model; ``again``: the next run searches once more."""
     detected = dict(row.detected or {})
-    detected["auto_match"] = search_note(detected)
+    note = search_note(detected) or {}
+    if why:
+        note["why"] = why
+    if waits:
+        note["waits"] = True
+    if again:
+        note["revision"] = None
+    detected["auto_match"] = note
     row.detected = detected
 
 
@@ -332,7 +371,8 @@ async def apply_advice(
         return False
     candidate = trusted(advice, row)
     if candidate is None:
-        note_checked(row)
+        best = next((c for c in advice.candidates if c.asin == advice.best_asin), None)
+        note_checked(row, advice.reading.language, best.title if best else None)
         await session.commit()
         return False
     try:
@@ -353,6 +393,7 @@ __all__ = [
     "awaits_lookup",
     "fitting",
     "forget_searches",
+    "judged",
     "link",
     "note_checked",
     "note_search",
@@ -364,4 +405,5 @@ __all__ = [
     "trusted",
     "unasked",
     "unsearched",
+    "waiting",
 ]

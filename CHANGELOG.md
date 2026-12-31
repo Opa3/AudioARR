@@ -5,6 +5,18 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+### Neu
+
+- **Bücher, die Audible nicht hat, legt AudioARR selbst an.** Die Angaben kommen von der
+  Deutschen Nationalbibliothek, von Hardcover (falls eingeschaltet) oder aus dem Ordner. Verkauft
+  Audible ein Buch nur in Teilen, entscheidet die Länge: Passt der Ordner zu einem Teil, wird
+  dieser zugeordnet; ist er so lang wie alle Teile zusammen, wird das ganze Buch angelegt. Dafür
+  gehen Titel und Autor offener Ordner an diese Dienste. Ausschalten wie bisher unter
+  Einstellungen → Bibliothek
+  ([docs/bibliothek.md](docs/bibliothek.md#ordner-ohne-buch-automatisch-zuordnen)).
+- **„Ordner ohne Buch“ sagt, warum ein Ordner offen bleibt**, etwa weil Audible die Bandnummer
+  unter einem anderen Titel führt.
+
 ### Behoben
 
 - **Folgen langer Hörspielserien werden jetzt zugeordnet.** Audible nennt sie „<Serie> und …“,

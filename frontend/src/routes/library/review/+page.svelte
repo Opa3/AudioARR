@@ -137,6 +137,7 @@
 			language: language === 'de' || language === 'en' ? language : null,
 			asin: null,
 			lookup_failed: null,
+			open_reason: null,
 			other_language: false,
 			abs_item_id: item.abs_item_id
 		};

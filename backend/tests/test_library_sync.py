@@ -426,12 +426,14 @@ async def test_an_unknown_asin_is_not_looked_up_again(setup: Setup) -> None:
         "Die Suche nach „x“ fand keine passende deutsche oder englische Ausgabe"
     )
     assert (await setup.run())["looked_up"] == 0
-    assert setup.metadata.calls == ["edition:B0NOTHERE1", "search:x Robert Jordan"]
+    # Once for the wrong ASIN, once by the automatic matching.
+    assert setup.metadata.calls == ["edition:B0NOTHERE1", *["search:x Robert Jordan"] * 2]
 
 
 async def test_a_failure_note_of_an_older_version_is_tried_again(setup: Setup) -> None:
     """Before the search for a wrong ASIN existed, the lookup wrote "ist weder Deutsch noch
     Englisch" and never asked again. That note must not keep the search from running."""
+    await setup.store.update("library", {"auto_match": False})
     spanish = edition("B0SPANIEN1", "La gran cacería", language=None)
     folder = "Robert Jordan/Das Rad der Zeit (DE)/02 - Die Jagd beginnt"
     setup.add(

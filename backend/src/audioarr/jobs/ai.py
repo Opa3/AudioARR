@@ -70,7 +70,7 @@ from audioarr.db.base import utcnow
 from audioarr.db.models import Job, JobStatus, LibraryItem
 from audioarr.integrations.ai.base import AiClient
 from audioarr.integrations.metadata.base import MetadataProvider
-from audioarr.jobs.kinds import LIBRARY_MATCH_AI, queue_request_tags
+from audioarr.jobs.kinds import LIBRARY_LOOKUP, LIBRARY_MATCH_AI, queue_request_tags
 from audioarr.jobs.queue import ACTIVE_STATUSES, JobQueue
 from audioarr.jobs.registry import JobContext, JobRegistry, JobResult, RetryLater
 
@@ -605,6 +605,11 @@ def _library_match(
         queued, running, left = await _queue_some(queue, items, last, now=now, actor=actor)
         if queued or running or left:
             raise RetryLater(AHEAD_EVERY, f"{queued + running + left} folders being checked")
+        async with session_factory() as session:
+            waiting = await automatch.waiting(session)
+        if waiting:
+            # Audible does not sell their books: now they are created (``library/unsold``).
+            await queue.enqueue(LIBRARY_LOOKUP, {}, dedupe_key=LIBRARY_LOOKUP)
         return {"folders": len(items), "linked": linked}
 
     return match

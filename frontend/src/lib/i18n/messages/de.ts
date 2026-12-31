@@ -191,6 +191,7 @@ export const de = {
 	'unmatched.empty': 'Alle Ordner sind einem Buch zugeordnet.',
 	'unmatched.emptyOther': 'Keine Ordner in einer anderen Sprache.',
 	'unmatched.lookupFailed': 'Nachschlagen bei Audible fehlgeschlagen: {reason}',
+	'unmatched.openReason': 'Bleibt offen: {reason}.',
 	'unmatched.search': 'Bei Audible suchen',
 	'unmatched.query': 'Titel, Autor oder ASIN',
 	'unmatched.link': 'Zuordnen',
@@ -200,11 +201,11 @@ export const de = {
 	'unmatched.lookup.startAll': 'Alle automatisch zuordnen',
 	'unmatched.lookup.running': 'Wird zugeordnet …',
 	'unmatched.lookup.runningAllHelp':
-		'AudioARR sucht jeden Ordner bei Audible und ordnet zu, was sicher ist. Das läuft im Hintergrund weiter, auch wenn du die Seite verlässt.',
+		'AudioARR sucht jeden Ordner bei Audible und ordnet zu, was sicher ist. Bücher, die Audible nicht hat, legt es selbst an. Das läuft im Hintergrund weiter, auch wenn du die Seite verlässt.',
 	'unmatched.lookup.aiRunning':
 		'Die KI prüft die übrigen Ordner. Was sie sicher erkennt, wird zugeordnet.',
 	'unmatched.lookup.autoIdle':
-		'Sichere Treffer werden nach jedem Einlesen von selbst zugeordnet. Der Knopf sucht die offenen Ordner noch einmal.',
+		'Ordner werden nach jedem Einlesen von selbst zugeordnet, Bücher ohne Audible dabei angelegt. Was offen bleibt, nennt den Grund. Der Knopf sucht die offenen Ordner noch einmal.',
 	'unmatched.lookup.runningHelp':
 		'AudioARR fragt Audible nach jeder ASIN und ordnet die Ordner zu. Das läuft im Hintergrund weiter, auch wenn du die Seite verlässt.',
 	'unmatched.lookup.waiting':
@@ -859,7 +860,7 @@ export const de = {
 		'Oktal, zum Beispiel 664. Verlinkte Dateien behalten die Rechte des Downloads.',
 	'settings.library.autoMatch': 'Ordner automatisch einem Buch zuordnen',
 	'settings.library.autoMatchHelp':
-		'Nach jedem Einlesen sucht AudioARR Ordner ohne Buch bei Audible und ordnet sichere Treffer selbst zu, auch Bücher, die Audible in Teilen verkauft. Was offen bleibt, prüft die KI, falls eine eingerichtet ist; das zählt zu ihren Tages- und Monatsgrenzen. Ordner werden dadurch nicht verschoben.',
+		'Nach jedem Einlesen sucht AudioARR Ordner ohne Buch bei Audible und ordnet sichere Treffer selbst zu, auch Bücher, die Audible in Teilen verkauft. Bücher, die Audible nicht hat, legt es mit Angaben der Deutschen Nationalbibliothek, von Hardcover (falls eingeschaltet) oder aus dem Ordner an; Titel und Autor gehen dafür an diese Dienste. Was offen bleibt, prüft die KI, falls eine eingerichtet ist; das zählt zu ihren Tages- und Monatsgrenzen. Ordner werden dadurch nicht verschoben.',
 	'settings.library.autoSortNew': 'Neue Ordner automatisch einsortieren',
 	'settings.library.autoSortNewHelp':
 		'Nach jedem Einlesen werden neu gefundene Buchordner (nicht von AudioARR angelegt, höchstens 7 Tage alt) dorthin verschoben, wo das Namensschema sie hinlegt. Nur wenn das Buch sicher erkannt ist und nichts dagegen spricht, und nur per Umbenennen: Hardlinks bleiben. Alles andere wartet auf „Bibliothek prüfen“.',

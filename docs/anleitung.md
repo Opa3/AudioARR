@@ -393,7 +393,7 @@ AudioARR kamen:
 | Bestand zu M4B | Bücher aus vielen Dateien zu einer M4B-Datei umwandeln |
 | Qualität nachrüsten | Bessere Releases für vorhandene Bücher suchen |
 | Kapitelmarken | Fehlende oder kaputte Kapitel aus Audible übernehmen ([kapitel.md](kapitel.md)) |
-| Ordner ohne Buch | Ordner der Bibliothek, die keinem Buch zugeordnet sind. Sichere Treffer ordnet AudioARR selbst zu (Suche bei Audible, sonst KI), den Rest du per ASIN oder Suche; was Audible nicht hat, „Ohne Audible anlegen“ |
+| Ordner ohne Buch | Ordner der Bibliothek, die keinem Buch zugeordnet sind. Sichere Treffer ordnet AudioARR selbst zu (Suche bei Audible, sonst KI), und was Audible nicht hat, legt es selbst an. Bleibt ein Ordner offen, steht der Grund dabei; dann ordnest du ihn per ASIN oder Suche zu oder nimmst „Ohne Audible anlegen“ |
 
 Mehr dazu in [oberflaeche.md](oberflaeche.md#bibliothek-library) und
 [bibliothek.md](bibliothek.md).

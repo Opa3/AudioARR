@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from sqlalchemy import delete, select
 
 from audioarr.connections import Adapters
+from audioarr.core.library import unsold
 from audioarr.db.base import utcnow
 from audioarr.db.models import Job, JobStatus, LibraryItem
 from audioarr.jobs.kinds import LIBRARY_LOOKUP, LIBRARY_SYNC
@@ -257,6 +258,8 @@ async def test_a_folder_in_another_language_goes_to_the_trash_and_back(
     assert [(entry["path"], entry["other_language"], entry["asin"]) for entry in only] == [
         (foreign, True, None)  # the wrong ASIN is not offered for linking
     ]
+    reasons = {entry["path"]: entry["open_reason"] for entry in every}
+    assert reasons == {foreign: None, "Niemand/Ein unbekanntes Buch": unsold.LANGUAGE_UNKNOWN}
     item_id = only[0]["id"]
 
     response = await client.post(f"/api/v1/inventory/items/{item_id}/trash")
