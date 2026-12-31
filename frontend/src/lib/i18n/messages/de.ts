@@ -34,6 +34,7 @@ import { settingsSearchDe } from './settingsSearch.de';
 import { updatesDe } from './updates.de';
 import { ebooksDe } from './ebooks.de';
 import { shelfDe } from './shelf.de';
+import { ownBookDe } from './ownBook.de';
 
 /** German is the reference: every key defined here must exist in all other languages. */
 export const de = {
@@ -82,6 +83,7 @@ export const de = {
 	...takeoverDe,
 	...settingsSearchDe,
 	...updatesDe,
+	...ownBookDe,
 
 	'nav.requestApp': 'Request-App',
 	'nav.waiting': '{count} warten auf Freigabe',

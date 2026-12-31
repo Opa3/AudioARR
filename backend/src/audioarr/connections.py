@@ -61,7 +61,9 @@ from audioarr.integrations.library.base import (
     LibraryTools,
 )
 from audioarr.integrations.metadata.audnexus import AudibleRegion, AudnexusProvider
+from audioarr.integrations.metadata.books import BookDatabase
 from audioarr.integrations.metadata.cache import TTLCache
+from audioarr.integrations.metadata.dnb import DnbClient
 from audioarr.integrations.metadata.fallback import WithLibraryFallback
 from audioarr.integrations.metadata.hardcover import HardcoverClient, shared_limiter
 from audioarr.integrations.metadata.ratelimit import RateLimiter
@@ -536,6 +538,10 @@ class Adapters:
 
     def library_target(self, settings: AudiobookshelfSettings) -> LibraryTarget:
         return build_library_target(settings)
+
+    def dnb(self) -> BookDatabase:
+        """The catalog of the German National Library: free, nothing to set up."""
+        return DnbClient()
 
     def mam(self, settings: MamSettings) -> MyAnonamouseClient:
         """The MyAnonamouse account, only with a session of AudioARR's own (UP-21)."""

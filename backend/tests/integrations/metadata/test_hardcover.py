@@ -192,3 +192,58 @@ def test_without_a_token_hardcover_is_not_configured() -> None:
         build_hardcover(HardcoverSettings())
     with pytest.raises(NotConfiguredError):
         build_hardcover(HardcoverSettings.model_validate({"token": "  "}))
+
+
+SEARCH = {
+    "search": {
+        "results": {
+            "found": 3,
+            "hits": [
+                {
+                    "document": {
+                        "title": "Harbor Voyage II",
+                        "subtitle": "Return",
+                        "author_names": ["Sam Ortega", "Kim Muster"],
+                        "contributions": [
+                            {"author": {"name": "Sam Ortega"}, "contribution": None},
+                            {"author": {"name": "Kim Muster"}, "contribution": "Translator"},
+                        ],
+                        "featured_series": {"position": 2, "series": {"name": "Harbor Voyage"}},
+                        "series_names": ["Harbor Voyage"],
+                        "isbns": ["0000000000", "9780000000033"],
+                        "image": {"url": "https://assets.example.com/voyage.jpg"},
+                        "release_year": 1987,
+                    }
+                },
+                {
+                    "document": {
+                        "title": "Harbor Voyage Box",
+                        "author_names": ["Sam Ortega"],
+                        "compilation": True,
+                    }
+                },
+                {"document": {"title": "Harbor Nights", "author_names": [], "image": {}}},
+            ],
+        }
+    }
+}
+
+
+async def test_the_search_describes_books() -> None:
+    api = FakeGraphql(Search=SEARCH)
+    async with client(api) as hardcover:
+        [hit] = await hardcover.search_books("Harbor Voyage II")
+
+    assert api.bodies[0]["variables"] == {"query": "Harbor Voyage II", "perPage": 10}
+    assert hit.source == "hardcover"
+    assert (hit.title, hit.subtitle, hit.authors) == ("Harbor Voyage II", "Return", ["Sam Ortega"])
+    assert (hit.series, hit.position, hit.year) == ("Harbor Voyage", "2", 1987)
+    assert (hit.isbn, hit.language) == ("9780000000033", None)
+    assert hit.cover_url == "https://assets.example.com/voyage.jpg"
+
+
+@pytest.mark.parametrize("results", [None, {}, {"hits": []}, []])
+async def test_a_search_without_hits(results: Any) -> None:
+    api = FakeGraphql(Search={"search": {"results": results}})
+    async with client(api) as hardcover:
+        assert await hardcover.search_books("nothing") == []

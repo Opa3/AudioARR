@@ -23,6 +23,7 @@ Rules (AP-034):
 import re
 import unicodedata
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from datetime import date, timedelta
 
 from sqlalchemy import or_, select
@@ -181,6 +182,76 @@ async def add_edition(
     _link_series(book, list(zip(metadata.series, series_rows, strict=True)))
     await session.flush()
     return edition
+
+
+@dataclass(frozen=True)
+class OwnBook:
+    """A book Audible does not sell, as a person describes it: from the folder names,
+    Audiobookshelf or a hit of a book database."""
+
+    title: str
+    authors: Sequence[str]
+    language: Language
+    series: str | None = None
+    position: str | None = None
+    isbn: str | None = None
+    publisher: str | None = None
+    cover_url: str | None = None
+    source: str | None = None
+    """The book database the data came from; ``None``: the folder."""
+
+
+async def add_own_book(session: AsyncSession, wanted: OwnBook) -> tuple[Book, Edition | None, bool]:
+    """The book of the catalog that is ``wanted``, or a new one without ASIN.
+
+    A book is the same as one the catalog has by the rules of ``add_edition``: same series and
+    volume, or without a series the same title and first author. Returns the book, the edition
+    that holds cover, ISBN and publisher of a new book (``None`` without any), and whether the
+    book is new. Flushes, does not commit.
+    """
+    title = _clean(wanted.title)
+    authors = await _authors(session, wanted.authors)
+    refs = [SeriesRef(name=wanted.series, position=wanted.position)] if wanted.series else []
+    series_rows = [
+        await _series(session, ref, language=wanted.language, author=authors[0]) for ref in refs
+    ]
+    await session.flush()
+    described = EditionMetadata(provider="own", provider_id="", title=title, series=refs)
+    book = await _matching_book(session, described, wanted.language, series_rows, authors)
+    if book is None and refs and not wanted.position and series_rows[0] is not None:
+        book = await session.scalar(
+            select(Book)
+            .join(SeriesBook, SeriesBook.book_id == Book.id)
+            .where(SeriesBook.series_id == series_rows[0].id, Book.title == title)
+            .options(selectinload(Book.series_links))
+            .limit(1)
+        )
+    if book is not None:
+        return book, None, False
+
+    book = Book(title=title, language=wanted.language, series_links=[])
+    book.author_links = [
+        BookAuthor(author=author, position=index) for index, author in enumerate(authors)
+    ]
+    session.add(book)
+    await session.flush()
+    _link_series(book, list(zip(refs, series_rows, strict=True)))
+    edition = None
+    if wanted.cover_url or wanted.isbn or wanted.publisher:
+        edition = Edition(
+            book=book,
+            title=title,
+            language=wanted.language,
+            kind=EditionKind.READING,
+            narrators=[],
+            isbn=wanted.isbn,
+            publisher=wanted.publisher,
+            cover_url=wanted.cover_url,
+            metadata_source=wanted.source,
+        )
+        session.add(edition)
+    await session.flush()
+    return book, edition, True
 
 
 async def add_series(session: AsyncSession, metadata: SeriesMetadata) -> Series:
