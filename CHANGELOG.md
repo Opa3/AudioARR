@@ -5,7 +5,11 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
-Migration 0047; AudioARR legt vorher selbst eine Kopie der Datenbank an.
+## 0.19.0 – 2026-12-31
+
+Ordner ohne Buch ordnet AudioARR jetzt selbst zu, Bücher, die Audible nicht hat, lassen sich
+anlegen, und die Statistik hat Reiter für Personen und Technik. Migration 0047; AudioARR legt
+vorher selbst eine Kopie der Datenbank an. Die Skills für Hermes bleiben, wie sie sind.
 
 ### Neu
 
