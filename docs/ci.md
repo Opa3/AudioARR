@@ -44,6 +44,7 @@ Falls Docker Hub Anfragen begrenzt, lässt sich ein Spiegel nutzen, ohne das Doc
 | Prüfen und Testen | Formatierung, Linting, Typprüfung, Unit- und Integrationstests für Backend und Oberfläche | jeder Pull Request (auch aus Forks), jeder Push auf `main` |
 | Image bauen und starten | Vollständiges Image, Start-Test: wird gesund, läuft nicht als root, ffmpeg vorhanden, Oberfläche wird ausgeliefert, fährt sauber herunter | jeder Pull Request, jeder Push auf `main` |
 | Veröffentlichen nach GHCR | Baut das Image (aus dem Cache der Stufe davor) mit OCI-Labels (Quelle, Commit, Version) und lädt es nach `ghcr.io/opa3/audioarr` hoch. Tags siehe unten | Push auf `main`, Tags `v*`; nie für Pull Requests |
+| `latest` setzen | Gibt dem Image des höchsten Releases zusätzlich den Tag `latest` | nach jedem Hochladen |
 | Ausrollen | von Hand, nie automatisch | – |
 
 ### Image-Tags
@@ -55,8 +56,15 @@ Falls Docker Hub Anfragen begrenzt, lässt sich ein Spiegel nutzen, ohne das Doc
 | Tag `v1.2.3-rc.1` | `1.2.3-rc.1`, `sha-…` |
 
 Ein Versions-Tag muss zu `version` in `backend/pyproject.toml` passen, sonst bricht der Job ab:
-Die Oberfläche und `/api/v1/system/status` zeigen diese Version. Es gibt kein `latest`; auf
-YAMS steht im Compose-Eintrag immer eine feste Version ([betrieb.md](betrieb.md)).
+Die Oberfläche und `/api/v1/system/status` zeigen diese Version.
+
+`latest` zeigt immer auf das höchste veröffentlichte Release, nie auf den Stand von `main`
+und nie auf eine Vorabversion. Dafür liest der Job „latest auf das höchste Release setzen“ nach
+jedem Hochladen die Releases auf GitHub, lässt Entwürfe, Vorabversionen und alles außer `vX.Y.Z`
+weg und gibt dem Image der höchsten Version zusätzlich den Namen `latest`. Gebaut wird dabei
+nichts. Ein später veröffentlichtes älteres Release bewegt `latest` darum nicht zurück, ein Tag
+ohne Release auf GitHub bewegt es gar nicht.
+Was davon in den Compose-Eintrag gehört, steht in [betrieb.md](betrieb.md#image-und-versionen).
 
 Das Paket ist öffentlich und mit dem Repository verknüpft (Label
 `org.opencontainers.image.source`), dadurch darf der `GITHUB_TOKEN` es beschreiben.

@@ -5,6 +5,12 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+### Neu
+
+- **Tag `latest`.** Wer im Compose-Eintrag `ghcr.io/opa3/audioarr:latest` einträgt, bekommt mit
+  `docker compose pull` das höchste veröffentlichte Release. Eine feste Version bleibt möglich
+  und ist weiter die Vorgabe.
+
 ## 0.20.0 – 2026-12-31
 
 AudioARR legt Bücher, die Audible nicht hat, jetzt selbst an und ordnet Folgen langer Serien und

@@ -82,6 +82,8 @@ AudioARR und SearXNG bleiben außerhalb des Tunnels.
 
 `AUDIOARR_VERSION` in der `.env` setzen oder die Version in `compose.yaml` erhöhen, dann
 `docker compose pull && docker compose up -d`. Vorher [CHANGELOG.md](../CHANGELOG.md) lesen.
+Mit `AUDIOARR_VERSION=latest` bleibt die Nummer weg, und `pull` holt immer das neueste Release
+([betrieb.md](betrieb.md#latest-statt-fester-version)).
 Ändert sich der SearXNG-Teil der Compose-Datei, braucht es einmal
 `docker compose up -d --force-recreate searxng` ([websuche.md](websuche.md#hinweise)).
 
