@@ -13,6 +13,10 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 - **Geteilte Bücher aus vielen Dateien.** Die Länge eines Ordners kommt jetzt aus
   Audiobookshelf, sonst aus allen Dateien, auch wenn es mehr als 150 sind. Ohne Länge wurde kein
   Teil eines Buchs zugeordnet.
+- **System → Aufgaben:** In schmalen Spalten (breiter Bildschirm, Handy) war die Tabelle rechts
+  abgeschnitten, „Jetzt ausführen“ war nicht ganz zu sehen. Jetzt stehen Abstand und Läufe dort
+  unter dem Namen.
+- Alle Hintergrundaufgaben haben einen Namen, statt Kürzeln wie `ebooks.check`.
 
 ## 0.19.0 – 2026-12-31
 
