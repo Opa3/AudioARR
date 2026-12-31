@@ -5,6 +5,10 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+## 0.18.1 – 2026-12-31
+
+Eine kleine Fehlerbehebung. Keine Migration, die Skills für Hermes bleiben, wie sie sind.
+
 ### Behoben
 
 - **Hermes-Seite auf Ultrawide-Monitoren.** Jede der drei Karten hat jetzt ihre feste Spalte.
