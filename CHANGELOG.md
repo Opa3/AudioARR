@@ -5,6 +5,11 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+## 0.20.0 – 2026-12-31
+
+AudioARR legt Bücher, die Audible nicht hat, jetzt selbst an und ordnet Folgen langer Serien und
+geteilte Bücher besser zu. Keine Migration, die Skills für Hermes bleiben, wie sie sind.
+
 ### Neu
 
 - **Bücher, die Audible nicht hat, legt AudioARR selbst an.** Die Angaben kommen von der
