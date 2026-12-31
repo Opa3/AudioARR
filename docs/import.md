@@ -90,6 +90,7 @@ Einstellungen im Abschnitt `library`:
 | `multi_file_template` | `{index} - {title}` (mehrere Dateien, `{index}` in Abspielreihenfolge) |
 | `transfer_mode` | `hardlink` (Kopie nur wo nötig) oder `copy` |
 | `folder_mode`, `file_mode` | `775`, `664` |
+| `auto_match` | `true`: Ordner ohne Buch mit sicherem Treffer selbst zuordnen, siehe [bibliothek.md](bibliothek.md#ordner-ohne-buch-automatisch-zuordnen) |
 | `auto_sort_new` | `false`: neue Ordner mit sicherem Ziel nach dem Einlesen einsortieren, siehe [bibliothek.md](bibliothek.md#automatisch-für-neue-ordner-ap-254) |
 | `chapters_auto_repair` | `false`: fehlende oder kaputte Kapitelmarken nach jeder Prüfung von selbst reparieren, wenn die Kapitel von Audible genau passen, siehe [kapitel.md](kapitel.md#reparieren) |
 

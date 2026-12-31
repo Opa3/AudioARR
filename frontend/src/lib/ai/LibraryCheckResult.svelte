@@ -44,6 +44,9 @@
 		drama: t('libraryCheck.drama')
 	});
 
+	const autoLinked = (candidate: LibraryCandidate): boolean =>
+		!!advice?.linked_automatically && candidate.asin === advice.best_asin;
+
 	async function link(candidate: LibraryCandidate): Promise<void> {
 		if (!advice) return;
 		busy = true;
@@ -178,12 +181,12 @@
 									{#if candidate.asin === advice.best_asin}
 										<span class="rounded bg-accent-soft px-1.5">{t('libraryCheck.best')}</span>
 									{/if}
-									{#if candidate.linked}
+									{#if candidate.linked || autoLinked(candidate)}
 										<span class="text-fg-muted">{t('libraryCheck.linkedNow')}</span>
 									{/if}
 								</span>
 							</div>
-							{#if canLink(candidate) && done !== 'link'}
+							{#if canLink(candidate) && !autoLinked(candidate) && done !== 'link'}
 								<button
 									type="button"
 									onclick={() => link(candidate)}
@@ -208,6 +211,8 @@
 
 		{#if done === 'link'}
 			<p class="text-ok">{t('libraryCheck.linked')}</p>
+		{:else if advice.linked_automatically}
+			<p class="text-ok">{t('libraryCheck.linkedAutomatically')}</p>
 		{/if}
 		{#each advice.problems as message (message)}
 			<p class="text-xs text-warn">{t('libraryCheck.problem', { message })}</p>

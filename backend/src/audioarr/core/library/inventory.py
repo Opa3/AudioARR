@@ -439,7 +439,8 @@ async def link_by_hand(
     item.book_id = book_id
     item.edition_id = edition_id
     detected = dict(item.detected or {})
-    detected.pop("lookup_failed", None)
+    for note in ("lookup_failed", "auto_match", "ai_checked", "auto_linked"):
+        detected.pop(note, None)
     item.detected = {**detected, "linked_by_hand": True}
     record(
         session,

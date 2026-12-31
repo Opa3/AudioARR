@@ -20,8 +20,10 @@
 
 	const PAGE = 100;
 	const POLL_MS = 4000;
+	// The AI takes its time with each folder.
+	const AI_POLL_MS = 15000;
 
-	// Looking up every ASIN at Audible in the background (the scan does 25 per run).
+	// Linking the folders in the background: ASINs and searches at Audible, then the AI.
 	let lookup = $state<LookupState | null>(null);
 	let starting = $state(false);
 	let lookupProblem = $state<string | null>(null);
@@ -101,8 +103,14 @@
 		}
 	}
 
+	function poll(): void {
+		clearTimeout(pollTimer);
+		if (!lookup?.running && !lookup?.ai_running) return;
+		pollTimer = setTimeout(() => void loadLookup(), lookup.running ? POLL_MS : AI_POLL_MS);
+	}
+
 	async function loadLookup(): Promise<void> {
-		const wasRunning = lookup?.running ?? false;
+		const before = lookup;
 		try {
 			lookup = await getLookupState();
 			lookupProblem = null;
@@ -110,11 +118,9 @@
 			lookupProblem = problemOf(cause).message ?? t('error.network');
 			return;
 		}
-		clearTimeout(pollTimer);
-		if (lookup.running) {
-			pollTimer = setTimeout(() => void loadLookup(), POLL_MS);
-		} else if (wasRunning) {
-			// Done: linked folders leave the list.
+		poll();
+		// Done with a step: linked folders leave the list.
+		if ((before?.running && !lookup.running) || (before?.ai_running && !lookup.ai_running)) {
 			await load();
 		}
 	}
@@ -124,10 +130,7 @@
 		lookupProblem = null;
 		try {
 			lookup = await lookUpAll(true);
-			if (lookup.running) {
-				clearTimeout(pollTimer);
-				pollTimer = setTimeout(() => void loadLookup(), POLL_MS);
-			}
+			poll();
 		} catch (cause) {
 			lookupProblem = problemOf(cause).message ?? t('error.network');
 		} finally {
@@ -140,6 +143,8 @@
 		`/library/review?${new URLSearchParams({ status: 'unidentified' })}`
 	);
 	const toLookUp = $derived(lookup ? lookup.pending + lookup.failed : 0);
+	// What the button would work on.
+	const toDo = $derived(lookup?.auto_match ? lookup.open : toLookUp);
 
 	onMount(() => {
 		void load();
@@ -165,7 +170,7 @@
 <div class="flex max-w-4xl flex-col gap-4 uw:max-w-none">
 	<p class="text-fg-muted">{t('unmatched.help')}</p>
 
-	{#if lookup && (lookup.running || toLookUp > 0 || lookup.last)}
+	{#if lookup && (lookup.running || lookup.ai_running || toDo > 0 || lookup.last)}
 		<section
 			class="flex flex-col gap-2 rounded-lg border border-border bg-surface-raised px-4 py-3 text-sm"
 			aria-live="polite"
@@ -174,17 +179,27 @@
 				<button
 					type="button"
 					onclick={startLookup}
-					disabled={starting || lookup.running || toLookUp === 0}
+					disabled={starting || lookup.running || toDo === 0}
 					class="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 font-medium text-accent-fg disabled:opacity-50"
 				>
 					<RefreshCw class={lookup.running ? 'size-4 animate-spin' : 'size-4'} aria-hidden="true" />
-					{lookup.running ? t('unmatched.lookup.running') : t('unmatched.lookup.start')}
+					{#if lookup.running}
+						{t('unmatched.lookup.running')}
+					{:else}
+						{lookup.auto_match ? t('unmatched.lookup.startAll') : t('unmatched.lookup.start')}
+					{/if}
 				</button>
 				<p class="min-w-0 flex-1 basis-64 text-fg-muted">
 					{#if lookup.running}
-						{t('unmatched.lookup.runningHelp')}
+						{lookup.auto_match
+							? t('unmatched.lookup.runningAllHelp')
+							: t('unmatched.lookup.runningHelp')}
+					{:else if lookup.ai_running}
+						{t('unmatched.lookup.aiRunning')}
 					{:else if toLookUp > 0}
 						{t('unmatched.lookup.waiting', { pending: lookup.pending, failed: lookup.failed })}
+					{:else if lookup.auto_match}
+						{t('unmatched.lookup.autoIdle')}
 					{:else}
 						{t('unmatched.lookup.nothing')}
 					{/if}
@@ -209,7 +224,7 @@
 			<p class="flex items-start gap-1.5 text-xs text-fg-muted">
 				<Sparkles class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
 				<span>
-					{t('unmatched.lookup.aiHint')}
+					{lookup.auto_match ? t('unmatched.lookup.aiRest') : t('unmatched.lookup.aiHint')}
 					<a href={unidentifiedLink} class="link">{t('unmatched.lookup.aiLink')}</a>
 				</span>
 			</p>

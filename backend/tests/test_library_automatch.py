@@ -1,0 +1,319 @@
+"""Folders without a book are linked on their own when Audible names the book for certain
+(``core/library/automatch.py``)."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from sqlalchemy import select
+
+from audioarr.core.importer.ffprobe import ProbeResult
+from audioarr.core.types import EditionKind, Language
+from audioarr.db.models import Edition, HistoryEvent, LibraryCheck, LibraryItem
+from audioarr.integrations.base import IntegrationUnavailableError
+from audioarr.integrations.metadata.base import EditionMetadata
+
+from .fakes import edition
+from .test_library_sync import AUDIO, Setup, setup  # noqa: F401  (pytest fixture)
+
+# The series is called differently at Audible, and the authors stand in another order.
+SEA_DIR = "Paul Ferber/Die Küstenbande (DE)/46 - Der Ruf des Leuchtturms"
+SEA = edition(
+    "B0COAST001",
+    "Der Ruf des Leuchtturms",
+    authors=("Jonas Ebeling", "Mira Tannhof"),
+    series=(("Die Küsten-Kids", "46", None),),
+    kind=EditionKind.AUDIO_DRAMA,
+    runtime_minutes=75,
+)
+OTHER = edition("B0OTHER001", "Diener des Leuchtturms", authors=("Nils Harder",))
+
+
+def _sea_metadata(**changes: Any) -> str:
+    data: dict[str, Any] = {
+        "title": "Der Ruf des Leuchtturms",
+        "authors": ["Mira Tannhof", "Jonas Ebeling"],
+        "series": ["Die Küstenbande (DE) #46"],
+    }
+    return json.dumps(data | changes)
+
+
+def _offer(setup: Setup, *editions: EditionMetadata) -> None:  # noqa: F811
+    for entry in editions:
+        setup.metadata.editions[entry.provider_id] = entry
+
+
+def _minutes(setup: Setup, minutes: int) -> None:  # noqa: F811
+    def probe(_path: Path) -> ProbeResult:
+        return ProbeResult(duration=minutes * 60, has_audio=True)
+
+    setup.sync.probe = probe
+
+
+def _searches(setup: Setup) -> list[str]:  # noqa: F811
+    return [call for call in setup.metadata.calls if call.startswith("search:")]
+
+
+async def _linked_asin(setup: Setup, path: str) -> str | None:  # noqa: F811
+    item = (await setup.items())[path]
+    if item.edition_id is None:
+        assert item.book_id is None
+        return None
+    async with setup.sessions() as session:
+        linked = await session.get(Edition, item.edition_id)
+    assert linked is not None
+    return linked.asin
+
+
+async def test_a_folder_without_asin_is_found_at_audible(setup: Setup) -> None:  # noqa: F811
+    _offer(setup, SEA, OTHER)
+    setup.add(SEA_DIR, {"a.mp3": AUDIO, "metadata.json": _sea_metadata()})
+    _minutes(setup, 74)
+
+    result = await setup.run()
+
+    assert (result["searched"], result["linked"], result["unmatched"]) == (1, 1, 0)
+    assert await _linked_asin(setup, SEA_DIR) == "B0COAST001"
+    item = (await setup.items())[SEA_DIR]
+    assert item.detected["auto_linked"] == {"by": "search", "asin": "B0COAST001"}
+    async with setup.sessions() as session:
+        check = await session.scalar(
+            select(LibraryCheck).where(LibraryCheck.library_item_id == item.id)
+        )
+        messages = list(
+            await session.scalars(
+                select(HistoryEvent.message).where(HistoryEvent.event_type == "library.linked")
+            )
+        )
+    # Found by a search, so nothing is moved without a person looking.
+    assert check is not None and check.sure is False
+    assert messages == [
+        f"Automatisch zugeordnet: {SEA_DIR} → „Der Ruf des Leuchtturms“ (B0COAST001), "
+        "Suche bei Audible"
+    ]
+
+
+async def test_another_book_of_the_author_is_never_linked(setup: Setup) -> None:  # noqa: F811
+    """Audible does not list the book and answers with another one of the same author."""
+    guide = edition(
+        "000000001X",
+        "Sina Korvin's Guide to Tides and Stars",
+        authors=("Sina Korvin",),
+        language=Language.EN,
+    )
+
+    async def whatever(query: str, **_: Any) -> list[EditionMetadata]:
+        setup.metadata.calls.append(f"search:{query}")
+        return [guide.model_copy(deep=True)]
+
+    setup.metadata.search = whatever  # type: ignore[method-assign]
+    folder = "Sina Korvin/Second Voyage II Harbour Reckoning"
+    setup.add(folder)
+
+    result = await setup.run()
+
+    assert (result["searched"], result["linked"], result["unmatched"]) == (1, 0, 1)
+    assert await _linked_asin(setup, folder) is None
+
+
+async def test_another_volume_number_is_not_linked(setup: Setup) -> None:  # noqa: F811
+    _offer(setup, SEA)
+    folder = "Mira Tannhof/Die Küstenbande (DE)/47 - Der Ruf des Leuchtturms"
+    metadata = _sea_metadata(series=["Die Küstenbande (DE) #47"])
+    setup.add(folder, {"a.mp3": AUDIO, "metadata.json": metadata})
+
+    await setup.run()
+
+    assert await _linked_asin(setup, folder) is None
+
+
+async def test_the_length_decides_between_reading_and_drama(setup: Setup) -> None:  # noqa: F811
+    reading = edition(
+        "B0COAST002",
+        "Der Ruf des Leuchtturms",
+        authors=("Mira Tannhof",),
+        runtime_minutes=280,
+    )
+    _offer(setup, reading, SEA)
+    setup.add(SEA_DIR, {"a.mp3": AUDIO, "metadata.json": _sea_metadata()})
+    _minutes(setup, 282)
+
+    await setup.run()
+
+    assert await _linked_asin(setup, SEA_DIR) == "B0COAST002"
+
+
+async def test_reading_and_drama_without_a_length_are_left_alone(
+    setup: Setup,  # noqa: F811
+) -> None:
+    reading = edition("B0COAST002", "Der Ruf des Leuchtturms", authors=("Mira Tannhof",))
+    _offer(setup, reading, SEA)
+    setup.add(SEA_DIR, {"a.mp3": AUDIO, "metadata.json": _sea_metadata()})
+
+    await setup.run()
+
+    assert await _linked_asin(setup, SEA_DIR) is None
+
+
+async def test_a_length_that_does_not_fit_is_not_linked(setup: Setup) -> None:  # noqa: F811
+    _offer(setup, SEA)
+    setup.add(SEA_DIR, {"a.mp3": AUDIO, "metadata.json": _sea_metadata()})
+    _minutes(setup, 600)
+
+    await setup.run()
+
+    assert await _linked_asin(setup, SEA_DIR) is None
+
+
+async def test_a_folder_is_searched_once_until_asked_again(setup: Setup) -> None:  # noqa: F811
+    setup.add(SEA_DIR, {"a.mp3": AUDIO, "metadata.json": _sea_metadata()})
+    await setup.run()
+    first = _searches(setup)
+    await setup.run()
+    assert _searches(setup) == first
+
+    _offer(setup, SEA)
+    await setup.sync.enqueue_lookup(retry_failed=True)
+    result = await setup.look_up()
+
+    assert (result["searched"], result["linked"]) == (1, 1)
+    assert len(_searches(setup)) == len(first) + 1
+    assert await _linked_asin(setup, SEA_DIR) == "B0COAST001"
+
+
+async def test_audible_down_is_tried_again(setup: Setup) -> None:  # noqa: F811
+    search = setup.metadata.search
+
+    async def down(query: str, **_: Any) -> list[EditionMetadata]:
+        raise IntegrationUnavailableError("Audible: no answer")
+
+    setup.metadata.search = down  # type: ignore[method-assign]
+    _offer(setup, SEA)
+    setup.add(SEA_DIR, {"a.mp3": AUDIO, "metadata.json": _sea_metadata()})
+    assert (await setup.run())["linked"] == 0
+
+    setup.metadata.search = search  # type: ignore[method-assign]
+
+    assert (await setup.run())["linked"] == 1
+
+
+async def test_switched_off_nothing_is_searched(setup: Setup) -> None:  # noqa: F811
+    await setup.store.update("library", {"auto_match": False})
+    _offer(setup, SEA)
+    setup.add(SEA_DIR, {"a.mp3": AUDIO, "metadata.json": _sea_metadata()})
+
+    result = await setup.run()
+
+    assert (result["searched"], result["linked"]) == (0, 0)
+    assert _searches(setup) == []
+
+
+async def test_a_folder_in_the_trash_is_left_alone(setup: Setup) -> None:  # noqa: F811
+    async with setup.sessions() as session:
+        session.add(
+            LibraryItem(
+                path=SEA_DIR,
+                managed=False,
+                files=[],
+                is_missing=True,
+                detected={"title": "Der Ruf des Leuchtturms", "authors": ["Mira Tannhof"]},
+            )
+        )
+        await session.commit()
+    _offer(setup, SEA)
+
+    await setup.run()
+
+    assert _searches(setup) == []
+
+
+# --- books Audible sells in parts ---------------------------------------------------------
+
+SALT_DIR = "Mara Vendel/The Tide Cycle/01 - Salzkrone"
+
+
+def _part(number: int, numbered: str, minutes: int, *, in_series: bool = True) -> EditionMetadata:
+    """ "The Tide Cycle <number>", part of a book as Audible lists it: under the name of the
+    series, with "Die Gezeiten-Saga 1.1" as subtitle."""
+    return edition(
+        f"B0TIDE000{number}",
+        f"The Tide Cycle {number}",
+        authors=("Mara Vendel",),
+        series=(("Die Gezeiten-Saga", numbered, None),) if in_series else (),
+        runtime_minutes=minutes,
+    ).model_copy(update={"subtitle": f"Die Gezeiten-Saga {numbered}"})
+
+
+PART_1 = _part(1, "1.1", 624)
+PART_2 = _part(2, "1.2", 874)
+PART_3 = _part(3, "2.1", 683)
+
+
+async def test_a_part_of_a_book_is_found_by_series_and_length(setup: Setup) -> None:  # noqa: F811
+    _offer(setup, PART_1, PART_2, PART_3)
+    setup.add(SALT_DIR)
+    _minutes(setup, 610)
+
+    result = await setup.run()
+
+    assert result["linked"] == 1
+    assert await _linked_asin(setup, SALT_DIR) == "B0TIDE0001"
+    assert _searches(setup) == [
+        "search:Salzkrone Mara Vendel",
+        "search:The Tide Cycle Mara Vendel",
+    ]
+
+
+@pytest.mark.parametrize("minutes", [1498, None])
+async def test_the_whole_book_is_never_linked_to_a_part(
+    setup: Setup,  # noqa: F811
+    minutes: int | None,
+) -> None:
+    _offer(setup, PART_1, PART_2)
+    setup.add(SALT_DIR)
+    if minutes:
+        _minutes(setup, minutes)
+
+    await setup.run()
+
+    assert await _linked_asin(setup, SALT_DIR) is None
+
+
+async def test_a_story_between_two_volumes_is_no_part(setup: Setup) -> None:  # noqa: F811
+    _offer(setup, _part(4, "1.5", 620))
+    setup.add(SALT_DIR)
+    _minutes(setup, 620)
+
+    await setup.run()
+
+    assert await _linked_asin(setup, SALT_DIR) is None
+
+
+async def test_parts_of_the_same_length_need_the_folder_to_name_one(
+    setup: Setup,  # noqa: F811
+) -> None:
+    _offer(setup, PART_1, _part(2, "1.2", 630))
+    named = f"{SALT_DIR} (Teil 2)"
+    other = "Mara Vendel/The Tide Cycle (DE)/01 - Salzkrone"
+    setup.add(named)
+    setup.add(other)
+    _minutes(setup, 627)
+
+    await setup.run()
+
+    assert await _linked_asin(setup, named) == "B0TIDE0002"
+    assert await _linked_asin(setup, other) is None
+
+
+async def test_a_part_listed_without_its_series_is_still_found(
+    setup: Setup,  # noqa: F811
+) -> None:
+    folder = "Mara Vendel/The Tide Cycle/03 - Ebbenfeuer"
+    _offer(setup, _part(5, "3.1", 847), _part(6, "3.2", 960, in_series=False))
+    setup.add(folder)
+    _minutes(setup, 955)
+
+    await setup.run()
+
+    assert await _linked_asin(setup, folder) == "B0TIDE0006"

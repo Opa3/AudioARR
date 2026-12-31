@@ -36,6 +36,8 @@ export const libraryCheckEn: Record<keyof typeof libraryCheckDe, string> = {
 	'libraryCheck.drama': 'audio drama',
 	'libraryCheck.link': 'Link to this',
 	'libraryCheck.linked': 'Linked. The library check is up to date.',
+	'libraryCheck.linkedAutomatically':
+		'Linked automatically. If that is wrong, pick another edition.',
 	'libraryCheck.position': 'Book in “{series}”: {current} → {suggested}',
 	'libraryCheck.positionNone': 'no number',
 	'libraryCheck.adoptPosition': 'Use this number',

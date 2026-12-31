@@ -18,6 +18,12 @@ Migration 0047; AudioARR legt vorher selbst eine Kopie der Datenbank an.
   AudioARR dazu die Deutsche Nationalbibliothek und, falls eingeschaltet, Hardcover; die
   Suchwörter gehen dabei an diese Dienste
   ([docs/bibliothek.md](docs/bibliothek.md#bücher-die-audible-nicht-hat)).
+- **Ordner ohne Buch ordnet AudioARR selbst zu**, wenn der Treffer sicher ist: erst über die
+  Suche bei Audible, dann, falls eingerichtet, über die KI. Das gilt auch für Bücher, die Audible
+  in Teilen und unter einem anderen Namen verkauft: Hier entscheiden Serie, Bandnummer und Länge.
+  Ab Werk an; ausschalten unter Einstellungen → Bibliothek
+  ([docs/bibliothek.md](docs/bibliothek.md#ordner-ohne-buch-automatisch-zuordnen)). Verschoben
+  wird deswegen nichts.
 
 ## 0.18.1 – 2026-12-31
 

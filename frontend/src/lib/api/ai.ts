@@ -326,6 +326,8 @@ export interface LibraryCheckAdvice {
 	choice_reason: string | null;
 	position: LibraryPositionSuggestion | null;
 	problems: string[];
+	/** The folder was linked to `best_asin` without a person (`library.auto_match`). */
+	linked_automatically: boolean;
 	model: string;
 	call_ids: number[];
 }

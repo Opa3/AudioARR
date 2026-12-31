@@ -197,7 +197,14 @@ export const en: Messages = {
 	'unmatched.linkAsin': 'Link with {asin}',
 	'unmatched.linked': 'Linked: {title}.',
 	'unmatched.lookup.start': 'Link all with an ASIN',
+	'unmatched.lookup.startAll': 'Link all automatically',
 	'unmatched.lookup.running': 'Linking …',
+	'unmatched.lookup.runningAllHelp':
+		'AudioARR searches Audible for every folder and links what is certain. This keeps running in the background when you leave the page.',
+	'unmatched.lookup.aiRunning':
+		'The AI is checking the other folders. What it is sure about gets linked.',
+	'unmatched.lookup.autoIdle':
+		'Certain hits are linked on their own after every reading. The button searches the open folders once more.',
 	'unmatched.lookup.runningHelp':
 		'AudioARR asks Audible for every ASIN and links the folders. This keeps running in the background when you leave the page.',
 	'unmatched.lookup.waiting':
@@ -207,6 +214,7 @@ export const en: Messages = {
 	'unmatched.lookup.last': 'Last run: {looked_up} looked up, {linked} linked',
 	'unmatched.lookup.stopped': 'Stopped: {reason}',
 	'unmatched.lookup.aiHint': 'Folders without an ASIN can be identified by the AI:',
+	'unmatched.lookup.aiRest': 'What is not certain stays here. Suggestions of the AI:',
 	'unmatched.lookup.aiLink': 'Check library, “Not identified”',
 	'unmatched.otherLanguage':
 		'Audible knows this book only in another language than German or English.',
@@ -842,6 +850,9 @@ export const en: Messages = {
 	'settings.library.fileMode': 'Permissions of new files',
 	'settings.library.fileModeHelp':
 		'Octal, for example 664. Linked files keep the permissions of the download.',
+	'settings.library.autoMatch': 'Link folders to a book automatically',
+	'settings.library.autoMatchHelp':
+		'After every reading of the library, AudioARR searches Audible for folders without a book and links certain hits on its own, also books Audible sells in parts. The AI checks what stays open, if one is set up; that counts towards its daily and monthly limits. No folder is moved because of it.',
 	'settings.library.autoSortNew': 'Sort new folders automatically',
 	'settings.library.autoSortNewHelp':
 		'After every reading of the library, newly found book folders (not created by AudioARR, at most 7 days old) are moved to where the naming scheme puts them. Only if the book is identified for certain and nothing speaks against it, and only by renaming: hardlinks stay. Everything else waits on "Check library".',

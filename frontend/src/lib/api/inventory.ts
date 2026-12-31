@@ -122,6 +122,12 @@ export interface LookupState {
 	/** A lookup is queued or running. */
 	running: boolean;
 	last: LookupResult | null;
+	/** Folders that certainly hold a book are linked on their own (`library.auto_match`). */
+	auto_match: boolean;
+	/** Folders without a book that the automatic matching looks at. */
+	open: number;
+	/** The AI is going through the folders the search left open. */
+	ai_running: boolean;
 }
 
 function json(method: string, body: unknown): RequestInit {

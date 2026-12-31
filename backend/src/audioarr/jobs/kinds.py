@@ -20,6 +20,7 @@ LIBRARY_LOOKUP = "library.lookup"
 LIBRARY_MOVE = "library.move"
 LIBRARY_VERIFY_MOVES = "library.verify_moves"
 LIBRARY_TAG_REQUESTERS = "library.tag_requesters"
+LIBRARY_MATCH_AI = "ai.library_match"
 USERS_LIMIT_ABS = "users.limit_abs"
 EBOOK_LINKS = "ebooks.links"
 MONITOR_CHECK = "monitor.check"
@@ -98,6 +99,14 @@ async def queue_ebook_links(queue: JobQueue, *, session: AsyncSession | None = N
     """Look the e-books up in Audiobookshelf soon (``jobs/ebooks.py``), for example after another
     library was chosen for them. No dedupe key, like ``queue_request_tags``."""
     await queue.enqueue(EBOOK_LINKS, {}, session=session)
+
+
+async def queue_library_match(queue: JobQueue, *, actor: str = "system") -> None:
+    """Let the language model look at the folders without a book soon (``jobs/ai.py``). Without
+    the AI jobs, as in some tests, nothing is queued."""
+    if queue.registry.get(LIBRARY_MATCH_AI) is None:
+        return
+    await queue.enqueue(LIBRARY_MATCH_AI, {"actor": actor}, dedupe_key=LIBRARY_MATCH_AI)
 
 
 async def queue_moves(queue: JobQueue, run_id: str, *, session: AsyncSession | None = None) -> None:
