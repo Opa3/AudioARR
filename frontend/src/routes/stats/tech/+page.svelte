@@ -260,13 +260,15 @@
 									<th scope="col" class="py-1 pr-3 text-right font-medium"
 										>{t('stats.quality.success')}</th
 									>
-									<th scope="col" class="py-1 pr-3 text-right font-medium"
+									<th scope="col" class="hidden py-1 pr-3 text-right font-medium sm:table-cell"
 										>{t('stats.quality.failed')}</th
 									>
 									<th scope="col" class="py-1 pr-3 text-right font-medium"
 										>{t('stats.quality.duration')}</th
 									>
-									<th scope="col" class="py-1 text-right font-medium">{t('stats.col.size')}</th>
+									<th scope="col" class="hidden py-1 text-right font-medium sm:table-cell"
+										>{t('stats.col.size')}</th
+									>
 								</tr>
 							</thead>
 							<tbody class="divide-y divide-border">
@@ -279,11 +281,15 @@
 										<td class="py-1.5 pr-3 text-right tabular-nums">
 											{share.success_rate === null ? '–' : formatShare(share.success_rate, locale)}
 										</td>
-										<td class="py-1.5 pr-3 text-right tabular-nums">{count(share.failed)}</td>
+										<td class="hidden py-1.5 pr-3 text-right tabular-nums sm:table-cell">
+											{count(share.failed)}
+										</td>
 										<td class="py-1.5 pr-3 text-right whitespace-nowrap tabular-nums">
 											{share.median_seconds === null ? '–' : duration(share.median_seconds)}
 										</td>
-										<td class="py-1.5 text-right whitespace-nowrap tabular-nums">
+										<td
+											class="hidden py-1.5 text-right whitespace-nowrap tabular-nums sm:table-cell"
+										>
 											{bytes(share.size_bytes)}
 										</td>
 									</tr>

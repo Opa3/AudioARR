@@ -86,7 +86,12 @@ export function diskTone(used: number, total: number): DiskTone {
 export function byteCeiling(max: number): number {
 	if (!(max > 0)) return 0;
 	const unit = 1024 ** Math.max(0, Math.floor(Math.log(max) / Math.log(1024)));
-	return niceCeiling(max / unit) * unit;
+	const value = max / unit;
+	const power = 10 ** Math.floor(Math.log10(value));
+	// Finer than for counts, so that the columns use most of the height; half
+	// of every step is still a round number for the line in the middle.
+	const step = [1, 2, 3, 4, 5, 6, 8].find((candidate) => candidate * power >= value) ?? 10;
+	return step * power * unit;
 }
 
 /** `2026-12-07` → "7.12." for the axis. */

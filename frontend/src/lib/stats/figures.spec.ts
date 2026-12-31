@@ -69,7 +69,9 @@ describe('byteCeiling', () => {
 
 	it('rounds up in the unit the value is shown in', () => {
 		expect(byteCeiling(1.3 * GB)).toBe(2 * GB);
-		expect(byteCeiling(340 * GB)).toBe(500 * GB);
+		expect(byteCeiling(25.2 * GB)).toBe(30 * GB);
+		expect(byteCeiling(340 * GB)).toBe(400 * GB);
+		expect(byteCeiling(900 * GB)).toBe(1000 * GB);
 		expect(byteCeiling(0)).toBe(0);
 	});
 });
