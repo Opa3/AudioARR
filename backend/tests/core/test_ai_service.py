@@ -4,10 +4,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import FastAPI
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from audioarr.core.ai import (
+    AiAnswer,
     AiAnswerError,
     AiCallError,
     AiLimitReachedError,
@@ -172,6 +173,28 @@ async def test_an_answer_in_another_shape_is_discarded(app: FastAPI, ai: AiServi
     assert call.input_tokens == 1000
     assert call.error is not None
     assert "sure" in call.error
+
+
+class Reading(AiAnswer):
+    title: str
+    position: str | None = None
+    authors: list[str] = Field(default_factory=list)
+
+
+@pytest.mark.parametrize(
+    ("sent", "authors"),
+    [(["Mara Vendel"], ["Mara Vendel"]), ("Mara Vendel", ["Mara Vendel"]), (None, []), ("", [])],
+)
+async def test_an_answer_that_is_clear_but_not_exact_is_accepted(
+    ai: AiService, sent: object, authors: list[str]
+) -> None:
+    use(ai, FakeAiClient(answer({"title": 1984, "position": 4.5, "authors": sent})))
+
+    result = await ai.ask(
+        AiRequest(feature="test", task="Read.", output=Reading, data=[], question="What is it?")
+    )
+
+    assert result.value == Reading(title="1984", position="4.5", authors=authors)
 
 
 @pytest.mark.parametrize(("finish", "status"), [("refused", "refused"), ("length", "truncated")])

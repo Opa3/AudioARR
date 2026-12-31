@@ -362,3 +362,78 @@ async def test_switched_off_no_book_is_created(setup: Setup) -> None:  # noqa: F
 
     assert (await shelf.item()).book_id is None
     assert shelf.sources.queries == []
+
+
+@pytest.mark.parametrize(("minutes", "position"), [(18, None), (590, "open")])
+async def test_a_number_that_belongs_to_another_book_is_left_out(
+    setup: Setup,  # noqa: F811
+    minutes: int,
+    position: str | None,
+) -> None:
+    # Audible has another second volume. As long as the folder, it may be the same book under
+    # another name; much longer, the folder holds something else with a number that is taken.
+    second = edition(
+        "B0HARBOR02",
+        "Die Hafenmeisterin",
+        authors=("Sam Ortega",),
+        series=(("Hafenlichter", "2", None),),
+        runtime_minutes=600,
+    )
+    _offer(setup, second.model_copy(update={"subtitle": "Hafenlichter 2"}))
+    shelf = Shelf(setup, HARBOR_DIR)
+    shelf.minutes(minutes)
+
+    await setup.run()
+
+    if position == "open":
+        assert "Audible führt Band 2 von „Hafenlichter“" in await shelf.why()
+        return
+    assert await shelf.book() == {
+        "title": "Der Lotse",
+        "language": Language.DE,
+        "series": ("Hafenlichter", None),
+    }
+
+
+@pytest.mark.parametrize(
+    ("isbn", "read", "language"),
+    [
+        ("978-1-00-000001-7", "en", Language.EN),
+        # Only one of the two speaks against the name of the series folder.
+        ("978-1-00-000001-7", "de", Language.DE),
+        ("978-3-00-000001-7", "en", Language.DE),
+        (None, "en", Language.DE),
+    ],
+)
+async def test_an_english_volume_in_a_german_series_folder(
+    setup: Setup,  # noqa: F811
+    isbn: str | None,
+    read: str,
+    language: Language,
+) -> None:
+    data = {
+        "title": "The Pilot",
+        "authors": ["Sam Ortega"],
+        "series": ["Hafenlichter (DE) #2"],
+        "isbn": isbn,
+    }
+    folder = "Sam Ortega/Hafenlichter (DE)/02 - The Pilot"
+    shelf = Shelf(setup, folder)
+    setup.add(folder, {"teil1.mp3": AUDIO, "metadata.json": json.dumps(data)})
+    setup.sync._has_model = lambda: True  # type: ignore[method-assign]
+
+    async def ask() -> None:
+        return None
+
+    setup.sync._ask_model = ask  # type: ignore[method-assign]
+    await setup.run()
+    async with setup.sessions() as session:
+        row = await session.scalar(select(LibraryItem))
+        assert row is not None
+        automatch.note_checked(row, read, None)
+        await session.commit()
+
+    await setup.run()
+
+    book = await shelf.book()
+    assert book is not None and book["language"] is language

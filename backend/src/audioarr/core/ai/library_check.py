@@ -39,7 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from audioarr.core.ai.guard import Data
-from audioarr.core.ai.service import AiRequest, AiService
+from audioarr.core.ai.service import AiAnswer, AiRequest, AiService
 from audioarr.core.catalog import clean_position
 from audioarr.core.importer.ffprobe import FfprobeError, ProbeResult, run_ffprobe
 from audioarr.core.importer.naming import same_person, series_key, without_language_suffix
@@ -193,7 +193,7 @@ class CatalogFacts(BaseModel):
 # --- what the model answers ---------------------------------------------------------------
 
 
-class FolderReading(BaseModel):
+class FolderReading(AiAnswer):
     """First call: what the folder holds."""
 
     title: str | None = None
@@ -209,7 +209,7 @@ class FolderReading(BaseModel):
     reason: str
 
 
-class CandidateChoice(BaseModel):
+class CandidateChoice(AiAnswer):
     """Second call: which search hit it is."""
 
     asin: str | None = None

@@ -172,7 +172,7 @@ class LookupState(BaseModel):
     the language model looks at what is left."""
     open: int
     """Folders the button can do something about: with ``auto_match`` every folder without a
-    book (other languages and ignored ones aside), else those with an ASIN."""
+    book (other languages aside), else those with an ASIN."""
     ai_running: bool
     """The language model is looking at folders (``ai.library_match``)."""
     running: bool

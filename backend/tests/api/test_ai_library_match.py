@@ -281,6 +281,95 @@ async def test_a_book_the_model_does_not_know_either_is_created_next(
         assert len(list(lookups)) == 1
 
 
+async def _wait_for_the_model(library: Library) -> None:
+    async with library.app.state.session_factory() as session:
+        item = await session.get(LibraryItem, library.item_id)
+        automatch.note_search(item, "waits", waits=True)
+        await session.commit()
+
+
+async def test_an_answer_with_a_number_instead_of_text_counts(
+    library: Library, ai: AiService
+) -> None:
+    # Many providers do not hold the model to the schema.
+    reading, choice = answers()
+    use(ai, {**reading, "position": 4, "narrators": None}, {**choice, "position": 4.5})
+
+    await library.match()
+
+    assert (await library.item()).edition_id is not None
+
+
+async def test_checks_that_keep_failing_do_not_block_the_folder(
+    library: Library, ai: AiService
+) -> None:
+    await _wait_for_the_model(library)
+    use(ai, *[{"unusable": True}] * automatch.MAX_FAILURES)
+    for failures in range(1, automatch.MAX_FAILURES + 1):
+        await library.match()
+        # The job comes back and sees the failure; it repeats the check only hours later.
+        await library.match()
+        await library.match()
+        item = await library.item()
+        assert len(await library.checks()) == failures
+        assert automatch.judged(item) is (failures == automatch.MAX_FAILURES)
+        async with library.app.state.session_factory() as session:
+            for job in await session.scalars(select(Job).where(Job.kind == ai_jobs.LIBRARY_CHECK)):
+                job.finished_at = job.finished_at - ai_jobs.RETRY_FAILED_AFTER
+            await session.commit()
+
+    async with library.app.state.session_factory() as session:
+        assert await automatch.waiting(session)
+
+
+async def test_asking_again_repeats_a_failed_check_at_once(library: Library, ai: AiService) -> None:
+    fake = use(ai, {"unusable": True}, *answers())
+    await library.match()
+    await library.match()
+    assert len(fake.asked) == 1
+    async with library.app.state.session_factory() as session:
+        await automatch.forget_searches(session)
+        await session.commit()
+
+    await library.match()
+
+    assert len(fake.asked) == 3
+    assert (await library.item()).edition_id is not None
+
+
+async def test_new_rules_repeat_a_failed_check_at_once(library: Library, ai: AiService) -> None:
+    await _wait_for_the_model(library)
+    fake = use(ai, {"unusable": True}, *answers())
+    await library.match()
+    await library.match()
+    async with library.app.state.session_factory() as session:
+        item = await session.get(LibraryItem, library.item_id)
+        old = {**item.detected["auto_match"], "revision": automatch.REVISION - 1}
+        item.detected = {**item.detected, "auto_match": old}
+        automatch.note_search(item, "waits", waits=True)
+        await session.commit()
+
+    await library.match()
+
+    assert len(fake.asked) == 3
+    assert (await library.item()).edition_id is not None
+
+
+@pytest.mark.parametrize(("minutes", "waits"), [(20, True), (300, False)])
+async def test_a_guess_with_another_title_and_length_does_not_count(
+    library: Library, ai: AiService, minutes: int, waits: bool
+) -> None:
+    await _wait_for_the_model(library)
+    library.minutes = minutes
+    guide = GUIDE.model_copy(update={"runtime_minutes": 300})
+    library.metadata.editions[GUIDE.provider_id] = guide
+    use(ai, *answers(guide, confidence="medium"))
+
+    await library.match()
+
+    assert bool((await library.item()).detected["auto_match"].get("waits")) is waits
+
+
 async def test_asking_for_another_try_asks_the_model_again(library: Library, ai: AiService) -> None:
     fake = use(ai, *answers(confidence="low"), *answers())
     await library.match()

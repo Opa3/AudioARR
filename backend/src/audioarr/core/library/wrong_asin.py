@@ -39,6 +39,9 @@ SEARCH_LIMIT = 20
 LANGUAGE_NAMES = {Language.DE: "Deutsch", Language.EN: "Englisch"}
 
 _PARENTHESES = re.compile(r"\([^)]*\)")
+_PART_AT_END = re.compile(
+    r"\s*[-\u2013\u2014:,]?\s*\b(?:teil|part|cd)\s*\d{1,2}\s*$", re.IGNORECASE
+)
 _ARTICLES = frozenset({"der", "die", "das", "the"})
 
 
@@ -50,12 +53,34 @@ def contradicts(found: EditionMetadata | None, detected: dict[str, Any]) -> bool
     return bool(language) and language != found.language.value
 
 
-def folder_language(detected: dict[str, Any]) -> Language | None:
-    value = detected.get("language")
+def _language(value: object) -> Language | None:
     try:
         return Language(value) if isinstance(value, str) else None
     except ValueError:
         return None
+
+
+def isbn_language(isbn: object) -> Language | None:
+    """The language an ISBN stands for: 978-3 is German, 978-0 and 978-1 are English."""
+    digits = re.sub(r"[^0-9Xx]", "", str(isbn or ""))
+    if len(digits) == 13:
+        digits = digits[3:] if digits.startswith("978") else ""
+    if len(digits) != 10:
+        return None
+    return {"3": Language.DE, "0": Language.EN, "1": Language.EN}.get(digits[0])
+
+
+def spoken_language(detected: dict[str, Any], read: str | None) -> Language | None:
+    """The language of the folder, unless its ISBN and ``read``, what the language model reads
+    in it, both name the other one: a series folder "... (DE)" can hold an English volume."""
+    named, model = _language(detected.get("language")), _language(read)
+    if model is not None and model is isbn_language(detected.get("isbn")):
+        return model
+    return named
+
+
+def folder_language(detected: dict[str, Any]) -> Language | None:
+    return spoken_language(detected, detected.get("ai_language"))
 
 
 def _named_authors(detected: dict[str, Any]) -> list[str]:
@@ -72,6 +97,11 @@ def _search_title(detected: dict[str, Any]) -> str:
     return " ".join(_PARENTHESES.sub(" ", str(detected.get("title") or "")).split())
 
 
+def without_part(title: str) -> str:
+    """ "Salzkrone - Teil 01" -> "Salzkrone"."""
+    return _PART_AT_END.sub("", title) or title
+
+
 def search_query(detected: dict[str, Any]) -> str | None:
     """Title and first author of the folder, or None without a title."""
     title = _search_title(detected)
@@ -84,12 +114,16 @@ def search_query(detected: dict[str, Any]) -> str | None:
 def search_queries(detected: dict[str, Any]) -> list[str]:
     """What to search for, in this order, until a hit fits: title and author, then series and
     title. The episodes of a long series are listed as "<series> und ...", and the author a
-    folder names for them is often not the one Audible names."""
+    folder names for them is often not the one Audible names. A folder "<title> - Part 01" may
+    hold all of it, so the title is searched without that as well."""
     query = search_query(detected)
     if query is None:
         return []
     series = split_books.series_name(detected)
-    return [query] if series is None else [query, f"{series} {_search_title(detected)}"]
+    if series is None:
+        return [query]
+    title = _search_title(detected)
+    return [query, *dict.fromkeys(f"{series} {text}" for text in (title, without_part(title)))]
 
 
 def _episode_title(title: str, series: str) -> str:
@@ -106,6 +140,46 @@ def _episode_title(title: str, series: str) -> str:
 def _same_episode(edition: EditionMetadata, title: str, series: str) -> bool:
     mine = _episode_title(title, series)
     return bool(mine) and mine == _episode_title(edition.title, series)
+
+
+def resembles(edition: EditionMetadata, detected: dict[str, Any]) -> bool:
+    """Whether a hit may be the folder's book under a longer or shorter title: "Advent calendar -
+    <title>", "<narrator> reads <title>", or a folder "<title> - Part 01". Series or author have
+    to be the folder's, volume numbers must not differ.
+
+    That alone is not enough to link anything: only for hits with exactly the folder's length
+    (``automatch.by_length``).
+    """
+    language = folder_language(detected)
+    if edition.language is None or (language is not None and edition.language is not language):
+        return False
+    volumes = split_books.folder_series(detected)
+    names = {name for name, _sort in volumes}
+    for ref in edition.series:
+        entry = (series_key(ref.name), position_sort(ref.position))
+        if entry[0] in names and entry[1] is not None and entry not in volumes:
+            return False
+    # A series next to the folder's with numbers of its own is another one: "<series> Junior".
+    own = split_books.series_names(detected)
+    family = [
+        ref.name
+        for ref in edition.series
+        if series_key(ref.name) in own
+        or (not ref.position and split_books.in_series_family(ref.name, detected))
+    ]
+    if not family and not any(
+        same_person(mine, theirs) for mine in _named_authors(detected) for theirs in edition.authors
+    ):
+        return False
+    title = without_part(_search_title(detected))
+    for name in {split_books.series_name(detected) or "", *family}:
+        mine, theirs = _episode_title(title, name), _episode_title(edition.title, name)
+        shorter, longer = sorted((mine, theirs), key=len)
+        if mine and mine == theirs:
+            return True
+        if len(shorter.split()) > 1 and longer.endswith(f" {shorter}"):
+            return True
+    return False
 
 
 def _volume(detected: dict[str, Any]) -> float | None:
@@ -128,7 +202,8 @@ def fits(
     In a series the folder is in too, the title may carry the series name in front. An audio
     drama whose series, volume number and title all agree may have another author: its episodes
     are written by various people, and folders name the inventor of the series or nobody. So
-    may a special without a number, filed under "<series> Specials" for example.
+    may a special without a number, filed under "<series> Specials" for example, and an episode
+    whose folder names no number.
     """
     if edition.language is None or (language is not None and edition.language is not language):
         return False
@@ -136,7 +211,7 @@ def fits(
         return False
     title = str(detected.get("title") or "")
     volumes = split_books.folder_series(detected)
-    names = {name for name, _sort in volumes}
+    names = split_books.series_names(detected)
     shared = [ref for ref in edition.series if series_key(ref.name) in names]
     if not (
         same_title(edition.title, title)
@@ -146,6 +221,7 @@ def fits(
         return False
     episode = edition.kind is EditionKind.AUDIO_DRAMA and any(
         (series_key(ref.name), position_sort(ref.position)) in volumes
+        or (not volumes and series_key(ref.name) in names)
         or (not ref.position and split_books.in_series_family(ref.name, detected))
         for ref in edition.series
     )
@@ -234,8 +310,12 @@ __all__ = [
     "failure",
     "fits",
     "folder_language",
+    "isbn_language",
     "note",
     "pick_replacement",
+    "resembles",
     "search_queries",
     "search_query",
+    "spoken_language",
+    "without_part",
 ]
