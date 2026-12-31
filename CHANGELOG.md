@@ -5,6 +5,12 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+### Behoben
+
+- **Hermes-Seite auf Ultrawide-Monitoren.** Jede der drei Karten hat jetzt ihre feste Spalte.
+  Bisher konnte beim Ändern eines Schalters eine Spalte leer bleiben, sodass die Karten rechts
+  daneben eine Spalte weiterrutschten.
+
 ## 0.18.0 – 2026-12-24
 
 Der Chat-Agent kann jetzt, was er bei Filmarr schon konnte, und fragt E-Books an. Migration 0046;

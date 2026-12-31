@@ -938,6 +938,22 @@
 	}
 }
 
+/*
+ * A few cards that each keep their own column, however tall they are. `uw-cards` shares them out
+ * by height, so a card can end up in another column when one of them changes. A page wraps its
+ * cards in `uw-side-by-side`, which switches that off for it.
+ */
+@media (width >= 125rem) {
+	.uw-cards.uw-cards:has(> .uw-side-by-side) {
+		columns: auto;
+	}
+
+	.uw-cards .uw-side-by-side {
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 34rem), 1fr));
+		align-items: start;
+	}
+}
+
 @layer base {
 	body {
 		background: var(--surface);
