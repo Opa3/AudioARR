@@ -124,8 +124,8 @@ Für Bücher, an denen der Encoder von Audiobookshelf scheitert, oder für alle,
    die M4B kommt als `<Ordner>.m4b` in den Buchordner. Geht dabei etwas schief, wird alles
    zurückgeschoben.
 5. **Danach** liest Audiobookshelf den Ordner neu, bekommt die Kapitel, und die Prüfung läuft
-   wie oben. Mit `purge_backups` wird der Papierkorb-Ordner dieser Umwandlung gelöscht, sonst
-   bleibt er, bis eine Person ihn löscht.
+   wie oben. Mit `purge_backups` wird der Papierkorb-Ordner dieser Umwandlung gleich gelöscht,
+   sonst erst beim [Leeren des Papierkorbs](bibliothek.md#papierkorb-leeren).
 
 Beide versteckten Ordner enthalten eine `.ignore`-Datei, Audiobookshelf und das Einlesen der
 Bibliothek schauen nicht hinein. Wird AudioARR während einer Umwandlung neu gestartet, setzt

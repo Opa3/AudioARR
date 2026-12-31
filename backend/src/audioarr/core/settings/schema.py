@@ -206,6 +206,9 @@ class LibrarySettings(SettingsSection):
     (``core/library/automatch.py``). A book Audible does not sell is created with the data of
     the other book databases or of its folder (``core/library/unsold.py``). Nothing is moved
     because of such a link."""
+    trash_days: int = Field(default=30, ge=0, le=3650)
+    """Days a folder stays in one of the two trash folders of the library before it is deleted
+    for good (``core/library/emptying.py``). 0: never, a person empties the trash by hand."""
     auto_sort_new: bool = False
     """Move new book folders (found in the last seven days, not created by AudioARR) to where
     the name templates put them, after each reading of the library (UP-25, AP-254). Only books

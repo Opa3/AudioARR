@@ -82,6 +82,7 @@ from audioarr.jobs.request_tags import RequesterTags
 from audioarr.jobs.services import ServiceWatch
 from audioarr.jobs.stats import register_stats_jobs
 from audioarr.jobs.summary import SummaryRunner
+from audioarr.jobs.trash import TrashEmptier
 from audioarr.jobs.upgrades import UpgradeScanner
 from audioarr.jobs.watchlist import WatchlistRunner
 from audioarr.logbuffer import LogBuffer
@@ -288,6 +289,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         library_mover.register(job_registry)
         app.state.library_mover = library_mover
+        TrashEmptier(
+            session_factory=session_factory, settings_store=settings_store, lock=library_lock
+        ).register(job_registry)
         app.state.deletions = Deletions(
             session_factory, settings_store, lambda: app.state.library_mover.lock
         )

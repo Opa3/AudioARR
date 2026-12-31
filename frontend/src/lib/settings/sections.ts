@@ -99,6 +99,14 @@ export const library: SectionDef = {
 			help: 'settings.library.autoMatchHelp'
 		},
 		{
+			name: 'trash_days',
+			kind: 'number',
+			label: 'settings.library.trashDays',
+			help: 'settings.library.trashDaysHelp',
+			min: 0,
+			max: 3650
+		},
+		{
 			name: 'auto_sort_new',
 			kind: 'toggle',
 			label: 'settings.library.autoSortNew',

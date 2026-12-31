@@ -24,7 +24,7 @@ from sqlalchemy.orm import selectinload
 
 from audioarr.core.ai.guard import Data
 from audioarr.core.ai.research import Research, WebResearch
-from audioarr.core.ai.service import AiRequest, AiService
+from audioarr.core.ai.service import AiAnswer, AiRequest, AiService
 from audioarr.core.catalog import clean_position
 from audioarr.core.types import Language
 from audioarr.db.models import Book, BookAuthor, Series, SeriesBook
@@ -57,7 +57,7 @@ themselves (e.g. a title that says "Band 4"). Leave books without suggestions ou
 summary in German of what the sources say about the order of the series."""
 
 
-class BookCorrection(BaseModel):
+class BookCorrection(AiAnswer):
     """What the model suggests for one book."""
 
     book_id: int
@@ -69,7 +69,7 @@ class BookCorrection(BaseModel):
     sources: list[str] = Field(default_factory=list)
 
 
-class MetadataAnswer(BaseModel):
+class MetadataAnswer(AiAnswer):
     """What the model has to answer."""
 
     summary: str

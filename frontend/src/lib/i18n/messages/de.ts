@@ -229,7 +229,7 @@ export const de = {
 		'In den Papierkorb gelegt: {path}. Unter „Papierkorb“ lässt er sich zurückholen.',
 	'unmatched.trash.title': 'Papierkorb ({count})',
 	'unmatched.trash.help':
-		'Ordner hier liegen in {folder} in der Bibliothek. Audiobookshelf und AudioARR übergehen sie. Endgültig löschen geht nur von Hand auf dem Server.',
+		'Ordner hier liegen in {folder} in der Bibliothek. Audiobookshelf und AudioARR übergehen sie. Nach der unter Einstellungen → Bibliothek gewählten Zeit (Vorgabe 30 Tage) löscht AudioARR sie endgültig.',
 	'unmatched.trash.restore': 'Zurückholen',
 	'unmatched.trash.restored': 'Zurückgeholt nach {path}.',
 	'unmatched.trash.when': '{when} von {by}',
@@ -599,6 +599,7 @@ export const de = {
 	'history.event.libraryAsinReplaced': 'Falsche ASIN ersetzt',
 	'history.event.libraryTrashed': 'In den Papierkorb gelegt',
 	'history.event.libraryRestored': 'Aus dem Papierkorb geholt',
+	'history.event.libraryTrashEmptied': 'Papierkorb geleert',
 	'history.event.releaseGrabbed': 'Download gestartet',
 	'history.event.downloadCompleted': 'Download fertig',
 	'history.event.downloadMissing': 'Download verschwunden',
@@ -863,6 +864,9 @@ export const de = {
 	'settings.library.autoMatch': 'Ordner automatisch einem Buch zuordnen',
 	'settings.library.autoMatchHelp':
 		'Nach jedem Einlesen sucht AudioARR Ordner ohne Buch bei Audible und ordnet sichere Treffer selbst zu, auch Bücher, die Audible in Teilen verkauft. Bücher, die Audible nicht hat, legt es mit Angaben der Deutschen Nationalbibliothek, von Hardcover (falls eingeschaltet) oder aus dem Ordner an; Titel und Autor gehen dafür an diese Dienste. Was offen bleibt, prüft die KI, falls eine eingerichtet ist; das zählt zu ihren Tages- und Monatsgrenzen. Ordner werden dadurch nicht verschoben.',
+	'settings.library.trashDays': 'Papierkorb leeren nach (Tagen)',
+	'settings.library.trashDaysHelp':
+		'Ersetzte Fassungen, Originale von M4B-Umwandlungen und weggelegte Ordner werden so viele Tage, nachdem sie in den Papierkorb kamen, endgültig gelöscht. Bei 0 löscht AudioARR nichts davon.',
 	'settings.library.autoSortNew': 'Neue Ordner automatisch einsortieren',
 	'settings.library.autoSortNewHelp':
 		'Nach jedem Einlesen werden neu gefundene Buchordner (nicht von AudioARR angelegt, höchstens 7 Tage alt) dorthin verschoben, wo das Namensschema sie hinlegt. Nur wenn das Buch sicher erkannt ist und nichts dagegen spricht, und nur per Umbenennen: Hardlinks bleiben. Alles andere wartet auf „Bibliothek prüfen“.',
@@ -1771,6 +1775,7 @@ export const de = {
 	'system.job.importRun': 'Importieren',
 	'system.job.importVerify': 'Import in Audiobookshelf prüfen',
 	'system.job.librarySync': 'Bibliothek einlesen',
+	'system.job.emptyTrash': 'Papierkorb leeren',
 	'system.job.tagRequesters': 'Anfragende in Audiobookshelf eintragen',
 	'system.job.limitAbs': 'Audiobookshelf-Konten auf eigene Bücher beschränken',
 	'system.job.monitorCheck': 'Überwachte Serien und Autoren prüfen',

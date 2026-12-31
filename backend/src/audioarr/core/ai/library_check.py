@@ -22,7 +22,8 @@ Suggestions (``guard.py``): the person links a candidate through
 ``PATCH /api/v1/series/{id}/books/{id}``. One exception, with ``library.auto_match``: a folder
 without a book is linked on its own when the answer is sure and passes hard checks
 (``core/library/automatch``). Limits (AP-263): at most ``MAX_ITEMS`` folders per
-request, one folder after the other, and the daily and monthly limits of the AI settings.
+request, a few folders side by side (``jobs/ai.py``), and the daily and monthly limits of the
+AI settings.
 """
 
 import asyncio
@@ -39,7 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from audioarr.core.ai.guard import Data
-from audioarr.core.ai.service import AiRequest, AiService
+from audioarr.core.ai.service import AiAnswer, AiRequest, AiService
 from audioarr.core.catalog import clean_position
 from audioarr.core.importer.ffprobe import FfprobeError, ProbeResult, run_ffprobe
 from audioarr.core.importer.naming import same_person, series_key, without_language_suffix
@@ -61,7 +62,7 @@ from audioarr.integrations.metadata.base import EditionMetadata, MetadataProvide
 
 FEATURE = "library_check"
 MAX_ITEMS = 10
-"""Folders per request (AP-263). They are checked one after the other."""
+"""Folders per request (AP-263)."""
 MAX_FILE_NAMES = 40
 MAX_PROBED = 150
 """Audio files whose length is read. A book with more files gets no length."""
@@ -193,7 +194,7 @@ class CatalogFacts(BaseModel):
 # --- what the model answers ---------------------------------------------------------------
 
 
-class FolderReading(BaseModel):
+class FolderReading(AiAnswer):
     """First call: what the folder holds."""
 
     title: str | None = None
@@ -209,7 +210,7 @@ class FolderReading(BaseModel):
     reason: str
 
 
-class CandidateChoice(BaseModel):
+class CandidateChoice(AiAnswer):
     """Second call: which search hit it is."""
 
     asin: str | None = None

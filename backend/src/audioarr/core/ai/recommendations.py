@@ -35,7 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from audioarr.core.ai.guard import Data
 from audioarr.core.ai.research import WebResearch
-from audioarr.core.ai.service import AiError, AiRequest, AiService
+from audioarr.core.ai.service import AiAnswer, AiError, AiRequest, AiService
 from audioarr.core.catalog import is_omnibus_position
 from audioarr.core.companion.taste import Entry, Films, lines
 from audioarr.core.discover.books import normalized, position_key, same_work
@@ -111,7 +111,7 @@ in series.
 author of the history it follows from, e.g. "Weil dir „Der Name des Windes“ gefallen hat: …"."""
 
 
-class Idea(BaseModel):
+class Idea(AiAnswer):
     """One suggestion as the model gives it."""
 
     title: str
@@ -121,7 +121,7 @@ class Idea(BaseModel):
     reason: str
 
 
-class IdeasAnswer(BaseModel):
+class IdeasAnswer(AiAnswer):
     """What the model has to answer."""
 
     ideas: list[Idea] = Field(default_factory=list)

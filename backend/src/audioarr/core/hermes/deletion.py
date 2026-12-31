@@ -115,6 +115,10 @@ class DeletionTools:
     def _name(self, plan: Plan) -> str:
         return label(self._language, plan.title, list(plan.authors))
 
+    def _kept_for(self) -> str:
+        days = self._store.current.library.trash_days
+        return self._say("delete.trash", days=days) if days else self._say("delete.trash_kept")
+
     def _plan(self, plan: Plan) -> dict[str, Any]:
         facts = {
             "title": self._name(plan),
@@ -128,7 +132,7 @@ class DeletionTools:
             else self._say(
                 "delete.plan_several", **facts, count=len(paths), paths=", ".join(paths[:_NAMED])
             ),
-            self._say("delete.trash"),
+            self._kept_for(),
             self._say("delete.ask", confirm=plan.confirm),
         ]
         return {

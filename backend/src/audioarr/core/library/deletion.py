@@ -2,8 +2,8 @@
 
 "Deleting" puts the folders of the book into the trash of the library (``trash.py``), like a
 duplicate: a rename inside the library folder, so a mistake is undone with "Zurückholen" on the
-page "Ordner ohne Buch". The disk gets its space back once a person empties the trash. AudioARR
-itself removes no audiobook from the disk.
+page "Ordner ohne Buch". The disk gets its space back once the trash is emptied
+(``emptying.py``). Deleting a book itself removes nothing from the disk.
 
 It takes two steps. ``plan`` says which folders the book has now and hands out a code
 (``Plan.confirm``), valid for ``CONFIRM_FOR``. ``delete`` takes that code and moves exactly those

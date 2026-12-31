@@ -311,8 +311,8 @@ async def ask_library_check(
     user: CurrentUserDep,
 ) -> list[AiTaskOut]:
     """Check book folders with the model (UP-26): which book each holds, whether the linked
-    catalog entry is right, candidates from Audible. Changes nothing; one folder after the
-    other.
+    catalog entry is right, candidates from Audible. Changes nothing; a few folders side by
+    side.
 
     The result per folder (``LibraryCheckAdvice``) is applied through
     ``POST /inventory/items/{id}/link`` and ``PATCH /series/{id}/books/{id}``.

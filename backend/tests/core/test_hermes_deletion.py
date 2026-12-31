@@ -100,6 +100,26 @@ async def test_the_tool_is_there_only_while_deleting_is_on(
         await tools.call("delete_audiobook", {"book_id": 1})
 
 
+@pytest.mark.parametrize(
+    ("days", "said"),
+    [(30, "Nach 30 Tagen wird es endgültig gelöscht"), (0, "wenn jemand den Papierkorb leert")],
+)
+async def test_the_question_says_how_long_the_folder_stays(
+    tools: HermesTools,
+    store: SettingsStore,
+    session_factory: Sessions,
+    root: Path,
+    days: int,
+    said: str,
+) -> None:
+    await store.update("library", {"trash_days": days})
+    book_id = await _own(session_factory, root, "Robert Jordan/01 Schatten")
+
+    plan = await tools.call("delete_audiobook", {"book_id": book_id})
+
+    assert said in plan["text"]
+
+
 async def test_nothing_goes_without_the_code_and_with_it_into_the_trash(
     tools: HermesTools, session_factory: Sessions, root: Path
 ) -> None:

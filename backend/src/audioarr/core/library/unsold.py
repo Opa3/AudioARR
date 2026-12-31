@@ -4,9 +4,8 @@ Runs after ``automatch`` found no edition (``jobs/library.py``). Two questions c
 
 - Is the book really missing at Audible? Not when Audible lists the folder's volume of its
   series, or a book of the author or series with a similar title: such a folder may just be
-  named badly
-  (``listed``). A book Audible sells only in parts counts as missing when the folder is as long
-  as all parts together (``holds_whole_book``).
+  named badly (``listed``). A book Audible sells only in parts counts as missing when the folder
+  is as long as all parts together (``holds_whole_book``).
 - What is the book? The other book databases are asked for title and author (``is_book``,
   ``other_sources.find_book``). One that knows the book settles it. Otherwise the folder's own
   data has to do, but only after the language model had its turn, if one is set up.
@@ -16,7 +15,7 @@ page "Ordner ohne Buch". The reasons are German, like those of ``wrong_asin``.
 """
 
 from collections.abc import Iterable, Sequence
-from typing import Any
+from typing import Any, NamedTuple
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,9 +40,10 @@ from audioarr.core.importer.naming import (
 )
 from audioarr.core.library import inventory, split_books
 from audioarr.core.library.automatch import same_length
+from audioarr.core.library.wrong_asin import without_part
 from audioarr.core.types import Language
 from audioarr.db.models import LibraryItem
-from audioarr.integrations.metadata.base import EditionMetadata
+from audioarr.integrations.metadata.base import EditionMetadata, SeriesRef
 from audioarr.integrations.metadata.books import BookHit
 
 SOURCE_NAMES = {
@@ -136,7 +136,9 @@ def _numbers(*texts: str | None) -> set[str]:
 
 def _similar(edition: EditionMetadata, title: str, series: str | None) -> bool:
     """Most words of the shorter title are in the other one. Not when the folder names a number
-    the edition lacks: "Harbor Voyage II" is not "Harbor Voyage"."""
+    the edition lacks: "Harbor Voyage II" is not "Harbor Voyage". "Harbor Voyage - Part 1" may
+    be some of it."""
+    title = without_part(title)
     if _numbers(title) - _numbers(edition.title, edition.subtitle):
         return False
     if titles_match(edition.title, title, series):
@@ -145,26 +147,59 @@ def _similar(edition: EditionMetadata, title: str, series: str | None) -> bool:
     return bool(mine and theirs) and 2 * len(mine & theirs) > min(len(mine), len(theirs))
 
 
-def listed(
-    results: Iterable[EditionMetadata], detected: dict[str, Any], language: Language, path: str
-) -> str | None:
-    """Why the book is probably at Audible after all, None when it is not."""
-    title = str(detected.get("title") or "")
+class Listing(NamedTuple):
+    """What Audible lists in the folder's place."""
+
+    why: str | None = None
+    """Why the book is probably at Audible after all."""
+    misnumbered: bool = False
+    """The folder's volume number belongs to another book there."""
+
+
+def _folder_volume(hit: EditionMetadata, detected: dict[str, Any]) -> SeriesRef | None:
     volumes = split_books.folder_series(detected)
+    return next(
+        (r for r in hit.series if (series_key(r.name), position_sort(r.position)) in volumes), None
+    )
+
+
+def lists_volume(results: Iterable[EditionMetadata], detected: dict[str, Any]) -> bool:
+    """Whether a hit has the folder's volume number in its series."""
+    return any(_folder_volume(hit, detected) for hit in results)
+
+
+def listed(
+    results: Iterable[EditionMetadata],
+    detected: dict[str, Any],
+    language: Language,
+    path: str,
+    folder_minutes: int | None,
+) -> Listing:
+    """Whether the book is probably at Audible after all. A book with the folder's volume number
+    is another one when neither title nor length are the folder's: bonus episodes and books of
+    fans often carry a number that is taken."""
+    title = str(detected.get("title") or "")
     series = split_books.series_name(detected)
     authors = named_authors(detected, path)
+    misnumbered = False
     for hit in results:
         if hit.language is not language:
             continue
-        for ref in hit.series:
-            if (series_key(ref.name), position_sort(ref.position)) in volumes:
-                return f"Audible führt Band {ref.position} von „{ref.name}“ als „{hit.title}“"
+        if (ref := _folder_volume(hit, detected)) is not None:
+            if (
+                folder_minutes
+                and not same_length(folder_minutes, hit.runtime_minutes)
+                and not _similar(hit, title, series)
+            ):
+                misnumbered = True
+                continue
+            return Listing(f"Audible führt Band {ref.position} von „{ref.name}“ als „{hit.title}“")
         related = any(
             same_person(mine, theirs) for mine in authors for theirs in hit.authors
         ) or any(split_books.in_series_family(ref.name, detected) for ref in hit.series)
         if related and _similar(hit, title, series):
-            return f"Audible führt ein ähnliches Buch: „{hit.title}“"
-    return None
+            return Listing(f"Audible führt ein ähnliches Buch: „{hit.title}“")
+    return Listing(misnumbered=misnumbered)
 
 
 # --- what is it? --------------------------------------------------------------------------
@@ -204,10 +239,16 @@ def is_book(hit: BookHit, detected: dict[str, Any], path: str) -> bool:
 
 
 def own_book(
-    detected: dict[str, Any], path: str, language: Language, hit: BookHit | None
+    detected: dict[str, Any],
+    path: str,
+    language: Language,
+    hit: BookHit | None,
+    *,
+    numbered: bool = True,
 ) -> OwnBook | None:
     """The book to create. Series and volume of the folder count more than those of the hit,
-    as when a person creates the book. None when the folder names no title or author."""
+    as when a person creates the book. ``numbered``: the volume number is the book's own. None
+    when the folder names no title or author."""
     title = " ".join(str(detected.get("title") or "").split())
     authors = (hit.authors if hit else None) or named_authors(detected, path)
     if not authors or not title_words(title):
@@ -224,7 +265,7 @@ def own_book(
         authors=authors,
         language=language,
         series=series,
-        position=position if series else None,
+        position=position if series and numbered else None,
         isbn=hit.isbn if hit else None,
         publisher=hit.publisher if hit else None,
         cover_url=hit.cover_url if hit else None,
@@ -244,7 +285,7 @@ async def create(session: AsyncSession, row: LibraryItem, wanted: OwnBook) -> li
     row.book_id = book.id
     row.edition_id = edition.id if edition else None
     detected = dict(row.detected or {})
-    for note in ("lookup_failed", "auto_match", "ai_checked"):
+    for note in ("lookup_failed", "auto_match", "ai_checked", "ai_failed"):
         detected.pop(note, None)
     row.detected = {**detected, "auto_linked": {"by": "own", "source": wanted.source or "folder"}}
     record(
@@ -265,10 +306,12 @@ __all__ = [
     "LANGUAGE_UNKNOWN",
     "SOURCES_DOWN",
     "WAITS_FOR_AI",
+    "Listing",
     "create",
     "holds_whole_book",
     "is_book",
     "listed",
+    "lists_volume",
     "named_authors",
     "own_book",
     "unclear_edition",

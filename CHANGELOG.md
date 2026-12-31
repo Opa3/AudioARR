@@ -12,9 +12,28 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
   falsches Buch, Länge, Sprache, Sprecher, Bandnummer, Name, Serie, Ordner, Kapitel, doppelt.
   Dafür muss eine KI eingerichtet sein; an deren Grenzen für Tokens und Kosten wartet die Prüfung
   und läuft von selbst weiter ([docs/bibliothek.md](docs/bibliothek.md#gesamtprüfung)).
+- **Der Papierkorb leert sich nach 30 Tagen.** AudioARR löscht endgültig, was länger als
+  30 Tage in `.audioarr-papierkorb` oder `.audioarr-recycle` liegt (weggelegte Ordner, ersetzte
+  Fassungen, Originale von M4B-Umwandlungen). Gezählt wird ab dem Tag, an dem es dort ankam.
+  **Was schon länger dort liegt, geht beim ersten Start nach dem Update.** Andere Zeit oder 0
+  für „nie“ unter Einstellungen → Bibliothek
+  ([docs/bibliothek.md](docs/bibliothek.md#papierkorb-leeren)).
 - **Tag `latest`.** Wer im Compose-Eintrag `ghcr.io/opa3/audioarr:latest` einträgt, bekommt mit
   `docker compose pull` das höchste veröffentlichte Release. Eine feste Version bleibt möglich
   und ist weiter die Vorgabe.
+
+### Behoben
+
+- **„Ordner ohne Buch“: weniger Ordner bleiben offen.**
+  - Ordner, die in der Prüfung der Bibliothek auf „So lassen“ stehen, wurden nie gesucht. „So
+    lassen“ betrifft jetzt nur noch, wo ein Ordner liegt.
+  - Antworten der KI wurden verworfen, wenn sie eine Bandnummer als Zahl statt als Text enthielten.
+    Das betrifft alle Funktionen mit KI. Schlägt die KI mehrmals fehl, wartet der Ordner nicht mehr
+    auf sie.
+  - Folgen einer Serie ohne Bandnummer im Ordner, Lesungen neben dem Hörspiel mit demselben Titel
+    und leicht andere Titel werden erkannt, wenn die Länge genau passt.
+  - Gehört die Bandnummer bei Audible einem ganz anderen Buch, wird das Buch ohne Nummer angelegt,
+    statt offen zu bleiben.
 
 ## 0.20.0 – 2026-12-31
 

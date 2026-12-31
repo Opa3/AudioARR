@@ -228,7 +228,7 @@ export const en: Messages = {
 	'unmatched.trash.done': 'Moved to trash: {path}. It can be brought back under “Trash”.',
 	'unmatched.trash.title': 'Trash ({count})',
 	'unmatched.trash.help':
-		'Folders here lie in {folder} inside the library. Audiobookshelf and AudioARR skip them. Deleting them for good is done by hand on the server.',
+		'Folders here lie in {folder} inside the library. Audiobookshelf and AudioARR skip them. AudioARR deletes them for good after the time set under Settings → Library (30 days by default).',
 	'unmatched.trash.restore': 'Bring back',
 	'unmatched.trash.restored': 'Brought back to {path}.',
 	'unmatched.trash.when': '{when} by {by}',
@@ -593,6 +593,7 @@ export const en: Messages = {
 	'history.event.libraryAsinReplaced': 'Wrong ASIN replaced',
 	'history.event.libraryTrashed': 'Moved to trash',
 	'history.event.libraryRestored': 'Brought back from trash',
+	'history.event.libraryTrashEmptied': 'Trash emptied',
 	'history.event.releaseGrabbed': 'Download started',
 	'history.event.downloadCompleted': 'Download done',
 	'history.event.downloadMissing': 'Download gone',
@@ -856,6 +857,9 @@ export const en: Messages = {
 	'settings.library.autoMatch': 'Link folders to a book automatically',
 	'settings.library.autoMatchHelp':
 		'After every reading of the library, AudioARR searches Audible for folders without a book and links certain hits on its own, also books Audible sells in parts. Books Audible does not have are created with data from the German National Library, Hardcover (if switched on) or the folder; title and author are sent to these services for that. The AI checks what stays open, if one is set up; that counts towards its daily and monthly limits. No folder is moved because of it.',
+	'settings.library.trashDays': 'Empty the trash after (days)',
+	'settings.library.trashDaysHelp':
+		'Replaced versions, originals of M4B conversions and folders you put away are deleted for good this many days after they came into the trash. With 0, AudioARR deletes none of them.',
 	'settings.library.autoSortNew': 'Sort new folders automatically',
 	'settings.library.autoSortNewHelp':
 		'After every reading of the library, newly found book folders (not created by AudioARR, at most 7 days old) are moved to where the naming scheme puts them. Only if the book is identified for certain and nothing speaks against it, and only by renaming: hardlinks stay. Everything else waits on "Check library".',
@@ -1754,6 +1758,7 @@ export const en: Messages = {
 	'system.job.importRun': 'Import',
 	'system.job.importVerify': 'Check import in Audiobookshelf',
 	'system.job.librarySync': 'Read the library',
+	'system.job.emptyTrash': 'Empty the trash',
 	'system.job.tagRequesters': 'Tag the people who requested books in Audiobookshelf',
 	'system.job.limitAbs': 'Limit Audiobookshelf accounts to their own books',
 	'system.job.monitorCheck': 'Check monitored series and authors',

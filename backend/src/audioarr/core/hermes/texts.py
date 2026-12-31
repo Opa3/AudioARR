@@ -77,6 +77,10 @@ _DE: dict[str, str] = {
         "{files} ({size}) kommen in den Papierkorb von AudioARR."
     ),
     "delete.trash": (
+        "Von dort lässt es sich in AudioARR unter „Ordner ohne Buch“ zurückholen. Nach {days} "
+        "Tagen wird es endgültig gelöscht, erst dann wird der Platz auf der Platte frei."
+    ),
+    "delete.trash_kept": (
         "Von dort lässt es sich in AudioARR unter „Ordner ohne Buch“ zurückholen. Der Platz auf "
         "der Platte wird erst frei, wenn jemand den Papierkorb leert."
     ),
@@ -273,6 +277,10 @@ _EN: dict[str, str] = {
         "{files} ({size}) go into AudioARR's trash."
     ),
     "delete.trash": (
+        "It can be brought back from there in AudioARR under “Folders without a book”. After "
+        "{days} days it is deleted for good, and only then does the disk get its space back."
+    ),
+    "delete.trash_kept": (
         "It can be brought back from there in AudioARR under “Folders without a book”. The disk "
         "gets its space back only once someone empties the trash."
     ),

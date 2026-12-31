@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from audioarr.core.ai.guard import Data
 from audioarr.core.ai.research import Research, WebResearch
-from audioarr.core.ai.service import AiRequest, AiService
+from audioarr.core.ai.service import AiAnswer, AiRequest, AiService
 from audioarr.core.m4b import conversions
 from audioarr.core.m4b.chapters import (
     MAX_TITLE_LENGTH,
@@ -60,12 +60,12 @@ Give a confidence (high, medium, low), the URLs of the sources you used and a sh
 German of what you found."""
 
 
-class ChapterTitle(BaseModel):
+class ChapterTitle(AiAnswer):
     index: int
     title: str
 
 
-class ChapterNamesAnswer(BaseModel):
+class ChapterNamesAnswer(AiAnswer):
     """What the model has to answer."""
 
     summary: str

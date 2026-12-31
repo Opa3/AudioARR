@@ -13,6 +13,7 @@ from audioarr.core.ai.research import (
     WebResearch,
 )
 from audioarr.core.ai.service import (
+    AiAnswer,
     AiAnswerError,
     AiCallError,
     AiError,
@@ -27,6 +28,7 @@ from audioarr.core.ai.service import (
 )
 
 __all__ = [
+    "AiAnswer",
     "AiAnswerError",
     "AiCallError",
     "AiError",

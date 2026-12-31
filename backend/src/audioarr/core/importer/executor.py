@@ -12,7 +12,7 @@ How:
    A folder with other content is never touched or overwritten.
 4. An upgrade (``ImportPlan.replaces``) moves the old book folder (or file) to the recycle
    folder (``.audioarr-recycle/<time>-<id>/``, hidden and marked with ``.ignore``) just before
-   the new folder takes its place. Nothing is deleted. If the new folder cannot be put in
+   the new folder takes its place. The import deletes nothing. If the new folder cannot be put in
    place, the old one is moved back.
 
 Safety:
@@ -57,7 +57,8 @@ from audioarr.integrations.library.base import normalize_rel_path
 
 WORK_FOLDER = ".audioarr-import"
 RECYCLE_FOLDER = ".audioarr-recycle"
-"""Replaced books go here. AudioARR never deletes them; a person can."""
+"""Replaced books go here. An import never deletes them; ``core.library.emptying`` does after
+``library.trash_days``."""
 METADATA_FILE = "metadata.json"
 SPACE_RESERVE_BYTES = 256 * 1024 * 1024
 """Copies must leave at least this much free space in the library."""

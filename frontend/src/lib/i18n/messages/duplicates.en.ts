@@ -5,7 +5,7 @@ export const duplicatesEn: Record<keyof typeof duplicatesDe, string> = {
 	'duplicates.title': 'Duplicate audiobooks',
 	'duplicates.link': 'Find duplicate audiobooks',
 	'duplicates.help':
-		'Shows books that are in the library more than once: in two folders, as a second edition, or in German and English. Tick what stays, more than one if you like, such as a German and an English version. The rest goes to the trash of the library and can be brought back; nothing is deleted.',
+		'Shows books that are in the library more than once: in two folders, as a second edition, or in German and English. Tick what stays, more than one if you like, such as a German and an English version. The rest goes to the trash of the library and can be brought back until the trash is emptied.',
 	'duplicates.note.open': 'Open: {count}',
 	'duplicates.note.none': 'Nothing open',
 	'duplicates.view.label': 'View',
@@ -62,7 +62,7 @@ export const duplicatesEn: Record<keyof typeof duplicatesDe, string> = {
 	'duplicates.confirm.keep': 'Stays',
 	'duplicates.confirm.trash': 'Goes to the trash',
 	'duplicates.confirm.note':
-		'The folder is only renamed to "{folder}" inside the library. Nothing is deleted, running downloads keep seeding, and you can bring it back at any time.',
+		'The folder is only renamed to "{folder}" inside the library. Running downloads keep seeding, and you can bring it back until the trash is emptied.',
 	'duplicates.confirm.abs':
 		'Audiobookshelf then shows the item as missing and keeps it with its listening progress until you remove it there.',
 	'duplicates.confirm.listened':
@@ -77,7 +77,7 @@ export const duplicatesEn: Record<keyof typeof duplicatesDe, string> = {
 
 	'duplicates.trash.title': 'Trash: duplicate folders ({count})',
 	'duplicates.trash.help':
-		'These folders are in "{folder}" inside the library. The trash is emptied by hand on the server.',
+		'These folders are in "{folder}" inside the library. AudioARR deletes them for good after the time set under Settings → Library (30 days by default).',
 	'duplicates.trash.kept': '{path} stayed',
 	'duplicates.trash.restore': 'Bring back',
 

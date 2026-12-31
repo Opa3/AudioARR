@@ -64,6 +64,7 @@ const jobKindLabel: Record<string, MessageKey> = {
 	'import.run': 'system.job.importRun',
 	'import.verify': 'system.job.importVerify',
 	'library.sync': 'system.job.librarySync',
+	'library.empty_trash': 'system.job.emptyTrash',
 	'library.tag_requesters': 'system.job.tagRequesters',
 	'users.limit_abs': 'system.job.limitAbs',
 	'monitor.check': 'system.job.monitorCheck',

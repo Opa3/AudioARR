@@ -7,8 +7,9 @@ English, but open to every folder without a book. A folder goes to
 copied or deleted. The trash folder holds a ``.ignore`` file, so Audiobookshelf and the scan
 skip everything in it; it is created with that file before the first folder goes in.
 
-Getting a folder back renames it to where it was. Emptying the trash is up to the person, by
-hand on the server. All functions block on the disk: call them through ``asyncio.to_thread``.
+Getting a folder back renames it to where it was, until the trash is emptied
+(``core.library.emptying``). All functions block on the disk: call them through
+``asyncio.to_thread``.
 """
 
 import errno

@@ -393,7 +393,8 @@ async def test_an_episode_needs_series_number_and_title(
     _offer(setup, offered)
     folder, files = _episode_folder("12", "und der stumme Wächter", "Jo Wandel")
     setup.add(folder, files)
-    _minutes(setup, 71)
+    # Close, but not exactly as long: then another title or author could still be right.
+    _minutes(setup, 75)
 
     await setup.run()
 
@@ -457,3 +458,119 @@ async def test_the_length_audiobookshelf_shows_is_used(setup: Setup) -> None:  #
     await setup.run()
 
     assert await _linked_asin(setup, SALT_DIR) == "B0TIDE0001"
+
+
+# --- the same recording under another title ------------------------------------------------
+
+
+def _unnumbered_folder(title: str) -> tuple[str, dict[str, bytes | str]]:
+    data = {"title": title, "authors": ["Jo Wandel"], "series": [TOWER_SERIES]}
+    return (
+        f"Jo Wandel/{TOWER_SERIES}/{title}",
+        {"a.mp3": AUDIO, "metadata.json": json.dumps(data)},
+    )
+
+
+def _tower_reading(title: str, series: str, minutes: int) -> EditionMetadata:
+    return edition(
+        "B0TURMREAD",
+        title,
+        authors=("Nils Harder",),
+        series=((series, None, None),),
+        kind=EditionKind.READING,
+        runtime_minutes=minutes,
+    ).model_copy(update={"subtitle": "Die Turm ???"})
+
+
+async def test_an_episode_whose_folder_names_no_number_is_found(
+    setup: Setup,  # noqa: F811
+) -> None:
+    _offer(setup, _episode("12", "und der stumme Wächter"))
+    folder, files = _unnumbered_folder("Der stumme Wächter")
+    setup.add(folder, files)
+
+    await setup.run()
+
+    assert await _linked_asin(setup, folder) == "B0TURM0012"
+
+
+@pytest.mark.parametrize(
+    ("title", "minutes", "found"),
+    [
+        ("Der stumme Wächter - Teil 01", 71, "B0TURM0012"),
+        # A part of it is no match.
+        ("Der stumme Wächter - Teil 01", 35, None),
+        # Close is not enough when the title differs.
+        ("Der stumme Wächter - Teil 01", 75, None),
+    ],
+)
+async def test_a_folder_named_as_part_holds_the_whole_episode(
+    setup: Setup,  # noqa: F811
+    title: str,
+    minutes: int,
+    found: str | None,
+) -> None:
+    _offer(setup, _episode("12", "und der stumme Wächter"))
+    folder, files = _unnumbered_folder(title)
+    setup.add(folder, files)
+    _minutes(setup, minutes)
+
+    await setup.run()
+
+    assert await _linked_asin(setup, folder) == found
+
+
+@pytest.mark.parametrize(
+    ("minutes", "found"), [(233, "B0TURMREAD"), (70, "B0TURM0012"), (150, None)]
+)
+async def test_the_length_finds_the_reading_of_an_episode(
+    setup: Setup,  # noqa: F811
+    minutes: int,
+    found: str | None,
+) -> None:
+    # The reading has the narrator in its title, no number and another series and author.
+    reading = _tower_reading(
+        "Rita Sommer liest ...und der stumme Wächter", "Die Turm ??? Hörbücher", 233
+    )
+    _offer(setup, _episode("12", "und der stumme Wächter"), reading)
+    folder, files = _episode_folder("12", "und der stumme Wächter (Hohe Qualität)", "Jo Wandel")
+    setup.add(folder, files)
+    _minutes(setup, minutes)
+
+    await setup.run()
+
+    assert await _linked_asin(setup, folder) == found
+
+
+@pytest.mark.parametrize(("minutes", "found"), [(184, "B0TURMREAD"), (120, None)])
+async def test_a_title_with_words_in_front_needs_the_same_length(
+    setup: Setup,  # noqa: F811
+    minutes: int,
+    found: str | None,
+) -> None:
+    _offer(setup, _tower_reading("Sommerkalender - Stille Nächte am Turm", "Die Turm ???", 183))
+    folder, files = _unnumbered_folder("Stille Nächte am Turm")
+    setup.add(folder, files)
+    _minutes(setup, minutes)
+
+    await setup.run()
+
+    assert await _linked_asin(setup, folder) == found
+
+
+async def test_a_folder_left_where_it_is_still_gets_its_book(setup: Setup) -> None:  # noqa: F811
+    await setup.store.update("library", {"auto_match": False})
+    setup.add(SEA_DIR, {"a.mp3": AUDIO, "metadata.json": _sea_metadata()})
+    await setup.run()
+    async with setup.sessions() as session:
+        check = await session.scalar(select(LibraryCheck))
+        assert check is not None
+        # "So lassen" in the review of the library.
+        check.ignored = True
+        await session.commit()
+    await setup.store.update("library", {"auto_match": True})
+    _offer(setup, SEA)
+
+    await setup.look_up()
+
+    assert await _linked_asin(setup, SEA_DIR) == "B0COAST001"

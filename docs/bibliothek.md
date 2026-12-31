@@ -367,7 +367,7 @@ Einstellung `library.auto_match` („Ordner automatisch einem Buch zuordnen“, 
 `core/library/automatch.py` und `split_books.py`. Zugeordnet wird nur, was sicher ist.
 
 - **Suche bei Audible.** Titel und erster Autor des Ordners, in seiner Sprache; passt nichts und
-  hat der Ordner eine Serie mit Bandnummer, noch Serie und Titel. Ein Treffer zählt, wenn Titel,
+  hat der Ordner eine Serie, noch Serie und Titel. Ein Treffer zählt, wenn Titel,
   ein Autor, Sprache und Bandnummer passen und, wo beide bekannt sind, die Länge (Abstand
   höchstens 10 %, mindestens 10 Minuten). Wie die Serie bei Audible heißt, ist dafür egal. Passen
   Lesung und Hörspiel, gekürzt und ungekürzt oder zwei Sprachen gleich gut, bleibt der Ordner
@@ -375,7 +375,13 @@ Einstellung `library.auto_match` („Ordner automatisch einem Buch zuordnen“, 
 - **Folgen langer Serien.** Heißt die Serie bei Audible wie die des Ordners („???“ gilt als
   „Fragezeichen“), darf ihr Name vor dem Titel stehen: „<Serie> und der …“ passt zu „und der …“.
   Bei einem Hörspiel, das in Serie, Bandnummer und Titel übereinstimmt, darf außerdem der Autor
-  abweichen, denn die Folgen schreiben verschiedene Leute. Die Bandnummer allein genügt nie.
+  abweichen, denn die Folgen schreiben verschiedene Leute. Nennt der Ordner keine Bandnummer,
+  genügen Serie und Titel. Die Bandnummer allein genügt nie.
+- **Andere Fassung, anderer Titel.** Heißt ein Buch bei Audible nur ähnlich („<Sprecher> liest
+  <Titel>“, „Sommerkalender - <Titel>“) oder trägt der Ordner ein „Teil 01“, obwohl er alles
+  enthält, zählt der Treffer, wenn er genau so lang ist wie der Ordner (Abstand höchstens 2 %,
+  mindestens 2 Minuten) und Serie oder Autor passen. So findet ein Ordner auch die Lesung, wenn
+  das Hörspiel mit demselben Titel zuerst kommt.
 - **Bücher in Teilen.** Audible verkauft manches lange Buch als „<Serie> 1“ und „<Serie> 2“
   (Band 1.1 und 1.2), ohne den Titel des Buchs zu nennen. Hat der Ordner eine Serie mit
   Bandnummer, sucht AudioARR deshalb auch nach Serie und Autor und nimmt den Teil, zu dessen
@@ -387,12 +393,19 @@ Einstellung `library.auto_match` („Ordner automatisch einem Buch zuordnen“, 
   [KI-Prüfung](ki.md#bestand-prüfen-up-26), falls ein Anbieter eingerichtet ist, ein paar Ordner
   zur Zeit und im Rahmen der Grenzen der KI. Übernommen wird nur eine Antwort mit hoher
   Sicherheit, bei der außerdem Sprache, ein Autor, Länge, Bandnummer und Serie oder Titel
-  passen. Ein anderes Buch desselben Autors wird so nie zugeordnet.
+  passen. Ein anderes Buch desselben Autors wird so nie zugeordnet. Schlägt eine Prüfung fehl,
+  wird sie nach sechs Stunden wiederholt; nach drei Fehlschlägen geht es ohne die KI weiter.
 - **Bücher, die Audible nicht hat, legt AudioARR an** (`core/library/unsold.py`). Die Angaben
   kommen von der Deutschen Nationalbibliothek, sonst von Hardcover (falls eingeschaltet), wenn
   dort Titel und Autor des Ordners passen. Kennt keine der beiden das Buch, sieht es sich erst
   die KI an, falls eine eingerichtet ist, danach genügen die Angaben des Ordners. Serie und Band
-  kommen immer aus dem Ordner. Antwortet eine Quelle nicht, versucht es der nächste Lauf wieder.
+  kommen immer aus dem Ordner. Gehört die Bandnummer bei Audible einem Buch mit anderem Titel und
+  deutlich anderer Länge, wird das Buch ohne Nummer angelegt. Nennen die ISBN und die KI beide
+  die andere Sprache als der Serienordner, gilt diese: In „<Serie> (DE)“ kann ein englischer Band
+  liegen. Antwortet eine Quelle nicht, versucht es der nächste Lauf wieder.
+
+„So lassen“ in der [Prüfung der Bibliothek](#bibliothek-prüfen-up-24) betrifft nur, wo ein Ordner
+liegt. Ein Buch bekommt er trotzdem.
 
 Offen bleibt ein Ordner nur, wenn etwas nicht zusammenpasst. Die Seite „Ordner ohne Buch“ nennt
 dann den Grund (`open_reason`, in `detected.auto_match.why`):
@@ -400,7 +413,7 @@ dann den Grund (`open_reason`, in `detected.auto_match.why`):
 | Grund | Beispiel |
 | --- | --- |
 | Die Länge passt weder zu einem Teil noch zum ganzen Buch, oder sie ist nicht lesbar | Teile von 10:24 und 14:34 Stunden, der Ordner ist 8 Stunden lang |
-| Audible führt die Bandnummer unter einem anderen Titel | Ordner „12 - Der Lotse“, Band 12 heißt dort „Die Hafenmeisterin“ |
+| Audible führt die Bandnummer unter einem anderen Titel, und die Länge passt oder ist nicht lesbar | Ordner „12 - Der Lotse“, Band 12 heißt dort „Die Hafenmeisterin“ |
 | Audible führt ein ähnliches Buch desselben Autors | „Der alte Lotse“ statt „Der Lotse“ |
 | Der Titel passt, die Länge nicht, oder es gibt mehrere passende Fassungen | Lesung und Hörspiel mit gleichem Titel |
 | Die Sprache ist weder am Ordner noch über eine Quelle erkennbar | Ordner ohne „(DE)“, keine Quelle kennt das Buch |
@@ -442,7 +455,7 @@ der Ordner `.audioarr-papierkorb` in der Bibliothek, darin eine `.ignore`-Datei:
 und das Einlesen übergehen ihn. Der Buchordner wird nur umbenannt (`.audioarr-papierkorb/<alter
 Pfad>`), wie beim Umsortieren: nichts wird kopiert oder gelöscht, Hardlinks zu seedenden
 Downloads bleiben. Leer gewordene Autorordner verschwinden. „Zurückholen“ benennt ihn an den
-alten Platz zurück. Endgültig löschen geht nur von Hand auf dem Server. In Audiobookshelf
+alten Platz zurück, bis der Papierkorb [geleert](#papierkorb-leeren) wird. In Audiobookshelf
 erscheint das Buch nach dem Verschieben als fehlend, bis es dort entfernt oder zurückgeholt
 wird. Code: `core/library/trash.py`.
 
@@ -455,6 +468,29 @@ erlauben“ ([hermes.md](hermes.md#löschen)): Dann kommen alle Ordner des Buche
 der Eintrag bekommt `is_missing` und `detected["trashed"]` mit `reason: "deleted"`, das Protokoll
 das Ereignis `library.deleted`. Die Überwachung von Serien und Autoren fragt ein so gelöschtes
 Buch nicht von selbst neu an. Code: `core/library/deletion.py`.
+
+### Papierkorb leeren
+
+Die Bibliothek hat zwei Papierkörbe: `.audioarr-papierkorb` für weggelegte Ordner und
+`.audioarr-recycle` für [ersetzte Fassungen](import.md) und die Originale von
+[M4B-Umwandlungen](m4b.md). Einmal am Tag (und beim Start) löscht AudioARR endgültig, was dort
+länger als 30 Tage liegt. Die Zahl steht unter Einstellungen → Bibliothek
+(`library.trash_days`); bei 0 löscht es nichts.
+
+- Gezählt wird ab dem Tag, an dem etwas in den Papierkorb kam, nicht nach dem Alter der Dateien,
+  denn beim Umbenennen behalten sie ihr altes Datum. Bei ersetzten Fassungen steht der Zeitpunkt
+  im Ordnernamen, bei weggelegten Ordnern in der Datenbank, sonst zählt die letzte Änderung des
+  Ordners oder eines Ordners darin.
+- Danach verschwindet der Eintrag von der Seite, „Zurückholen“ gibt es dafür nicht mehr. Dasselbe
+  gilt für Ordner, die jemand von Hand aus dem Papierkorb gelöscht hat. Ein über den
+  Chat-Agenten gelöschtes Buch bleibt trotzdem gelöscht.
+- Was schon länger als diese Zeit im Papierkorb liegt, wenn die Einstellung neu dazukommt, geht
+  beim ersten Lauf.
+- Ein Hardlink zu einem seedenden Download verliert dabei nur seinen Namen im Papierkorb, die
+  Dateien des Downloads bleiben.
+
+Code: `core/library/emptying.py`, `jobs/trash.py`. Das Protokoll bekommt
+`library.trash_emptied` mit den gelöschten Ordnern.
 
 ## Doppelte Hörbücher
 

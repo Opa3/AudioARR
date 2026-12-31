@@ -3,7 +3,7 @@ export const duplicatesDe = {
 	'duplicates.title': 'Doppelte Hörbücher',
 	'duplicates.link': 'Doppelte Hörbücher finden',
 	'duplicates.help':
-		'Zeigt Bücher, die mehrfach in der Bibliothek liegen: in zwei Ordnern, als zweite Ausgabe oder auf Deutsch und Englisch. Kreuze an, was bleibt, gern auch mehrere, etwa eine deutsche und eine englische Fassung. Der Rest kommt in den Papierkorb der Bibliothek und lässt sich zurückholen, gelöscht wird nichts.',
+		'Zeigt Bücher, die mehrfach in der Bibliothek liegen: in zwei Ordnern, als zweite Ausgabe oder auf Deutsch und Englisch. Kreuze an, was bleibt, gern auch mehrere, etwa eine deutsche und eine englische Fassung. Der Rest kommt in den Papierkorb der Bibliothek und lässt sich zurückholen, bis der Papierkorb geleert wird.',
 	'duplicates.note.open': 'Offen: {count}',
 	'duplicates.note.none': 'Nichts offen',
 	'duplicates.view.label': 'Ansicht',
@@ -61,7 +61,7 @@ export const duplicatesDe = {
 	'duplicates.confirm.keep': 'Bleibt',
 	'duplicates.confirm.trash': 'Kommt in den Papierkorb',
 	'duplicates.confirm.note':
-		'Der Ordner wird nur nach „{folder}“ in der Bibliothek umbenannt. Nichts wird gelöscht, laufende Downloads seeden weiter, und du kannst ihn jederzeit zurückholen.',
+		'Der Ordner wird nur nach „{folder}“ in der Bibliothek umbenannt. Laufende Downloads seeden weiter, und du kannst ihn zurückholen, bis der Papierkorb geleert wird.',
 	'duplicates.confirm.abs':
 		'Audiobookshelf zeigt den Eintrag danach als fehlend und behält ihn mit dem Hörfortschritt, bis du ihn dort entfernst.',
 	'duplicates.confirm.listened':
@@ -76,7 +76,7 @@ export const duplicatesDe = {
 
 	'duplicates.trash.title': 'Papierkorb: doppelte Ordner ({count})',
 	'duplicates.trash.help':
-		'Diese Ordner liegen in „{folder}“ in der Bibliothek. Geleert wird der Papierkorb von Hand auf dem Server.',
+		'Diese Ordner liegen in „{folder}“ in der Bibliothek. Nach der unter Einstellungen → Bibliothek gewählten Zeit (Vorgabe 30 Tage) löscht AudioARR sie endgültig.',
 	'duplicates.trash.kept': 'Geblieben ist {path}',
 	'duplicates.trash.restore': 'Zurückholen',
 
