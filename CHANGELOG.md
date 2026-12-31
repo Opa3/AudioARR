@@ -7,6 +7,11 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ### Neu
 
+- **Gesamtprüfung.** Ein Knopf unter Bibliothek → Gesamtprüfung lässt die KI jedes Buch noch
+  einmal ansehen, drei gleichzeitig, und zeigt am Ende, ob alles passt oder wo etwas auffällt:
+  falsches Buch, Länge, Sprache, Sprecher, Bandnummer, Name, Serie, Ordner, Kapitel, doppelt.
+  Dafür muss eine KI eingerichtet sein; an deren Grenzen für Tokens und Kosten wartet die Prüfung
+  und läuft von selbst weiter ([docs/bibliothek.md](docs/bibliothek.md#gesamtprüfung)).
 - **Tag `latest`.** Wer im Compose-Eintrag `ghcr.io/opa3/audioarr:latest` einträgt, bekommt mit
   `docker compose pull` das höchste veröffentlichte Release. Eine feste Version bleibt möglich
   und ist weiter die Vorgabe.

@@ -91,6 +91,7 @@ const jobKindLabel: Record<string, MessageKey> = {
 	'ebooks.check': 'system.job.ebooksCheck',
 	'ebooks.links': 'system.job.ebooksLinks',
 	'library.lookup': 'system.job.libraryLookup',
+	'library.full_check': 'system.job.libraryFullCheck',
 	'library.move': 'system.job.libraryMove',
 	'library.verify_moves': 'system.job.libraryVerifyMoves',
 	'm4b.convert': 'system.job.m4bConvert',

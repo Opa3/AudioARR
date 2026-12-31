@@ -18,6 +18,7 @@ import { statsEn } from './stats.en';
 import { reviewEn } from './review.en';
 import { movesEn } from './moves.en';
 import { duplicatesEn } from './duplicates.en';
+import { fullCheckEn } from './fullCheck.en';
 import { libraryCheckEn } from './libraryCheck.en';
 import { chapterMarksEn } from './chapterMarks.en';
 import { swipeEn } from './swipe.en';
@@ -68,6 +69,7 @@ export const en: Messages = {
 	...reviewEn,
 	...movesEn,
 	...duplicatesEn,
+	...fullCheckEn,
 	...libraryCheckEn,
 	...decisionEn,
 	...chapterMarksEn,
@@ -1771,6 +1773,7 @@ export const en: Messages = {
 	'system.job.ebooksCheck': 'Move e-book requests along',
 	'system.job.ebooksLinks': 'Find e-books in Audiobookshelf',
 	'system.job.libraryLookup': 'Look up folders without a book',
+	'system.job.libraryFullCheck': 'Full check of the library',
 	'system.job.libraryMove': 'Sort the library',
 	'system.job.libraryVerifyMoves': 'Check sorted folders in Audiobookshelf',
 	'system.job.m4bConvert': 'Convert to M4B',

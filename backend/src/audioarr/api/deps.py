@@ -23,6 +23,7 @@ from audioarr.integrations.metadata.base import MetadataProvider
 from audioarr.integrations.metadata.samples import SampleSource
 from audioarr.jobs import JobQueue
 from audioarr.jobs.accounts import AccountLinks
+from audioarr.jobs.full_check import FullCheck
 from audioarr.jobs.importing import ImportRunner
 from audioarr.jobs.library import LibrarySync
 from audioarr.jobs.library_moves import LibraryMover
@@ -103,6 +104,11 @@ def get_summaries(request: Request) -> SummaryRunner:
     return summaries
 
 
+def get_full_check(request: Request) -> FullCheck:
+    full_check: FullCheck = request.app.state.full_check
+    return full_check
+
+
 def get_ai(request: Request) -> AiService:
     ai: AiService = request.app.state.ai
     return ai
@@ -181,6 +187,7 @@ LibraryMoverDep = Annotated[LibraryMover, Depends(get_library_mover)]
 AccountLinksDep = Annotated[AccountLinks, Depends(get_account_links)]
 SummariesDep = Annotated[SummaryRunner, Depends(get_summaries)]
 AiDep = Annotated[AiService, Depends(get_ai)]
+FullCheckDep = Annotated[FullCheck, Depends(get_full_check)]
 MonitorDep = Annotated[Monitor, Depends(get_monitor)]
 ResearchDep = Annotated[WebResearch, Depends(get_research)]
 UpgradeScannerDep = Annotated[UpgradeScanner, Depends(get_upgrade_scanner)]

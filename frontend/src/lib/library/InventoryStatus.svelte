@@ -131,6 +131,9 @@
 		{/if}
 		{#if inventory.present > 0}
 			<div class="grid justify-items-start gap-2 justify-self-start" data-tour="library-tools">
+				<a href={resolve('/library/full-check')} class="font-semibold link">
+					{t('fullCheck.link')}
+				</a>
 				<a href={resolve('/library/review')} class="link">
 					{t('review.link')}
 				</a>

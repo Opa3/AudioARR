@@ -938,6 +938,52 @@ widersprüchliche Bandnummern. Auf der Seite „Bibliothek prüfen“ steht das 
 Ordner, mit Treffern von Audible und „So zuordnen“. Erst nach der Bestätigung ändert sich
 etwas; danach kann der Ordner wie jeder andere umsortiert werden.
 
+## Gesamtprüfung
+
+„Alles prüfen“ auf der Seite „Gesamtprüfung“ (`/library/full-check`, Link oben in der
+Bibliothek) lässt das Sprachmodell jeden vorhandenen Buchordner noch einmal ansehen, auch die
+schon geprüften und die, an denen nie etwas auffiel. Von selbst läuft sie nie. Name, Serie und
+Ordner, Kapitelmarken und doppelte Bücher prüft AudioARR auch ohne sie. Länge, Sprache und
+Sprecher eines zugeordneten Ordners vergleicht aber nur die KI-Prüfung mit dem Katalog, und die
+läuft sonst nur für auffällige, angeklickte und noch nicht zugeordnete Ordner.
+
+Ablauf (`jobs/full_check.py`, Job `library.full_check`):
+
+1. Die Bibliothek wird neu eingelesen (`library.sync`), die Kapitel werden neu geprüft
+   (`chapters.check`).
+2. Jeder Ordner bekommt eine KI-Prüfung (`ai.library_check`,
+   [ki.md](ki.md#bestand-prüfen-up-26)), bis zu drei gleichzeitig. Höchstens sechs stehen an,
+   damit eine einzelne Prüfung nicht hinter Hunderten wartet.
+3. Zum Schluss prüft AudioARR die Bibliothek neu und speichert, was das Modell je Ordner gesagt
+   hat.
+
+Die Übersicht (`core/library/full_check.py`) sagt „Alles passt“ oder bei wie vielen Büchern
+etwas aufgefallen ist, mit diesen Gründen: falsches Buch verknüpft, Verknüpfung unsicher, kein
+Buch zugeordnet, Länge, Sprache, Sprecher, gekürzt, Hörspiel, Bandnummer, Name/Serie/Ordner
+(aus der Bibliotheksprüfung, „so gelassene“ zählen nicht), Kapitel (ignorierte zählen nicht) und
+doppelt vorhanden. Die Befunde werden beim Anzeigen neu gebildet, Erledigtes fällt also heraus.
+Die Antwort des Modells zählt nur, solange der Ordner am selben Pfad liegt und demselben Buch
+zugeordnet ist.
+
+Die Gesamtprüfung verschiebt und ändert keine Dateien. Wie jede KI-Prüfung ordnet sie einen
+Ordner ohne Buch selbst zu, wenn die Antwort sicher ist und `library.auto_match` an ist, und
+merkt sich die Serie eines Buchs ohne Bandnummer.
+
+- An den Grenzen für Tokens und Kosten ([ki.md](ki.md#grenzen)) wartet der Lauf und macht von
+  selbst weiter, sobald wieder Platz ist. Die Seite schätzt den Verbrauch vor dem Start.
+- Scheitern fünf Prüfungen hintereinander innerhalb von 15 Minuten (Anbieter nicht erreichbar,
+  kein Guthaben), wartet er ebenfalls und versucht es wieder. Ein Ordner wird bis zu dreimal
+  versucht und steht danach mit dem Fehler in der Übersicht.
+- Der Lauf geht nach einem Neustart weiter. „Abbrechen“ beendet ihn.
+
+| Aufruf | Zweck |
+| --- | --- |
+| `GET /api/v1/library/full-check` | Stand, Fortschritt, Schätzung und Übersicht des letzten Laufs |
+| `POST /api/v1/library/full-check` | Lauf starten (202); läuft schon einer, kommt dieser zurück. 409 ohne Anbieter |
+| `POST /api/v1/library/full-check/cancel` | Laufenden Lauf abbrechen |
+
+Alles nur für Admins.
+
 ## API
 
 | Aufruf | Zweck |

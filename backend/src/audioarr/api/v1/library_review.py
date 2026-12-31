@@ -24,6 +24,7 @@ from audioarr.core.library.review import (
 from audioarr.core.library.swipe import clear_approval, clear_ignored, set_ignored
 from audioarr.db.base import utcnow
 from audioarr.db.models import LibraryCheck, LibraryItem
+from audioarr.db.text import fold
 
 router = APIRouter()
 
@@ -148,11 +149,11 @@ async def list_review(
     if new:
         query = query.where(LibraryItem.managed.is_(False), LibraryItem.created_at >= now - NEW_FOR)
     if q and q.strip():
-        pattern = f"%{q.strip().lower()}%"
+        pattern = f"%{fold(q.strip())}%"
         query = query.where(
             or_(
-                func.lower(LibraryItem.path).like(pattern),
-                func.lower(LibraryCheck.expected_path).like(pattern),
+                func.fold(LibraryItem.path).like(pattern),
+                func.fold(LibraryCheck.expected_path).like(pattern),
             )
         )
     rows = [

@@ -23,6 +23,7 @@ from audioarr.api.v1 import (
     inventory,
     library,
     library_duplicates,
+    library_full_check,
     library_moves,
     library_review,
     library_swipe,
@@ -79,6 +80,7 @@ router.include_router(library_moves.router, prefix="/library/moves", tags=["libr
 router.include_router(library_swipe.router, prefix="/library/swipe", tags=["library"])
 router.include_router(library_duplicates.router, prefix="/library/duplicates", tags=["library"])
 router.include_router(chapters.router, prefix="/library/chapters", tags=["library"])
+router.include_router(library_full_check.router, prefix="/library/full-check", tags=["library"])
 router.include_router(library.router, prefix="/library", tags=["library"])
 router.include_router(gaps.router, prefix="/gaps", tags=["library"])
 router.include_router(users.router, prefix="/users", tags=["users"])

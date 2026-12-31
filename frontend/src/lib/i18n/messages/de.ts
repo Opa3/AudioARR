@@ -17,6 +17,7 @@ import { statsDe } from './stats.de';
 import { reviewDe } from './review.de';
 import { movesDe } from './moves.de';
 import { duplicatesDe } from './duplicates.de';
+import { fullCheckDe } from './fullCheck.de';
 import { libraryCheckDe } from './libraryCheck.de';
 import { chapterMarksDe } from './chapterMarks.de';
 import { swipeDe } from './swipe.de';
@@ -68,6 +69,7 @@ export const de = {
 	...reviewDe,
 	...movesDe,
 	...duplicatesDe,
+	...fullCheckDe,
 	...libraryCheckDe,
 	...decisionDe,
 	...chapterMarksDe,
@@ -1788,6 +1790,7 @@ export const de = {
 	'system.job.ebooksCheck': 'E-Book-Anfragen weiterführen',
 	'system.job.ebooksLinks': 'E-Books in Audiobookshelf wiederfinden',
 	'system.job.libraryLookup': 'Ordner ohne Buch nachschlagen',
+	'system.job.libraryFullCheck': 'Gesamtprüfung der Bibliothek',
 	'system.job.libraryMove': 'Bibliothek umsortieren',
 	'system.job.libraryVerifyMoves': 'Umsortieren in Audiobookshelf prüfen',
 	'system.job.m4bConvert': 'In M4B umwandeln',
