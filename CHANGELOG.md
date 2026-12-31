@@ -5,6 +5,14 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ## Unveröffentlicht
 
+### Neu
+
+- **Bücher, die Audible nicht hat.** Auf „Ordner ohne Buch“ lässt sich ein Buch mit den Angaben
+  aus dem Ordner anlegen („Ohne Audible anlegen“). Findet die Suche bei Audible es nicht, fragt
+  AudioARR dazu die Deutsche Nationalbibliothek und, falls eingeschaltet, Hardcover; die
+  Suchwörter gehen dabei an diese Dienste
+  ([docs/bibliothek.md](docs/bibliothek.md#bücher-die-audible-nicht-hat)).
+
 ## 0.18.1 – 2026-12-31
 
 Eine kleine Fehlerbehebung. Keine Migration, die Skills für Hermes bleiben, wie sie sind.

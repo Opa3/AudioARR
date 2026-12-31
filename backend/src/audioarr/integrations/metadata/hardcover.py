@@ -25,12 +25,14 @@ from typing import Any, Self
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from audioarr.core.types import Language
 from audioarr.integrations.base import (
     ConnectionTestResult,
     IntegrationError,
     IntegrationResponseError,
 )
 from audioarr.integrations.http import build_client, request_json
+from audioarr.integrations.metadata.books import BookHit
 from audioarr.integrations.metadata.cache import MISSING, TTLCache
 from audioarr.integrations.metadata.ratelimit import RateLimiter
 from audioarr.logging import register_secret
@@ -174,6 +176,14 @@ query AudioEditions($books: [Int!]) {
 }
 """
 
+_SEARCH = """
+query Search($query: String!, $perPage: Int!) {
+  search(query: $query, query_type: "Book", per_page: $perPage) {
+    results
+  }
+}
+"""
+
 PAGE_SIZE = 100
 """Rows per page of ``user_books`` and ``list_books``."""
 
@@ -300,6 +310,61 @@ def _contributors(value: Any) -> tuple[str, ...]:
         if isinstance(name, str) and name.strip():
             names.append(" ".join(name.split()))
     return tuple(dict.fromkeys(names))
+
+
+def _text(value: Any) -> str:
+    return " ".join(value.split()) if isinstance(value, str) else ""
+
+
+def _search_documents(results: Any) -> list[dict[str, Any]]:
+    """The books of a search answer: Typesense's ``{"hits": [{"document": …}]}`` as it is."""
+    hits = results.get("hits") if isinstance(results, dict) else results
+    if not isinstance(hits, list):
+        return []
+    documents = (hit.get("document", hit) for hit in hits if isinstance(hit, dict))
+    return [document for document in documents if isinstance(document, dict)]
+
+
+def _search_authors(document: dict[str, Any]) -> list[str]:
+    """``author_names`` also lists translators and narrators; ``contributions`` tells them
+    apart where it is there."""
+    authors = _contributors(document.get("contributions"))
+    if authors:
+        return list(authors)
+    names = document.get("author_names")
+    return [_text(name) for name in names if _text(name)] if isinstance(names, list) else []
+
+
+def search_hit(document: dict[str, Any]) -> BookHit | None:
+    title = _text(document.get("title"))
+    authors = _search_authors(document)
+    if not title or not authors or document.get("compilation") is True:
+        return None
+    featured = document.get("featured_series")
+    featured = featured if isinstance(featured, dict) else {}
+    series = featured.get("series")
+    names = document.get("series_names")
+    name = _text(series.get("name")) if isinstance(series, dict) else ""
+    name = name or (_text(names[0]) if isinstance(names, list) and names else "")
+    position = featured.get("position", document.get("featured_series_position"))
+    numbered = isinstance(position, int | float) and not isinstance(position, bool)
+    isbns = document.get("isbns")
+    image = document.get("image")
+    cover = image.get("url") if isinstance(image, dict) else None
+    year = document.get("release_year")
+    return BookHit(
+        source="hardcover",
+        title=title,
+        subtitle=_text(document.get("subtitle")) or None,
+        authors=authors,
+        series=name or None,
+        position=_position(position) if name and numbered else None,
+        year=year if isinstance(year, int) else None,
+        isbn=next((isbn for isbn in isbns if isinstance(isbn, str) and len(isbn) == 13), None)
+        if isinstance(isbns, list)
+        else None,
+        cover_url=cover if isinstance(cover, str) and cover.startswith("https://") else None,
+    )
 
 
 def _position(value: float | None) -> str | None:
@@ -435,6 +500,18 @@ class HardcoverClient:
             )
         self._cache.set(key, tuple(books), CACHE_SECONDS)
         return books
+
+    async def search_books(self, query: str, *, per_page: int = 10) -> list[BookHit]:
+        """Books matching ``query``, as Hardcover's website search finds them."""
+        data = await self._query(_SEARCH, {"query": query, "perPage": per_page})
+        found = data.get("search")
+        results = found.get("results") if isinstance(found, dict) else None
+        hits = (search_hit(document) for document in _search_documents(results))
+        return [hit for hit in hits if hit is not None]
+
+    async def search(self, query: str, *, language: Language | None = None) -> list[BookHit]:
+        """``BookDatabase``: Hardcover files works, so no language narrows the hits."""
+        return await self.search_books(query)
 
     # --- Lists of the token's user (UP-20, AP-202) ------------------------------------------
 

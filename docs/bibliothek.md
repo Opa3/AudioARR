@@ -360,6 +360,23 @@ Audiobookshelf darf fehlen oder nicht erreichbar sein: Die Ordner werden trotzde
 bekannte Kennungen aus Audiobookshelf bleiben erhalten. Ist der Bibliotheksordner nicht lesbar,
 bricht der Lauf ab, ohne etwas zu ändern.
 
+## Bücher, die Audible nicht hat
+
+Zeigt die Suche bei Audible auf „Ordner ohne Buch“ das Buch nicht (kein Treffer trägt den Titel
+des Ordners oder gehört zur Suche, auch wenn andere Bücher des Autors erscheinen), fragt AudioARR
+mit denselben Suchwörtern weitere Quellen: immer die Deutsche Nationalbibliothek
+(`services.dnb.de`, ohne Anmeldung) und Hardcover, wenn es in den Einstellungen eingeschaltet ist
+und ein Token hat. Sonst fragt ein Knopf sie auf Wunsch. Code:
+`core/library/other_sources.py`, `integrations/metadata/dnb.py`.
+
+„Ohne Audible anlegen“ erzeugt das Buch aus den Angaben des Ordners (Titel, Autor, Serie, Band,
+Sprache aus Ordnernamen, `metadata.json` und Audiobookshelf), „Übernehmen“ an einem Treffer aus
+dessen Angaben, Serie und Band des Ordners gehen dabei vor. Vor dem Anlegen lässt sich alles
+ändern. Der Ordner ist danach zugeordnet und wird wie jeder andere geprüft und umsortiert. Gibt
+es das Buch im Katalog schon (gleiche Serie und Bandnummer oder gleicher Titel und erster Autor),
+bekommt der Ordner dieses Buch. Das neue Buch hat keine ASIN. Cover der Nationalbibliothek werden
+nicht übernommen, weil sie nicht zu deren freien Daten gehören.
+
 ## Papierkorb
 
 Ordner ohne Buch, etwa Bücher in einer anderen Sprache als Deutsch oder Englisch, lassen sich
@@ -874,6 +891,8 @@ etwas; danach kann der Ordner wie jeder andere umsortiert werden.
 | `GET /api/v1/inventory/unmatched` | Ordner, die keinem Buch zugeordnet sind, mit dem, was erkannt wurde, und warum das Nachschlagen scheiterte |
 | `GET /api/v1/inventory/unmatched/lookup` | Wie viele ASINs noch nicht nachgeschlagen sind (`pending`), wie viele scheiterten (`failed`), ob ein Lauf ansteht (`running`) und was der letzte tat (`last`: nachgeschlagen, zugeordnet, übrig, Abbruchgrund) |
 | `GET /api/v1/inventory/unmatched?other_language=true` | Nur Ordner, deren Buch Audible nur in einer anderen Sprache kennt |
+| `GET /api/v1/inventory/other-sources?query=&language=` | Treffer der Deutschen Nationalbibliothek und, falls eingeschaltet, von Hardcover (`hits`); warum eine Quelle nicht antwortete (`problems`) |
+| `POST /api/v1/inventory/items/{id}/own-book` | Buch eines Ordners ohne Audible anlegen und zuordnen: `title`, `authors`, `language`, wahlweise `series`, `position`, `isbn`, `publisher`, `cover_url`, `source` (409, wenn der Ordner schon ein Buch hat) |
 | `POST /api/v1/inventory/items/{id}/trash` | Ordner ohne Buch in den Papierkorb legen (409, wenn er ein Buch hat oder nicht verschoben werden kann) |
 | `GET /api/v1/inventory/trash` | Ordner im Papierkorb, neueste zuerst, mit altem Pfad, wann und von wem; bei doppelten Ordnern `reason: "duplicate"` und der Ordner, der blieb (`kept_path`), bei einem über den Chat-Agenten gelöschten `reason: "deleted"` |
 | `POST /api/v1/inventory/trash/{id}/restore` | Ordner an den alten Platz zurück (409, wenn dort schon etwas liegt); danach wird die Bibliothek neu geprüft |

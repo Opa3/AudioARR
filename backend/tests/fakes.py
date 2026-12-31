@@ -61,6 +61,7 @@ from audioarr.integrations.metadata.base import (
     SeriesRef,
     Similarity,
 )
+from audioarr.integrations.metadata.books import BookHit
 from audioarr.integrations.metadata.hardcover import HardcoverBook, HardcoverPosition
 from audioarr.integrations.trackers.myanonamouse import MamAccount
 from audioarr.integrations.websearch.base import WebPage, WebResult
@@ -714,6 +715,24 @@ class FakeLibraryTarget:
         self.closed = True
 
 
+class FakeBookDatabase:
+    """``BookDatabase`` answering every search with ``found``."""
+
+    def __init__(self) -> None:
+        self.found: list[BookHit] = []
+        self.queries: list[tuple[str, Language | None]] = []
+        self.error: IntegrationError | None = None
+
+    async def search(self, query: str, *, language: Language | None = None) -> list[BookHit]:
+        self.queries.append((query, language))
+        if self.error is not None:
+            raise self.error
+        return list(self.found)
+
+    async def aclose(self) -> None:
+        return None
+
+
 class FakeHardcover:
     """``HardcoverClient`` answering from lists. ``asked`` keeps the identifiers of each lookup."""
 
@@ -730,6 +749,14 @@ class FakeHardcover:
         self.series_asked: list[int] = []
         self.error: IntegrationError | None = None
         """Raised by every lookup when set."""
+        self.books_db = FakeBookDatabase()
+        """What ``search`` answers."""
+
+    async def search(self, query: str, *, language: Language | None = None) -> list[BookHit]:
+        return await self.books_db.search(query, language=language)
+
+    async def aclose(self) -> None:
+        return None
 
     async def __aenter__(self) -> "FakeHardcover":
         return self
@@ -829,6 +856,7 @@ class FakeAdapters:
         self.fake_usenet = FakeDownloadClient("SABnzbd")
         self.fake_library = FakeLibraryTarget()
         self.fake_hardcover = FakeHardcover()
+        self.fake_dnb = FakeBookDatabase()
         self.fake_mam = FakeMamClient()
         self.fake_web_search = FakeWebSearch()
         self.fake_filmarr = FakeFilmarr()
@@ -867,6 +895,9 @@ class FakeAdapters:
         if settings.token is None:
             raise NotConfiguredError("Hardcover", ["token"])
         return self.fake_hardcover
+
+    def dnb(self) -> FakeBookDatabase:
+        return self.fake_dnb
 
     def mam(self, settings: MamSettings) -> FakeMamClient:
         if settings.session_id is None:

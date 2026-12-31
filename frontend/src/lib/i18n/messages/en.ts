@@ -35,6 +35,7 @@ import { settingsSearchEn } from './settingsSearch.en';
 import { updatesEn } from './updates.en';
 import { ebooksEn } from './ebooks.en';
 import { shelfEn } from './shelf.en';
+import { ownBookEn } from './ownBook.en';
 
 export const en: Messages = {
 	...discoverEn,
@@ -82,6 +83,7 @@ export const en: Messages = {
 	...takeoverEn,
 	...settingsSearchEn,
 	...updatesEn,
+	...ownBookEn,
 
 	'nav.requestApp': 'Request app',
 	'nav.waiting': '{count} awaiting approval',
