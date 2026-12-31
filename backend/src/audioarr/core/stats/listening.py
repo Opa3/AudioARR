@@ -175,22 +175,34 @@ async def listening_figures(
 ) -> ListeningFigures:
     """The figures for the page. Never fails because of Audiobookshelf: ``status`` says why
     there are none."""
+    status, message, snapshot = await listening_snapshot(cache, accounts, refresh=refresh)
+    if snapshot is None or status != "ok":
+        return ListeningFigures(
+            status=status,
+            message=message,
+            loaded_at=snapshot.loaded_at if snapshot else None,
+        )
+    return await _figures(session, snapshot, now or utcnow())
+
+
+async def listening_snapshot(
+    cache: ListeningStatsCache,
+    accounts: Callable[[], LibraryAccounts],
+    *,
+    refresh: bool = False,
+) -> tuple[Literal["ok", "not_configured", "unavailable"], str | None, Snapshot | None]:
+    """What Audiobookshelf says, or why it says nothing (status and German message). The
+    snapshot is ``None`` only when Audiobookshelf is not set up."""
     if refresh:
         cache.forget()
     try:
         snapshot = await cache.snapshot(accounts)
     except NotConfiguredError:
-        return ListeningFigures(
-            status="not_configured",
-            message="Audiobookshelf ist nicht eingerichtet (Adresse und Admin-Token fehlen)",
-        )
+        message = "Audiobookshelf ist nicht eingerichtet (Adresse und Admin-Token fehlen)"
+        return "not_configured", message, None
     if snapshot.error is not None:
-        return ListeningFigures(
-            status="unavailable",
-            message=f"Audiobookshelf antwortet nicht: {snapshot.error}",
-            loaded_at=snapshot.loaded_at,
-        )
-    return await _figures(session, snapshot, now or utcnow())
+        return "unavailable", f"Audiobookshelf antwortet nicht: {snapshot.error}", snapshot
+    return "ok", None, snapshot
 
 
 async def _figures(session: AsyncSession, snapshot: Snapshot, now: datetime) -> ListeningFigures:

@@ -84,6 +84,11 @@ class DownloadStatus(BaseModel):
     content_path: str | None = None
     """Path of the downloaded file or folder as the client sees it."""
     ratio: float | None = None
+    downloaded_bytes: int | None = None
+    """Bytes the client received for this download so far, what had to be fetched again
+    included. ``None``: the client does not say."""
+    uploaded_bytes: int | None = None
+    """Bytes the client sent to others. ``None``: the client does not say, or does not seed."""
     seeding_seconds: int | None = None
     ratio_limit: float | None = None
     """The share ratio at which the client stops seeding this download. ``None``: no limit of

@@ -48,6 +48,7 @@ from audioarr.core.settings import (
     MamSettings,
     SabnzbdSettings,
 )
+from audioarr.core.transfers import count_transfer
 from audioarr.core.wishes import (
     OPEN_STATUSES,
     close_waiting_imports,
@@ -711,6 +712,7 @@ async def poll_downloads(
 
             was_complete = download.stage in COMPLETE_STAGES
             _apply_status(download, status, now, away=away)
+            await count_transfer(session, download, status, category=here, now=now)
 
             cancelled = wish is not None and wish.status is WishStatus.CANCELLED
             if cancelled and not was_complete and download.stage not in COMPLETE_STAGES:

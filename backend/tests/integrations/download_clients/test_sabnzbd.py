@@ -260,10 +260,13 @@ async def test_list_reads_queue_and_history_of_the_category(
         100,
     )
     assert queued.size_bytes == 400 * 1024 * 1024
+    assert (queued.downloaded_bytes, queued.uploaded_bytes) == (300 * 1024 * 1024, None)
     done = statuses[DONE]
     assert done.state is DownloadState.COMPLETED
     assert done.content_path == "/data/downloads/usenet/audioarr/Book Two"
     assert done.save_path == "/data/downloads/usenet/audioarr"
+    # What SABnzbd says it downloaded, for the finished and the failed job alike.
+    assert done.downloaded_bytes == done.size_bytes
     failed = statuses[FAILED]
     assert (failed.state, failed.error, failed.progress) == (
         DownloadState.ERROR,

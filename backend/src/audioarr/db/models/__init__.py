@@ -57,6 +57,7 @@ from audioarr.db.models.requests import QualityProfile, Wish
 from audioarr.db.models.services import ServiceState
 from audioarr.db.models.settings import Setting
 from audioarr.db.models.snoozes import DecisionSnooze
+from audioarr.db.models.stats import DiskDay, TransferDay
 from audioarr.db.models.users import User
 from audioarr.db.models.watchlist import SeriesFollow, WatchlistItem
 
@@ -72,6 +73,7 @@ __all__ = [
     "BookUnlock",
     "ChapterCheck",
     "DecisionSnooze",
+    "DiskDay",
     "DismissedRecommendation",
     "Download",
     "DownloadStage",
@@ -119,6 +121,7 @@ __all__ = [
     "SeriesFollow",
     "ServiceState",
     "Setting",
+    "TransferDay",
     "UpgradeCheck",
     "User",
     "WatchlistItem",

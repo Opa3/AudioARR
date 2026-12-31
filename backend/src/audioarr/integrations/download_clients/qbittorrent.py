@@ -123,6 +123,8 @@ class _Torrent(BaseModel):
     save_path: str | None = None
     content_path: str | None = None
     ratio: float | None = None
+    downloaded: int | None = None
+    uploaded: int | None = None
     seeding_time: int | None = None
     ratio_limit: float | None = None
     eta: int | None = None
@@ -130,6 +132,11 @@ class _Torrent(BaseModel):
 
 type _Torrents = list[_Torrent]
 _TORRENTS: TypeAdapter[_Torrents] = TypeAdapter(list[_Torrent])
+
+
+def _counter(value: int | None) -> int | None:
+    """A byte counter of qBittorrent; it answers -1 for what it does not know."""
+    return value if value is not None and value >= 0 else None
 
 
 def to_status(torrent: _Torrent) -> DownloadStatus:
@@ -157,6 +164,8 @@ def to_status(torrent: _Torrent) -> DownloadStatus:
         content_path=torrent.content_path or None,
         # qBittorrent reports -1 for an infinite ratio.
         ratio=torrent.ratio if torrent.ratio is not None and torrent.ratio >= 0 else None,
+        downloaded_bytes=_counter(torrent.downloaded),
+        uploaded_bytes=_counter(torrent.uploaded),
         seeding_seconds=(
             torrent.seeding_time
             if torrent.seeding_time is not None and torrent.seeding_time >= 0

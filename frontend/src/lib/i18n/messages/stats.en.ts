@@ -108,5 +108,60 @@ export const statsEn: Record<keyof typeof statsDe, string> = {
 	'stats.chart.empty': 'No numbers yet.',
 	'stats.chart.table': 'Show as table',
 	'stats.chart.month': 'Month',
-	'stats.chart.value': 'Value'
+	'stats.chart.value': 'Value',
+	'stats.chart.when': 'Period',
+
+	'stats.col.indexer': 'Indexer',
+
+	'stats.tab.label': 'Views of the statistics',
+	'stats.tab.overview': 'Overview',
+	'stats.tab.people': 'People',
+	'stats.tab.tech': 'Technical',
+
+	'stats.space.title': 'Space per person',
+	'stats.space.help':
+		'Audiobooks someone requested, or whose request they follow. A book two people requested counts for both. "Never heard" means no account in Audiobookshelf has ever listened to it.',
+	'stats.space.books': 'Audiobooks',
+	'stats.space.unheard': 'Never heard',
+	'stats.space.unheardSize': 'Space of those',
+	'stats.space.none': 'No requested book in the library yet.',
+	'stats.space.failed':
+		'The listening time of some accounts could not be read: {count}. Their books may count as never heard.',
+
+	'stats.transfer.title': 'Upload and download',
+	'stats.transfer.none':
+		'Nothing counted yet. The numbers start with the next downloads and uploads.',
+	'stats.transfer.since': 'Counted since {day}, only what AudioARR downloaded itself.',
+	'stats.transfer.span': 'Period',
+	'stats.transfer.days': '30 days',
+	'stats.transfer.weeks': '12 weeks',
+	'stats.transfer.months': '12 months',
+	'stats.transfer.week': 'Week from {day}',
+	'stats.transfer.downloaded': 'Downloaded',
+	'stats.transfer.uploaded': 'Uploaded',
+	'stats.transfer.ratio': 'Ratio',
+	'stats.transfer.chart': 'Over time',
+	'stats.transfer.categories': 'By category',
+	'stats.transfer.category': 'Client and category',
+	'stats.transfer.indexers': 'By indexer',
+
+	'stats.quality.title': 'Indexer quality',
+	'stats.quality.help':
+		'Successful means downloaded completely and usable. Running and cancelled downloads do not count. Typical duration: half of them were faster.',
+	'stats.quality.downloads': 'Downloads',
+	'stats.quality.success': 'Successful',
+	'stats.quality.failed': 'Failed',
+	'stats.quality.duration': 'Typical duration',
+
+	'stats.trend.title': 'Storage over time',
+	'stats.trend.help': 'Used space of the last 30 days, one value per day.',
+	'stats.trend.chart': 'Used, of {total}',
+	'stats.trend.used': 'Used',
+	'stats.trend.measuring': 'AudioARR is still measuring. There is a forecast from {day}.',
+	'stats.trend.steady': 'Hardly changes.',
+	'stats.trend.shrinking': 'Gets emptier by {size} a week.',
+	'stats.trend.farOff': 'Grows by {size} a week, full only in more than a year.',
+	'stats.trend.now': 'Grows by {size} a week and is as good as full.',
+	'stats.trend.tomorrow': 'Grows by {size} a week, full in about a day.',
+	'stats.trend.days': 'Grows by {size} a week, full in about {count} days.'
 };

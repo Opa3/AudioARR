@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+	byteCeiling,
 	diskTone,
+	forecast,
 	formatCount,
 	formatHours,
 	formatRatio,
 	fraction,
 	monthLong,
 	monthShort,
-	niceCeiling
+	niceCeiling,
+	ratioOf
 } from './figures';
 
 describe('numbers', () => {
@@ -58,5 +61,46 @@ describe('scales', () => {
 		expect(diskTone(90, 100)).toBe('warn');
 		expect(diskTone(99, 100)).toBe('danger');
 		expect(diskTone(0, 0)).toBe('ok');
+	});
+});
+
+describe('byteCeiling', () => {
+	const GB = 1024 ** 3;
+
+	it('rounds up in the unit the value is shown in', () => {
+		expect(byteCeiling(1.3 * GB)).toBe(2 * GB);
+		expect(byteCeiling(340 * GB)).toBe(500 * GB);
+		expect(byteCeiling(0)).toBe(0);
+	});
+});
+
+describe('forecast', () => {
+	const GB = 1024 ** 3;
+	const trend = (growth: number | null, days: number | null = null) =>
+		forecast({ growth_bytes_per_week: growth, days_until_full: days });
+
+	it('says nothing before there are enough days', () => {
+		expect(trend(null)).toEqual({ kind: 'measuring' });
+	});
+
+	it('calls a small change no change', () => {
+		expect(trend(5 * 1024 ** 2, 900_000)).toEqual({ kind: 'steady' });
+		expect(trend(-5 * 1024 ** 2)).toEqual({ kind: 'steady' });
+	});
+
+	it('knows a disk that gets emptier', () => {
+		expect(trend(-12 * GB)).toEqual({ kind: 'shrinking', perWeek: 12 * GB });
+	});
+
+	it('counts the days only within a year', () => {
+		expect(trend(45 * GB, 11)).toEqual({ kind: 'growing', perWeek: 45 * GB, days: 11 });
+		expect(trend(45 * GB, 900)).toEqual({ kind: 'growing', perWeek: 45 * GB, days: null });
+	});
+});
+
+describe('ratioOf', () => {
+	it('is what was sent for each byte received', () => {
+		expect(ratioOf({ downloaded_bytes: 900, uploaded_bytes: 1440 })).toBeCloseTo(1.6);
+		expect(ratioOf({ downloaded_bytes: 0, uploaded_bytes: 10 })).toBeNull();
 	});
 });

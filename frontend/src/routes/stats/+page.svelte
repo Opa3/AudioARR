@@ -22,6 +22,7 @@
 	import DiskMeter from '#lib/stats/DiskMeter.svelte';
 	import MonthlyBars from '#lib/stats/MonthlyBars.svelte';
 	import StatTile from '#lib/stats/StatTile.svelte';
+	import StatsTabs from '#lib/stats/StatsTabs.svelte';
 	import { formatCount, formatHours, formatRatio, type BarRow } from '#lib/stats/figures.ts';
 	import { RefreshCw } from '@lucide/svelte';
 	import { onMount } from 'svelte';
@@ -138,6 +139,8 @@
 </PageHeader>
 
 <div class="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6 uw:max-w-none">
+	<StatsTabs />
+
 	{#if problem && !stats}
 		<p role="alert" class="rounded-lg border border-border bg-surface-raised px-4 py-6 text-danger">
 			{problem}
