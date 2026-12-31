@@ -7,11 +7,15 @@
 		type LinkTarget,
 		type UnmatchedItem
 	} from '#lib/api/inventory.ts';
+	import type { BookHit, OwnBookResult } from '#lib/api/ownBooks.ts';
 	import { problemOf } from '#lib/api/problems.ts';
 	import LanguageBadge from '#lib/components/LanguageBadge.svelte';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import Cover from '#lib/wishes/Cover.svelte';
 	import { Search, Trash2 } from '@lucide/svelte';
+	import OtherSources from './OtherSources.svelte';
+	import { draftFromHit, draftFromItem, hasFittingHit, type Draft } from './ownBook';
+	import OwnBookForm from './OwnBookForm.svelte';
 
 	let {
 		item,
@@ -42,6 +46,10 @@
 	let linked = $state<LinkResult | null>(null);
 	let linkedTitle = $state('');
 	let confirmTrash = $state(false);
+	/** What was searched last; `round` starts the other sources over with every search. */
+	let searched = $state<{ query: string; language: Language | null; round: number } | null>(null);
+	let draft = $state<Draft | null>(null);
+	let reused = $state(false);
 
 	const typedAsin = $derived(
 		ASIN.test(query.trim().toUpperCase()) ? query.trim().toUpperCase() : null
@@ -52,8 +60,14 @@
 		if (query.trim().length < 2) return;
 		busy = true;
 		problem = null;
+		const asked = {
+			query: query.trim(),
+			language: language || null,
+			round: (searched?.round ?? 0) + 1
+		};
 		try {
-			hits = await searchCatalog(query.trim(), language || null);
+			hits = await searchCatalog(asked.query, asked.language);
+			searched = asked;
 		} catch (cause) {
 			problem = problemOf(cause).message ?? t('error.network');
 		} finally {
@@ -73,6 +87,18 @@
 		} finally {
 			busy = false;
 		}
+	}
+
+	function pick(hit: BookHit): void {
+		draft = draftFromHit(hit, item);
+	}
+
+	function created(result: OwnBookResult): void {
+		linked = result;
+		linkedTitle = result.title;
+		reused = !result.created;
+		draft = null;
+		onlinked?.(result);
 	}
 
 	async function putAway(): Promise<void> {
@@ -122,6 +148,9 @@
 	{#if linked}
 		<p class="text-sm text-ok" role="status">
 			{t('unmatched.linked', { title: linkedTitle })}
+			{#if reused}
+				{t('ownBook.reused')}
+			{/if}
 			{#if linked.wishes_fulfilled.length > 0}
 				{t('inventory.wishesFulfilled', { count: linked.wishes_fulfilled.length })}
 			{/if}
@@ -141,6 +170,12 @@
 			{#if !searching}
 				<button type="button" onclick={() => (searching = true)} class={button}>
 					{t('unmatched.search')}
+				</button>
+			{/if}
+			{#if trashable && !draft}
+				<!-- Only for folders without a book, like the trash. -->
+				<button type="button" onclick={() => (draft = draftFromItem(item))} class={button}>
+					{t('ownBook.button')}
 				</button>
 			{/if}
 			{#if !trashable}
@@ -261,6 +296,27 @@
 					</ul>
 				{/if}
 			{/if}
+			{#if trashable && hits !== null && searched && !ASIN.test(searched.query.toUpperCase())}
+				{#key searched.round}
+					<OtherSources
+						query={searched.query}
+						language={searched.language}
+						expected={item.language}
+						automatic={!hasFittingHit(hits, item.title, searched.query)}
+						onpick={pick}
+					/>
+				{/key}
+			{/if}
+		{/if}
+		{#if draft}
+			{#key draft}
+				<OwnBookForm
+					itemId={item.id}
+					initial={draft}
+					oncreated={created}
+					oncancel={() => (draft = null)}
+				/>
+			{/key}
 		{/if}
 	{/if}
 	{#if problem}

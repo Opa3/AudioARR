@@ -33,6 +33,7 @@ from audioarr.api.v1 import (
     monitoring,
     notifications,
     overview,
+    own_books,
     personal,
     quality_profiles,
     questions,
@@ -72,6 +73,7 @@ router.include_router(history.router, prefix="/history", tags=["history"])
 router.include_router(imports.router, prefix="/imports", tags=["imports"])
 router.include_router(blocklist.router, prefix="/blocklist", tags=["blocklist"])
 router.include_router(inventory.router, prefix="/inventory", tags=["inventory"])
+router.include_router(own_books.router, prefix="/inventory", tags=["inventory"])
 router.include_router(library_review.router, prefix="/library/review", tags=["library"])
 router.include_router(library_moves.router, prefix="/library/moves", tags=["library"])
 router.include_router(library_swipe.router, prefix="/library/swipe", tags=["library"])
