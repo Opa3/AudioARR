@@ -81,7 +81,27 @@ const jobKindLabel: Record<string, MessageKey> = {
 	'chapters.check': 'system.job.chaptersCheck',
 	'chapters.lookup': 'system.job.chaptersLookup',
 	'chapters.repair': 'system.job.chaptersRepair',
-	'upgrades.scan': 'system.job.upgradesScan'
+	'upgrades.scan': 'system.job.upgradesScan',
+	'users.link_abs': 'system.job.linkAbs',
+	'watchlist.check': 'system.job.watchlistCheck',
+	'questions.check': 'system.job.questionsCheck',
+	'lists.check': 'system.job.listsCheck',
+	'lists.sync': 'system.job.listsSync',
+	'ebooks.search': 'system.job.ebooksSearch',
+	'ebooks.check': 'system.job.ebooksCheck',
+	'ebooks.links': 'system.job.ebooksLinks',
+	'library.lookup': 'system.job.libraryLookup',
+	'library.move': 'system.job.libraryMove',
+	'library.verify_moves': 'system.job.libraryVerifyMoves',
+	'm4b.convert': 'system.job.m4bConvert',
+	'm4b.sweep': 'system.job.m4bSweep',
+	'stats.disks': 'system.job.statsDisks',
+	'ai.wish_intent': 'system.job.aiWishIntent',
+	'ai.metadata': 'system.job.aiMetadata',
+	'ai.chapter_names': 'system.job.aiChapterNames',
+	'ai.library_match': 'system.job.aiLibraryMatch',
+	'ai.library_check': 'system.job.aiLibraryCheck',
+	'ai.library_check_ahead': 'system.job.aiLibraryCheckAhead'
 };
 
 /** Name of a job kind or schedule; unknown ones keep their ID. */
