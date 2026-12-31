@@ -261,6 +261,7 @@ async def test_a_part_of_a_book_is_found_by_series_and_length(setup: Setup) -> N
     assert await _linked_asin(setup, SALT_DIR) == "B0TIDE0001"
     assert _searches(setup) == [
         "search:Salzkrone Mara Vendel",
+        "search:The Tide Cycle Salzkrone",
         "search:The Tide Cycle Mara Vendel",
     ]
 
@@ -317,3 +318,133 @@ async def test_a_part_listed_without_its_series_is_still_found(
     await setup.run()
 
     assert await _linked_asin(setup, folder) == "B0TIDE0006"
+
+
+# A long series of audio dramas: Audible titles every episode "<series> und ...", spells the
+# series with "???" and names the writer of the episode, while the folders name the series
+# itself, leave it out of the title and put the inventor of the series or "N.N." as author.
+TOWER_SERIES = "Die Turm Fragezeichen (DE)"
+
+
+def _episode(
+    number: str,
+    title: str,
+    *,
+    series: str = "Die Turm ???",
+    kind: EditionKind = EditionKind.AUDIO_DRAMA,
+    prefixed: bool = True,
+) -> EditionMetadata:
+    return edition(
+        f"B0TURM{number:0>4}",
+        f"{series} {title}" if prefixed else title,
+        authors=("Mira Tannhof",),
+        series=((series, number, None),),
+        kind=kind,
+        runtime_minutes=70,
+    )
+
+
+def _episode_folder(number: str, title: str, author: str) -> tuple[str, dict[str, bytes | str]]:
+    data = {"title": title, "authors": [author], "series": [f"{TOWER_SERIES} #{number}"]}
+    return (
+        f"Jo Wandel/{TOWER_SERIES}/{number} - {title}",
+        {"a.mp3": AUDIO, "metadata.json": json.dumps(data)},
+    )
+
+
+@pytest.mark.parametrize(
+    ("title", "author"),
+    [
+        ("und der stumme Wächter", "Jo Wandel"),
+        ("und der stumme Wächter", "N.N."),
+        ("und der stumme Wächter", "Mira Tannhof"),
+        ("Der stumme Wächter", "Jo Wandel"),
+        ("und der stumme Wächter (Neuauflage)", "Jo Wandel"),
+    ],
+)
+async def test_an_episode_titled_with_its_series_is_found(
+    setup: Setup,  # noqa: F811
+    title: str,
+    author: str,
+) -> None:
+    _offer(setup, _episode("12", "und der stumme Wächter"))
+    folder, files = _episode_folder("12", title, author)
+    setup.add(folder, files)
+    _minutes(setup, 71)
+
+    await setup.run()
+
+    assert await _linked_asin(setup, folder) == "B0TURM0012"
+    assert not any("N.N." in call or "Neuauflage" in call for call in _searches(setup))
+
+
+@pytest.mark.parametrize(
+    "offered",
+    [
+        # The number alone is not enough.
+        _episode("12", "und das Nebelhorn"),
+        # The title alone neither: another number, or another series of the same name.
+        _episode("13", "und der stumme Wächter"),
+        _episode("12", "und der stumme Wächter", series="Die Turm ??? Junior"),
+        # A reading is a book with one author: another one makes it another book.
+        _episode("12", "und der stumme Wächter", kind=EditionKind.READING),
+    ],
+)
+async def test_an_episode_needs_series_number_and_title(
+    setup: Setup,  # noqa: F811
+    offered: EditionMetadata,
+) -> None:
+    _offer(setup, offered)
+    folder, files = _episode_folder("12", "und der stumme Wächter", "Jo Wandel")
+    setup.add(folder, files)
+    _minutes(setup, 71)
+
+    await setup.run()
+
+    assert await _linked_asin(setup, folder) is None
+
+
+async def test_an_episode_titled_without_its_series_is_found(
+    setup: Setup,  # noqa: F811
+) -> None:
+    episode = _episode("14", "Der Ruf der Möwen", prefixed=False)
+    # Audible names the series of such an episode in the subtitle only.
+    _offer(setup, episode.model_copy(update={"subtitle": "Die Turm ??? 14"}))
+    folder, files = _episode_folder("14", "Der Ruf der Möwen", "Jo Wandel")
+    setup.add(folder, files)
+    _minutes(setup, 71)
+
+    await setup.run()
+
+    # "Der Ruf der Möwen Jo Wandel" finds nothing, series and title do.
+    assert await _linked_asin(setup, folder) == "B0TURM0014"
+
+
+async def test_the_length_of_a_folder_with_many_files_is_read(
+    setup: Setup,  # noqa: F811
+) -> None:
+    _offer(setup, PART_1, PART_2)
+    setup.add(SALT_DIR, {f"{number:03}.mp3": AUDIO for number in range(200)})
+
+    def probe(_path: Path) -> ProbeResult:
+        return ProbeResult(duration=610 * 60 / 200, has_audio=True)
+
+    setup.sync.probe = probe
+
+    await setup.run()
+
+    assert await _linked_asin(setup, SALT_DIR) == "B0TIDE0001"
+
+
+async def test_the_length_audiobookshelf_shows_is_used(setup: Setup) -> None:  # noqa: F811
+    # Every region lists the parts under its own ASINs.
+    _offer(
+        setup, PART_1, PART_2, PART_1.model_copy(update={"provider_id": "B0TIDE0009", "asin": None})
+    )
+    # The test files are no real audio: probing them gives no length.
+    setup.add(SALT_DIR)
+    setup.adapters.fake_library.show(SALT_DIR, title="Salzkrone", duration_seconds=610 * 60)
+
+    await setup.run()
+
+    assert await _linked_asin(setup, SALT_DIR) == "B0TIDE0001"

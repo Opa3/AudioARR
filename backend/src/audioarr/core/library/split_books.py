@@ -93,14 +93,20 @@ def named_part(*texts: str | None) -> int | None:
     return None
 
 
+def series_name(detected: dict[str, Any]) -> str | None:
+    """The folder's first numbered series, without a language suffix."""
+    entries = _folder_entries(detected)
+    return without_language_suffix(entries[0][0]) if entries else None
+
+
 def parts_query(detected: dict[str, Any]) -> str | None:
     """What to search for to find the parts: series and first author of the folder. None for a
     folder without a numbered series."""
-    entries = _folder_entries(detected)
+    series = series_name(detected)
     authors = [str(author) for author in detected.get("authors") or [] if author]
-    if not entries or not authors:
+    if series is None or not authors:
         return None
-    return f"{without_language_suffix(entries[0][0])} {authors[0]}"
+    return f"{series} {authors[0]}"
 
 
 def folder_parts(
@@ -149,4 +155,5 @@ __all__ = [
     "names_of",
     "part_of",
     "parts_query",
+    "series_name",
 ]

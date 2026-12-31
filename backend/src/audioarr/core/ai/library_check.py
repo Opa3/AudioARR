@@ -44,6 +44,7 @@ from audioarr.core.catalog import clean_position
 from audioarr.core.importer.ffprobe import FfprobeError, ProbeResult, run_ffprobe
 from audioarr.core.importer.naming import same_person, series_key, without_language_suffix
 from audioarr.core.library import split_books
+from audioarr.core.library.inventory import server_minutes
 from audioarr.core.library.scanner import AUDIO_EXTENSIONS, parse_folder_names
 from audioarr.core.settings.schema import LibrarySettings
 from audioarr.core.types import EditionKind, Language
@@ -297,8 +298,11 @@ class LibraryCheckError(Exception):
 # --- reading the folder -------------------------------------------------------------------
 
 
-def read_folder(root: Path, rel_path: str, *, probe: Prober = run_ffprobe) -> FolderLook:
-    """File names, tags and length of a book folder. Only reads; follows no links."""
+def read_folder(
+    root: Path, rel_path: str, *, probe: Prober = run_ffprobe, max_probed: int = MAX_PROBED
+) -> FolderLook:
+    """File names, tags and length of a book folder. Only reads; follows no links. The length
+    stays unknown for more than ``max_probed`` audio files."""
     base = Path(root)
     folder = base / rel_path
     try:
@@ -310,7 +314,7 @@ def read_folder(root: Path, rel_path: str, *, probe: Prober = run_ffprobe) -> Fo
         return FolderLook(found=False)
     if not stat.S_ISDIR(info.st_mode):
         single = [folder] if folder.suffix.lower() in AUDIO_EXTENSIONS else []
-        return _look([folder.name], single, probe)
+        return _look([folder.name], single, probe, max_probed)
     names: list[str] = []
     audio: list[Path] = []
     for directory, folders, files in os.walk(folder, followlinks=False):
@@ -321,10 +325,10 @@ def read_folder(root: Path, rel_path: str, *, probe: Prober = run_ffprobe) -> Fo
             names.append(rel)
             if path.suffix.lower() in AUDIO_EXTENSIONS and not path.is_symlink():
                 audio.append(path)
-    return _look(names, audio, probe)
+    return _look(names, audio, probe, max_probed)
 
 
-def _look(names: list[str], audio: list[Path], probe: Prober) -> FolderLook:
+def _look(names: list[str], audio: list[Path], probe: Prober, max_probed: int) -> FolderLook:
     audio_names = {path.name for path in audio}
     ordered = sorted(names, key=lambda name: (Path(name).name not in audio_names, name))
     look = FolderLook(
@@ -336,8 +340,8 @@ def _look(names: list[str], audio: list[Path], probe: Prober) -> FolderLook:
     if not audio:
         return look
     seconds = 0.0
-    complete = len(audio) <= MAX_PROBED
-    for index, path in enumerate(audio[:MAX_PROBED]):
+    complete = len(audio) <= max_probed
+    for index, path in enumerate(audio[:max_probed]):
         try:
             result = probe(path)
         except (FfprobeError, OSError):
@@ -461,6 +465,8 @@ async def check_item(
     look = await asyncio.to_thread(read_folder, Path(settings.root), item.path, probe=probe)
     if not look.found:
         raise LibraryCheckError(f"„{item.path}“ ist nicht lesbar oder kein echter Ordner")
+    if look.duration_minutes is None:
+        look.duration_minutes = server_minutes(item.detected)
     check = await session.get(LibraryCheck, item.id)
     catalog = catalog_facts(item)
     doubts = find_doubts(item, catalog, look, check)

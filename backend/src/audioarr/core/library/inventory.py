@@ -101,11 +101,19 @@ def server_facts(item: ServerItem) -> dict[str, Any]:
         "series": [_series_fact(ref) for ref in item.series],
         "asin": item.asin or None,
     }
+    if item.duration_seconds:
+        facts["duration_seconds"] = item.duration_seconds
     # Identifiers for the links to series and author pages in Audiobookshelf (AP-191).
     author_ids = {ref.name: ref.id for ref in item.author_refs if ref.id}
     if author_ids:
         facts["author_ids"] = author_ids
     return facts
+
+
+def server_minutes(detected: dict[str, Any] | None) -> int | None:
+    """The length of a book folder as Audiobookshelf shows it."""
+    seconds = ((detected or {}).get("server") or {}).get("duration_seconds")
+    return round(seconds / 60) if seconds else None
 
 
 def _series_fact(ref: LibrarySeriesRef) -> dict[str, Any]:
