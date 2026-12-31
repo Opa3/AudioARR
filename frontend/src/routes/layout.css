@@ -40,6 +40,9 @@
 	--warn: #b45309;
 	--info: #1d63b8;
 	--danger: #b91c1c;
+	/* Two series of a chart: loaded and sent. Checked on the card of every theme. */
+	--chart-1: #257de0;
+	--chart-2: #d9621f;
 	--avatar: #b3562f;
 	--avatar-fg: #ffffff;
 	--person-1: #b3562f;
@@ -122,6 +125,8 @@
 
 :root[data-theme='dark'] {
 	color-scheme: dark;
+	--chart-1: #338ced;
+	--chart-2: #e76624;
 	--surface: #141516;
 	--surface-raised: #1c1d1f;
 	--surface-sunken: #0f1011;
@@ -143,6 +148,8 @@
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme='light']) {
 		color-scheme: dark;
+		--chart-1: #338ced;
+		--chart-2: #e76624;
 		--surface: #141516;
 		--surface-raised: #1c1d1f;
 		--surface-sunken: #0f1011;
@@ -660,6 +667,8 @@
 	--color-warn: var(--warn);
 	--color-info: var(--info);
 	--color-danger: var(--danger);
+	--color-chart-1: var(--chart-1);
+	--color-chart-2: var(--chart-2);
 	--color-avatar: var(--avatar);
 	--color-avatar-fg: var(--avatar-fg);
 	--color-person-1: var(--person-1);

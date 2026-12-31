@@ -335,11 +335,13 @@ async def test_list_maps_the_fields(client: QBittorrentClient) -> None:
     assert downloading.save_path == FOLDER
     assert downloading.content_path == f"{FOLDER}/Franz Kafka - Die Verwandlung (ungekuerzt)"
     assert downloading.error is None
+    assert (downloading.downloaded_bytes, downloading.uploaded_bytes) == (117440512, 0)
 
     assert seeding.state is DownloadState.SEEDING
     assert seeding.progress == 1.0
     assert seeding.ratio == 1.52
     assert seeding.seeding_seconds == 259200
+    assert (seeding.downloaded_bytes, seeding.uploaded_bytes) == (734003200, 1115684864)
     assert seeding.eta_seconds is None
 
     assert stopped.state is DownloadState.COMPLETED
