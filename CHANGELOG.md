@@ -7,6 +7,11 @@ Versionen nach [SemVer](https://semver.org/lang/de/). Wie ein Release entsteht, 
 
 ### Neu
 
+- **Gesamtprüfung.** Ein Knopf unter Bibliothek → Gesamtprüfung lässt die KI jedes Buch noch
+  einmal ansehen, drei gleichzeitig, und zeigt am Ende, ob alles passt oder wo etwas auffällt:
+  falsches Buch, Länge, Sprache, Sprecher, Bandnummer, Name, Serie, Ordner, Kapitel, doppelt.
+  Dafür muss eine KI eingerichtet sein; an deren Grenzen für Tokens und Kosten wartet die Prüfung
+  und läuft von selbst weiter ([docs/bibliothek.md](docs/bibliothek.md#gesamtprüfung)).
 - **Der Papierkorb leert sich nach 30 Tagen.** AudioARR löscht endgültig, was länger als
   30 Tage in `.audioarr-papierkorb` oder `.audioarr-recycle` liegt (weggelegte Ordner, ersetzte
   Fassungen, Originale von M4B-Umwandlungen). Gezählt wird ab dem Tag, an dem es dort ankam.

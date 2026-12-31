@@ -23,6 +23,7 @@ ai.library_match:             queued after the library was read ──> a check 
                               asking again
 """
 
+import asyncio
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -80,12 +81,14 @@ WISH_INTENT = "ai.wish_intent"
 METADATA = "ai.metadata"
 CHAPTER_NAMES = "ai.chapter_names"
 LIBRARY_CHECK = "ai.library_check"
+PARALLEL_CHECKS = 3
+"""Folders the model looks at at the same time. What it answers is taken over one at a time."""
 RECOMMENDATIONS = "ai.recommendations"
 RECOMMENDATIONS_SCHEDULE = "ai.recommendations_schedule"
 SCHEDULE_EVERY = timedelta(hours=1)
 LIBRARY_CHECK_AHEAD = "ai.library_check_ahead"
 AHEAD_CHUNK = 10
-"""Checks of the deck that wait in the queue at most. They run one after the other."""
+"""Checks of the deck that wait in the queue at most."""
 AHEAD_LOW = 3
 """More are queued once fewer than this many wait."""
 AHEAD_EVERY = timedelta(seconds=30)
@@ -305,6 +308,10 @@ def register(
     provider at the time of the run (default: ``metadata``). With ``queue`` they are made in
     the background as well, in ``default_language`` for people who set none."""
 
+    # Checks run side by side, but what they change in the library is written by one at a time:
+    # each of them checks the whole library again and may create the book of a folder.
+    writing = asyncio.Lock()
+
     async def purge(_context: JobContext) -> JobResult:
         return {"deleted": await service.purge()}
 
@@ -365,10 +372,11 @@ def register(
             actor=str(payload.get("actor", "system")),
             probe=probe,
         )
-        await keep_series_decision(session, advice, settings)
-        if settings.auto_match and await automatch.apply_advice(session, advice, metadata):
-            advice.linked_automatically = True
-            await _after_links(session, settings, queue)
+        async with writing:
+            await keep_series_decision(session, advice, settings)
+            if settings.auto_match and await automatch.apply_advice(session, advice, metadata):
+                advice.linked_automatically = True
+                await _after_links(session, settings, queue)
         return advice
 
     async def recommendations(session: AsyncSession, payload: Mapping[str, Any]) -> BaseModel:
@@ -398,9 +406,13 @@ def register(
     registry.register(
         CHAPTER_NAMES, feature(chapter_names), max_attempts=1, concurrency=1, timeout=TIMEOUT
     )
-    # One folder after the other (AP-263): a group of folders queues one job each.
+    # One job per folder (AP-263), a few of them at once.
     registry.register(
-        LIBRARY_CHECK, feature(library_check), max_attempts=1, concurrency=1, timeout=TIMEOUT
+        LIBRARY_CHECK,
+        feature(library_check),
+        max_attempts=1,
+        concurrency=PARALLEL_CHECKS,
+        timeout=TIMEOUT,
     )
     # Suggestions for the discover page (UP-27): one person after the other.
     registry.register(
@@ -423,6 +435,7 @@ def register(
                 session_factory=session_factory,
                 library_settings=library_settings,
                 metadata=metadata,
+                writing=writing,
             ),
             max_attempts=1,
             concurrency=1,
@@ -565,6 +578,7 @@ def _library_match(
     session_factory: async_sessionmaker[AsyncSession],
     library_settings: Callable[[], LibrarySettings],
     metadata: MetadataProvider,
+    writing: asyncio.Lock,
 ) -> Callable[[JobContext], Awaitable[JobResult]]:
     """``ai.library_match``: let the model look at the folders without a book, a few at a time,
     and link those it is sure about (``library_check``). It stays until the last check is done,
@@ -582,7 +596,7 @@ def _library_match(
         for item in items:
             check = last.get(item.id)
             if check is not None and check.state is CheckState.FAILED:
-                async with session_factory() as session:
+                async with writing, session_factory() as session:
                     row = await session.get(LibraryItem, item.id)
                     if row is not None and automatch.note_failure(row, check.job_id):
                         # Somebody asked for another try: not only hours after the failure.
@@ -591,7 +605,7 @@ def _library_match(
                 continue
             if check is None or check.state is not CheckState.READY:
                 continue
-            async with session_factory() as session:
+            async with writing, session_factory() as session:
                 job = await session.get(Job, check.job_id)
                 if job is None or job.result is None:
                     continue
@@ -599,7 +613,7 @@ def _library_match(
                 if await automatch.apply_advice(session, advice, metadata):
                     linked += 1
         if linked:
-            async with session_factory() as session:
+            async with writing, session_factory() as session:
                 await _after_links(session, settings, queue)
         if not service.configured:
             return {"skipped": "no AI provider"}

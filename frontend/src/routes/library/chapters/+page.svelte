@@ -29,8 +29,9 @@
 	const view = $derived(chapterViewFrom(page.url.searchParams.get('view')) ?? 'problems');
 
 	/** Typed into the search, and what the list was last asked for. */
-	let find = $state('');
-	let finding = $state('');
+	// "?q=…" from the overview of the full check.
+	let find = $state(page.url.searchParams.get('q') ?? '');
+	let finding = $state(page.url.searchParams.get('q')?.trim() ?? '');
 	/** Numbers and state of the check, without the books. */
 	let overview = $state<Omit<ChapterPage, 'items' | 'total'> | null>(null);
 	let items = $state<ChapterItem[] | null>(null);

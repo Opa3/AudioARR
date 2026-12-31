@@ -122,6 +122,7 @@ export { settingsTabs } from '#lib/settings/tabs.ts';
 
 /** Pages below the library that have no entry of their own in the navigation. */
 export const libraryTools = [
+	{ route: '/library/full-check', label: 'fullCheck.title' },
 	{ route: '/library/review', label: 'review.title' },
 	{ route: '/library/swipe', label: 'swipe.title' },
 	{ route: '/library/moves', label: 'moves.title' },

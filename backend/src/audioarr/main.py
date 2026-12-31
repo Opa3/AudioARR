@@ -66,6 +66,7 @@ from audioarr.jobs.abs_access import AccountAccess
 from audioarr.jobs.accounts import AccountLinks
 from audioarr.jobs.chapters import ChapterDoctor
 from audioarr.jobs.ebooks import EbookJobs, queue_ebook_search
+from audioarr.jobs.full_check import FullCheck
 from audioarr.jobs.importing import ImportRunner
 from audioarr.jobs.kinds import queue_request_tags
 from audioarr.jobs.library import LibrarySync
@@ -385,6 +386,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         chapter_doctor.register(job_registry)
         app.state.chapters = chapter_doctor
+        full_check = FullCheck(
+            session_factory=session_factory,
+            queue=jobs,
+            ai=ai,
+            library_sync=library_sync,
+            chapters=chapter_doctor,
+            library_settings=lambda: settings_store.current.library,
+        )
+        full_check.register(job_registry)
+        app.state.full_check = full_check
         monitor = Monitor(session_factory=session_factory, metadata=metadata, queue=jobs)
         monitor.register(job_registry)
         app.state.monitor = monitor
@@ -426,7 +437,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ).register(job_registry)
         # Register all other job handlers here, before the worker starts: a queued job whose
         # kind is unknown when the worker sees it is marked as failed.
-        job_worker = JobWorker(jobs)
+        # Three checks of the library by the model run at once (``jobs/ai.py``); this leaves
+        # room for downloads and imports beside them.
+        job_worker = JobWorker(jobs, concurrency=7)
         await job_worker.start()
         await import_runner.resume_interrupted()
         app.state.job_registry = job_registry

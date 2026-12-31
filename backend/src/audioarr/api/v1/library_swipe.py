@@ -190,7 +190,7 @@ async def prepare(
     session: SessionDep, ai: AiDep, jobs: JobsDep, user: CurrentUserDep
 ) -> SwipeStatus:
     """Let the language model check the cards in the background, the next ones first, a few at
-    a time and one after the other, and after them the books without a volume number that lie
+    a time, and after them the books without a volume number that lie
     in a series folder: it decides their series, which can make them cards. It goes on when
     the page is closed and stops at the limits of the AI settings. Without a provider nothing
     happens."""

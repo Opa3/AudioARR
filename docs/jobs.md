@@ -17,8 +17,9 @@ Code: `backend/src/audioarr/jobs/`.
 - **Wiederholung mit wachsendem Abstand.** Ein fehlgeschlagener Job wird erneut versucht:
   nach 30 Sekunden, dann 1 Minute, 2 Minuten und so weiter, höchstens 1 Stunde, mit etwas
   Zufall. Standard sind 3 Versuche, danach steht der Job auf `failed`.
-- **Begrenzung gleichzeitiger Läufe.** Insgesamt laufen höchstens 4 Jobs gleichzeitig. Jede
-  Job-Art kann eine eigene Grenze haben, zum Beispiel immer nur eine M4B-Umwandlung.
+- **Begrenzung gleichzeitiger Läufe.** Insgesamt laufen höchstens 7 Jobs gleichzeitig. Jede
+  Job-Art kann eine eigene Grenze haben, zum Beispiel immer nur eine M4B-Umwandlung oder höchstens
+  drei KI-Prüfungen der Bibliothek.
 - **Keine doppelte Arbeit.** Mit `dedupe_key` gibt es pro Schlüssel höchstens einen wartenden
   oder laufenden Job.
 - **Wiederkehrende Aufgaben** laufen in einem festen Abstand. Der Rhythmus übersteht

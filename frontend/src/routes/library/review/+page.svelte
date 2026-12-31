@@ -83,7 +83,7 @@
 	let code = $state<LayoutCode | ''>('');
 	let newOnly = $state(false);
 	let sureOnly = $state(false);
-	let query = $state('');
+	let query = $state(page.url.searchParams.get('q') ?? '');
 
 	let items = $state<ReviewItem[] | null>(null);
 	let total = $state(0);

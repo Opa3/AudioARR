@@ -15,6 +15,7 @@ from audioarr.core.chapters.proposal import Fit, Proposal
 from audioarr.core.library import inventory
 from audioarr.core.m4b.existing import item_title
 from audioarr.db.models import Book, BookAuthor, ChapterCheck, LibraryItem
+from audioarr.db.text import fold
 
 PROBLEMS = (ChapterStatus.MISSING.value, ChapterStatus.BROKEN.value)
 """What counts as a problem. ``tracks`` is a hint: such a book has usable marks."""
@@ -100,10 +101,11 @@ async def list_rows(
         conditions.append(ChapterCheck.fit == fit.value)
     if query and query.strip():
         pattern = f"%{query.strip().lower()}%"
-        titles = select(Book.id).where(func.lower(Book.title).like(pattern))
+        folded = f"%{fold(query.strip())}%"
+        titles = select(Book.id).where(func.fold(Book.title).like(folded))
         conditions.append(
             or_(
-                func.lower(LibraryItem.path).like(pattern),
+                func.fold(LibraryItem.path).like(folded),
                 LibraryItem.book_id.in_(titles),
                 func.lower(cast(LibraryItem.detected, String)).like(pattern),
             )

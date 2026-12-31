@@ -63,7 +63,7 @@ zugleich eingerichtet sein können (für den Ersatz bei Fehlern, siehe unten).
   Tageskontingent je Modell und Google-Projekt. Ein HTTP 429 nennt das Limit:
   - Limit pro Minute (Anfragen oder Eingabe-Tokens): der Adapter wartet die von Google genannte
     Zeit ab (`RetryInfo`, sonst 30 Sekunden) und versucht es bis zu dreimal. Weil die Prüfung
-    der Bibliothek einen Ordner nach dem anderen fragt, läuft „Nächste 10 mit KI prüfen“ so
+    der Bibliothek höchstens drei Ordner gleichzeitig fragt, läuft „Nächste 10 mit KI prüfen“ so
     einfach langsamer durch.
   - Tageskontingent: sofort eine Meldung, es gilt wieder ab Mitternacht pazifischer Zeit (in
     Deutschland meist 9 Uhr). Ein anderes Modell (etwa Flash-Lite) hat ein eigenes Kontingent.
@@ -269,7 +269,9 @@ Kapitel nichtssagend heißt (höchstens 400 Kapitel):
 Job `ai.library_check`, Code `core/ai/library_check.py`. Auf der Seite „Bibliothek prüfen“
 (`/library/review`) prüft „Mit KI prüfen“ einen Ordner, „Nächste 10 mit KI prüfen“ die
 gezeigten Ordner, die noch keine Prüfung haben. Mehr als zehn Ordner nimmt die API nicht auf
-einmal an, sie laufen nacheinander (ein Job zur Zeit), und für jeden gelten die Grenzen unten.
+einmal an, bis zu drei laufen gleichzeitig, und für jeden gelten die Grenzen unten. Alle Ordner
+der Bibliothek noch einmal prüft die
+[Gesamtprüfung](bibliothek.md#gesamtprüfung).
 Nichts wird geändert, bevor jemand bestätigt, mit einer Ausnahme: Ist
 `library.auto_match` an, wird ein Ordner **ohne** Buch bei einer sicheren Antwort selbst
 zugeordnet ([bibliothek.md](bibliothek.md#ordner-ohne-buch-automatisch-zuordnen)). Dafür stellt
@@ -330,7 +332,7 @@ Job `ai.library_check_ahead`. Die Swipe-Seite
 wenn die KI den Ordner geprüft hat. Das Öffnen der Seite (`POST /api/v1/library/swipe/prepare`)
 startet dafür einen Job, der die Karten in ihrer Reihenfolge prüfen lässt: Er stellt bis zu
 zehn `ai.library_check` in die Warteschlange, füllt nach, sobald weniger als drei warten, und
-sieht dazu alle 30 Sekunden nach. Die Prüfungen laufen wie sonst nacheinander und auch dann
+sieht dazu alle 30 Sekunden nach. Die Prüfungen laufen wie sonst bis zu drei gleichzeitig und auch dann
 weiter, wenn die Seite geschlossen ist.
 
 - Eine Prüfung gilt, solange der Ordner am selben Pfad liegt und demselben Buch zugeordnet ist;
