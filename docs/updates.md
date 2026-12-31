@@ -13,6 +13,8 @@ AudioARR **installiert nichts von selbst**. Die neue Version kommt über den Com
 ([betrieb.md](betrieb.md#image-und-versionen)); die Karte nimmt das Suchen, Abtippen und Nachlesen
 ab. Mit `arr` auf dem Server gibt es statt der Zeile einen
 [Knopf](#per-knopf-installieren-mit-arr). Der Hinweis ist nur für Admins sichtbar.
+Steht im Eintrag [`latest`](betrieb.md#latest-statt-fester-version), bleibt die Zeile, wie sie
+ist, und `docker compose pull` holt die neue Version.
 
 ## Einschalten
 

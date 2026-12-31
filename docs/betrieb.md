@@ -18,7 +18,8 @@ Hermes: [anleitung.md](anleitung.md).
 
 Die CI lädt jedes Image von `main` und jedes Versions-Tag nach `ghcr.io/opa3/audioarr`
 ([ci.md](ci.md#image-tags)): `main` und `sha-<commit>` für den Stand von `main`, `1.2.3` und
-`1.2` für ein Release. Auf YAMS steht immer eine feste Version, nie `main`.
+`1.2` für ein Release, `latest` für das höchste veröffentlichte Release. Auf YAMS steht eine
+feste Version oder [`latest`](#latest-statt-fester-version), nie `main`.
 
 Ein Release:
 
@@ -28,8 +29,22 @@ Ein Release:
    Version schieben. Die Version in [`docker/compose.example.yaml`](../docker/compose.example.yaml)
    (`AUDIOARR_VERSION:-…`), im Compose-Eintrag unten und in der
    [Anleitung](anleitung.md#2-compose-eintrag-und-start) mit erhöhen.
-2. Nach dem Merge auf `main` das Tag setzen: `git tag v1.2.3 && git push origin v1.2.3`.
-3. Die CI prüft, dass Tag und Version zusammenpassen, und lädt `1.2.3` und `1.2` hoch.
+2. Nach dem Merge auf `main` das Release auf GitHub mit dem Tag `v1.2.3` und dem Ziel `main`
+   veröffentlichen. `latest` folgt nur veröffentlichten Releases, ein Tag allein genügt nicht.
+3. Die CI prüft, dass Tag und Version zusammenpassen, lädt `1.2.3` und `1.2` hoch und setzt
+   `latest` auf das höchste Release.
+
+### `latest` statt fester Version
+
+Statt der Nummer lässt sich `ghcr.io/opa3/audioarr:latest` eintragen. `latest` ist immer das
+höchste veröffentlichte Release, nie der Stand von `main` und nie eine Vorabversion. Docker holt
+dafür aber nicht von selbst etwas Neues: Ein Update ist dann
+`docker compose pull audioarr && docker compose up -d audioarr`. Soll jedes `up` das neueste
+Release holen, kommt `pull_policy: always` in den Eintrag.
+
+- Ein Update ändert keine Nummer mehr: vorher [CHANGELOG.md](../CHANGELOG.md) lesen.
+- Zurück geht es nur, wenn statt `latest` wieder die vorige Nummer im Eintrag steht
+  ([Zurück auf eine ältere Version](#zurück-auf-eine-ältere-version)).
 
 ## Image laden
 

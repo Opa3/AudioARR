@@ -4,6 +4,7 @@ name: CI
 # our own must never run code from the pull requests of strangers.
 #   - pull requests, also from forks, only check and test, with a read-only token and no secrets
 #   - only pushes to main and version tags of this repository publish the image
+#   - `latest` is the highest published release, never main or a pre-release
 #   - everything runs inside Docker builds or containers
 
 on:
@@ -79,7 +80,6 @@ jobs:
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # The only job that may write packages.
     permissions:
       contents: read
       packages: write
@@ -146,3 +146,49 @@ jobs:
               < "${RUNNER_TEMP}/${CI_NAME}-tags"
             rm -f "${RUNNER_TEMP}/${CI_NAME}-tags"
           fi
+
+  latest:
+    name: latest auf das höchste Release setzen
+    # After every upload, from main and from tags: `latest` is one more name for the image of the
+    # highest published release, nothing is built. So it never holds main or a pre-release, an
+    # older release published later does not move it back, and the next run makes up for a
+    # failed one.
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One after the other across all refs: each run looks up the releases when it is its turn.
+    concurrency:
+      group: latest-image
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/opa3/audioarr
+    steps:
+      - name: latest setzen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Drafts, pre-releases and tags other than vX.Y.Z do not count.
+          releases="$(gh api --paginate \
+            "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '.[] | select((.draft or .prerelease) | not) | .tag_name')"
+          version="$(sed -n 's/^v\([0-9]\+\.[0-9]\+\.[0-9]\+\)$/\1/p' <<< "${releases}" \
+            | sort -V | tail -n 1)"
+          if [ -z "${version}" ]; then
+            echo "Noch kein Release, latest wird nicht gesetzt."
+            exit 0
+          fi
+          export DOCKER_CONFIG="${RUNNER_TEMP}/${CI_NAME}-docker"
+          mkdir -p "${DOCKER_CONFIG}"
+          trap 'rm -rf "${DOCKER_CONFIG}"' EXIT
+          printf '%s' "${GH_TOKEN}" | docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin
+          if ! docker pull --quiet "${IMAGE}:${version}"; then
+            # The run of that tag is still on its way and sets latest itself.
+            echo "::warning::${IMAGE}:${version} gibt es noch nicht, latest bleibt, wie es ist."
+            exit 0
+          fi
+          docker tag "${IMAGE}:${version}" "${IMAGE}:latest"
+          docker push "${IMAGE}:latest"
+          echo "latest ist jetzt ${version}."

@@ -49,8 +49,8 @@ Die Beispiele nehmen die Adresse `https://requests.example.com`; dort steht die 
 
 ### 1. Image
 
-Das Image `ghcr.io/opa3/audioarr` ist öffentlich und wird ohne Anmeldung geladen. Immer eine
-feste Version eintragen ([betrieb.md](betrieb.md#image-und-versionen)).
+Das Image `ghcr.io/opa3/audioarr` ist öffentlich und wird ohne Anmeldung geladen. Am besten
+eine feste Version eintragen ([betrieb.md](betrieb.md#image-und-versionen)).
 
 ### 2. Compose-Eintrag und Start
 
@@ -80,8 +80,9 @@ feste Version eintragen ([betrieb.md](betrieb.md#image-und-versionen)).
        restart: unless-stopped
    ```
 
-   - `image`: die Version des neuesten Releases ([CHANGELOG.md](../CHANGELOG.md)). Nie `main`
-     oder `latest`, damit ein Update eine bewusste Entscheidung bleibt.
+   - `image`: die Version des neuesten Releases ([CHANGELOG.md](../CHANGELOG.md)), nie `main`.
+     Mit fester Version bleibt jedes Update eine bewusste Entscheidung. Wer lieber immer das
+     neueste Release will, trägt [`latest`](betrieb.md#latest-statt-fester-version) ein.
    - `PUID`, `PGID`, `INSTALL_DIRECTORY` und `MEDIA_DIRECTORY` kommen aus der `.env` von YAMS.
      Der Container gibt `/config` beim Start an `PUID:PGID`; Medienordner stellt er nie um.
    - Die drei Zeilen vor `restart` nehmen dem Container alle Rechte, die AudioARR nicht braucht.
